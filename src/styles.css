@@ -843,11 +843,15 @@ input[type="range"] { width: 100%; accent-color: var(--ink); height: 32px; }
 .settings-section h2 { margin-bottom: 4px; }
 .settings-section .help { margin: 0 0 12px; }
 
-/* A text checkmark (✓, not the emoji) on the Today tab once today's target is reached. A corner badge,
-   so the tab bar doesn't shift. Green like "Done" on Today's progress bar. */
+/* The Today icon's progress ring: how much of today's target is done, green like "Done" on Today's
+   bar; closed with a check once it's reached. Drawn around the icon, so the tab bar doesn't shift. */
 .tab-icon { position: relative; display: inline-flex; }
-/* Like an app icon badge: a solid red dot over the icon's top-right corner, until today's target is reached. */
-.tab-dot { position: absolute; top: -5px; right: -7px; width: 12px; height: 12px; border-radius: 50%; background: #FF3B30; }
+.tab .today-ring { position: absolute; left: -5px; top: -5px; width: 34px; height: 34px; overflow: visible; pointer-events: none; }
+.today-ring-track { fill: none; stroke: var(--line); stroke-width: 2.5; }
+.today-ring-fill { fill: none; stroke: var(--good); stroke-width: 2.5; stroke-linecap: round; transition: stroke-dasharray .5s ease; }
+.today-ring-check circle { fill: var(--good); }
+.today-ring-check path { fill: none; stroke: #fff; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+@media (prefers-reduced-motion: reduce) { .today-ring-fill { transition: none; } }
 .settings-sub { font-size: var(--t-sm, 15px); margin: 14px 0 8px; }
 .goal-input { margin-bottom: 8px; }
 .goal-row { display: flex; align-items: center; gap: 8px; }
@@ -860,7 +864,6 @@ input[type="range"] { width: 100%; accent-color: var(--ink); height: 32px; }
 .skip-why { margin-top: 12px; }
 .skip-why .bubbles { justify-content: flex-start; margin-top: 6px; }
 .chip.chip-small { font-size: var(--t-xs, 13px); padding: 6px 10px; }
-.tab-badge { position: absolute; top: -8px; right: -16px; font-size: 24px; font-weight: 800; line-height: 1; color: var(--good); font-variant-emoji: text; }
 
 /* ChatGPT's "Based on …" line under today's pick */
 .why-line { margin: 8px 4px 0; font-style: italic; }

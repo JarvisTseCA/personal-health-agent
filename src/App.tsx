@@ -8,6 +8,7 @@ import { ProgressScreen } from "./screens/ProgressScreen";
 import { SettingsScreen } from "./screens/SettingsScreen";
 import { ShowcaseScreen } from "./screens/ShowcaseScreen";
 import { SummaryScreen } from "./screens/SummaryScreen";
+import { fmt } from "./lib/met";
 import { TodayScreen } from "./screens/TodayScreen";
 import { useStore } from "./state/store";
 import type { Screen } from "./state/types";
@@ -42,12 +43,39 @@ function Clock() {
   return <span>{now.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }).replace(/\s?[AP]M/i, "")}</span>;
 }
 
+/** The ring around the Today icon: a faint track, filled clockwise by `share` (0 to 1); closed with a check when complete. */
+function TodayRing({ share, complete }: { share: number; complete: boolean }) {
+  const r = 17;
+  const length = 2 * Math.PI * r;
+  return (
+    <svg className="today-ring" viewBox="0 0 40 40" aria-hidden>
+      <circle className="today-ring-track" cx="20" cy="20" r={r} />
+      {share > 0 && (
+        <circle className="today-ring-fill" cx="20" cy="20" r={r}
+          strokeDasharray={`${(length * share).toFixed(2)} ${length.toFixed(2)}`} transform="rotate(-90 20 20)" />
+      )}
+      {complete && (
+        <g className="today-ring-check">
+          <circle cx="33" cy="7" r="6" />
+          <path d="M30.4 7 L32.3 8.9 L35.6 5.3" />
+        </g>
+      )}
+    </svg>
+  );
+}
+
 export default function App() {
   const { state, dispatch } = useStore();
-  // A text checkmark (✓) on the Today tab once today's target is reached; gone the next day, when the new day starts at 0.
-  const todayComplete = useMemo(() => state.onboarded && reachedToday(buildAgentContext(state)), [state]);
-  /** A red dot, like an app badge, until today's target is reached (not on a day marked off) */
-  const todayOpen = state.onboarded && !todayComplete && (!!state.weekSetup || state.plan[state.todayIndex] !== "off");
+  // A progress ring around the Today icon: how much of today's target is done, the same numbers as
+  // the "Today" bar on the Today tab. Closed, with a check, once the target is reached; none on a day off.
+  // Nothing red: an unfinished day isn't flagged, it just isn't full yet.
+  const ring = useMemo(() => {
+    if (!state.onboarded) return null;
+    const ctx = buildAgentContext(state);
+    if (reachedToday(ctx)) return { done: ctx.todayDone, target: ctx.todayTarget, share: 1, complete: true };
+    if (ctx.todayTarget <= 0 || state.plan[state.todayIndex] === "off") return null;
+    return { done: ctx.todayDone, target: ctx.todayTarget, share: Math.min(1, ctx.todayDone / ctx.todayTarget), complete: false };
+  }, [state]);
   const [screen, setScreen] = useState<Screen>(() => readHash() ?? "today");
 
   const go = useCallback((to: Screen) => {
@@ -118,13 +146,15 @@ export default function App() {
             {TABS.filter((t) => !isHidden(t.id)).map(({ id, label, Icon }) => (
               <button key={id} className="tab" aria-current={active === id ? "page" : undefined} onClick={() => go(id)}>
                 <span className="tab-icon">
+                  {id === "today" && ring && <TodayRing share={ring.share} complete={ring.complete} />}
                   <Icon />
-                  {id === "today" && todayComplete && <span className="tab-badge" aria-hidden>{"\u2713\uFE0E"}</span>}
-                  {id === "today" && todayOpen && <span className="tab-dot" aria-hidden />}
                 </span>
                 {label}
-                {id === "today" && todayComplete && <span className="sr-only">, today's target reached</span>}
-                {id === "today" && todayOpen && <span className="sr-only">, today's target not reached yet</span>}
+                {id === "today" && ring && (
+                  <span className="sr-only">
+                    {ring.complete ? ", today's target reached" : `, ${fmt(ring.done)} of ${fmt(ring.target)} MET-hours today`}
+                  </span>
+                )}
               </button>
             ))}
           </nav>

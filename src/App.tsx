@@ -45,7 +45,7 @@ function Clock() {
 
 /**
  * The ring around the Today icon: a faint track, filled clockwise by `share` (0 to 1); closed with a
- * check when complete. On a day off it's closed in yellow (#FEDF00) with 🏖️ where the check would be.
+ * check when complete. On a day off it's closed in yellow (#D1B806) with 🏖️ where the check would be.
  */
 function TodayRing({ share, complete, off }: { share: number; complete: boolean; off: boolean }) {
   const r = 17;

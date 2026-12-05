@@ -19,7 +19,7 @@
   --dislike-bg: #FBECEF;
   --dislike-ink: #8A2F42;   /* text on --dislike-bg (7.2:1) */
   --today-left: #D99A2B;    /* what's left of today's target */
-  --off-day: #FEDF00;       /* the Today ring on a day off, with 🏖️ where the check would be */
+  --off-day: #D1B806;       /* the Today ring on a day off, with 🏖️ where the check would be */
   --caution-bg: #FFF4DE;
   --caution-ink: #7A4B00;
   --focus: #6A5AE0;

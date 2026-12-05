@@ -122,7 +122,7 @@ Tests: `.venv/bin/python -m pytest` (from `backend/`). They never call Jev or Ch
 |---|---|
 | `backend/app/prompt.py` | Builds the prompts for both calls: `state` (the check-in variables), the activity question, and the duration questions. **Edit this to tune the prompt.** The prompts for `/api/suggest/table` are at the bottom of the file. |
 | `backend/app/jev.py` | Calls Jev with the API key; the mock used when there's no key |
-| `backend/app/suggest.py` | After call 1, picks the activity and four backups (five different movements, different workout types where possible). With a week that has been mostly one kind (3 or more workouts, 3 in 4), the best pick of another kind leads. About one check-in in five, the second option is a category the user hasn't rated, picked or done; after call 2, gives each its own minutes and reasons |
+| `backend/app/suggest.py` | After call 1, picks the activity and four backups (one per category first; never the same activity twice). With a week that has been mostly one category (3 or more workouts, 3 in 4), the best pick of another category leads. About one check-in in five, the second option is a category the user hasn't rated, picked or done; after call 2, gives each its own minutes and reasons |
 | `backend/app/activities.py` | The activity table: copies the CSV into SQLite when the backend starts, and picks the rows that fit a user today |
 | `backend/app/chat_rules.py` | Chat, check 1: reads the urgent keywords and tells whether a message matches one |
 | `backend/app/chat_gate.py` | Chat, check 2: the three yes/no questions for Jev, the thresholds, and the mock used when there's no key. **Edit this to tune the questions.** |
@@ -178,11 +178,12 @@ copies the CSV into the `activities` table in SQLite. So the CSV is the only pla
 restart the backend. A mistake in the CSV (a MET value that isn't a number, a code used twice) stops the
 backend from starting and names the line.
 
-Two more columns, `family` (the movement itself, e.g. `running`, `cycling_indoor`) and `type` (the kind
-of workout, e.g. `cardio`, `mind_body`), are for the similarity check between suggestions; the backend
-doesn't use them yet. `activity_tables/update_table.py` fills them in from rules on the description,
-and also holds the hand fixes to rows (by code, each with its reason). After editing the CSV, run
-`python activity_tables/update_table.py` so both columns stay in step.
+Suggestions are told apart only by the Compendium's own columns: one option per category
+(`major_heading`) first, and never the same activity twice, judged by the words of
+`activity_description` without its speed, power or effort (`activities.activity_words`: "Running, 6 mph"
+and "Running, 7 mph" are both "running"). `activity_tables/update_table.py` holds the hand fixes to
+rows (by code, each with its reason); run it after editing the CSV. It also takes out the `family` and
+`type` columns that were added earlier for grouping.
 
 `activity_code`, the 5-digit Compendium code, is the id. The frontend library stores the same code for
 each of its activities (`code`), so both sides can point at the same activity.

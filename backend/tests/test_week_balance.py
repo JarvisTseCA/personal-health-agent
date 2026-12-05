@@ -4,7 +4,7 @@ from fastapi.testclient import TestClient
 
 from app import activities, main
 from app.schemas import TableSuggestRequest
-from app.suggest import EXPLORE_CHANCE, balance_week, explore_today, lopsided, week_types, with_new_category
+from app.suggest import EXPLORE_CHANCE, balance_week, explore_today, lopsided, week_categories, with_new_category
 
 REQ = {
     "weekly_goal_met_hours": 7.5,
@@ -16,12 +16,12 @@ REQ = {
     "picked_codes": ["01216", "17358"],
     "durations": [10, 15, 20, 25, 30, 40, 45],
 }
-# Three stationary-bike rides this week (cardio), on Monday, Tuesday and today.
-CARDIO_WEEK = [{"family_id": "cycling", "name": "Cycling", "days_ago": d, "code": "01216"} for d in (2, 1, 0)]
+# Three stationary-bike rides this week (Bicycling), on Monday, Tuesday and today.
+BIKE_WEEK = [{"family_id": "cycling", "name": "Cycling", "days_ago": d, "code": "01216"} for d in (2, 1, 0)]
 
 
-def row(code, kind):
-    return {"activity_code": code, "type": kind}
+def row(code, heading):
+    return {"activity_code": code, "major_heading": heading}
 
 
 @pytest.fixture
@@ -35,35 +35,35 @@ def real_table(tmp_path, monkeypatch):
 # --- Balance across the week ------------------------------------------------------------------
 
 
-def test_a_week_is_lopsided_from_three_of_one_kind_and_three_in_four():
-    assert lopsided({"cardio": 3}) == "cardio"
-    assert lopsided({"cardio": 3, "strength": 1}) == "cardio"
-    assert lopsided({"cardio": 2}) is None  # too few to call it a pattern
-    assert lopsided({"cardio": 3, "strength": 2}) is None  # already mixed
+def test_a_week_is_lopsided_from_three_in_one_category_and_three_in_four():
+    assert lopsided({"Running": 3}) == "Running"
+    assert lopsided({"Running": 3, "Walking": 1}) == "Running"
+    assert lopsided({"Running": 2}) is None  # too few to call it a pattern
+    assert lopsided({"Running": 3, "Walking": 2}) is None  # already mixed
     assert lopsided({}) is None
 
 
 def test_only_this_weeks_workouts_count():
-    req = TableSuggestRequest(**REQ, recent=[*CARDIO_WEEK, {"family_id": "x", "name": "x", "days_ago": 5, "code": "01216"}])
-    assert week_types(req, {"01216": "cardio"}) == {"cardio": 3}  # 5 days ago is last week from a Wednesday
+    req = TableSuggestRequest(**REQ, recent=[*BIKE_WEEK, {"family_id": "x", "name": "x", "days_ago": 5, "code": "01216"}])
+    assert week_categories(req, {"01216": "Bicycling"}) == {"Bicycling": 3}  # 5 days ago is last week from a Wednesday
 
 
-def test_the_best_pick_of_another_kind_leads_and_the_rest_keep_their_order():
-    picked = [(row("a", "cardio"), 0.5, 0.9), (row("b", "cardio"), 0.3, 0.9), (row("c", "strength"), 0.2, 0.9)]
-    moved, did = balance_week(picked, "cardio")
+def test_the_best_pick_of_another_category_leads_and_the_rest_keep_their_order():
+    picked = [(row("a", "Running"), 0.5, 0.9), (row("b", "Running"), 0.3, 0.9), (row("c", "Walking"), 0.2, 0.9)]
+    moved, did = balance_week(picked, "Running")
     assert did and [r["activity_code"] for r, _, _ in moved] == ["c", "a", "b"]
     assert balance_week(picked, None) == (picked, False)
-    assert balance_week(picked, "strength") == (picked, False)  # the lead isn't of the week's kind
+    assert balance_week(picked, "Walking") == (picked, False)  # the lead isn't in the week's category
     only = picked[:2]
-    assert balance_week(only, "cardio") == (only, False)  # nothing of another kind: no change
+    assert balance_week(only, "Running") == (only, False)  # nothing in another category: no change
 
 
-def test_a_cardio_week_gets_a_lead_of_another_kind_that_says_why(real_table):
-    data = real_table.post("/api/suggest/table", json={**REQ, "recent": CARDIO_WEEK, "explore": False}).json()
-    lead_type = activities.types_by_code([data["lead"]["activity_code"]])[data["lead"]["activity_code"]]
-    assert lead_type != "cardio"
-    assert "A change from this week's cardio" in data["lead"]["reasons"]
-    assert data["jev_request"]["heading"]["state"]["this_weeks_workouts_by_kind"] == {"cardio": 3}
+def test_a_cycling_week_gets_a_lead_from_another_category_that_says_why(real_table):
+    # The mock ranks Bicycling first (picked before), so without the rule the lead would be a ride.
+    data = real_table.post("/api/suggest/table", json={**REQ, "recent": BIKE_WEEK, "explore": False}).json()
+    assert data["lead"]["major_heading"] != "Bicycling"
+    assert "A change from this week's Bicycling" in data["lead"]["reasons"]
+    assert data["jev_request"]["heading"]["state"]["this_weeks_workouts_by_category"] == {"Bicycling": 3}
 
 
 def test_a_mixed_week_changes_nothing(real_table):

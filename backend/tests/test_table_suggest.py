@@ -519,14 +519,14 @@ def test_each_persona_gets_a_pick_and_four_backups_at_each_place(real_table, per
             assert p["met_value"] < 6
 
 
-# ---- Variety: five different movements, and kinds where possible ----
+# ---- Variety: five categories, and never the same activity twice ----
 
 from app.suggest import pick_from_table  # noqa: E402
 from app.prompt import table_activity_question  # noqa: E402
 
 
-def _row(code, heading, family, kind):
-    return {"activity_code": code, "major_heading": heading, "family": family, "type": kind}
+def _row(code, heading, description):
+    return {"activity_code": code, "major_heading": heading, "activity_description": description}
 
 
 def _answers(by_heading, order):
@@ -540,41 +540,51 @@ def _answers(by_heading, order):
 
 
 BY_HEADING = {
-    "Walking": [_row("17190", "Walking", "treadmill", "cardio"), _row("17200", "Walking", "walking", "cardio")],
-    "Running": [_row("12050", "Running", "treadmill", "cardio"), _row("12020", "Running", "running", "cardio")],
-    "Conditioning Exercise": [_row("02020", "Conditioning Exercise", "elliptical", "cardio"), _row("02150", "Conditioning Exercise", "yoga", "mind_body")],
+    "Walking": [_row("17190", "Walking", "Walking, 3.5 mph, level, brisk, firm surface"), _row("17200", "Walking", "Walking for pleasure")],
+    "Running": [_row("12050", "Running", "Running, 6 mph (10 min/mile)"), _row("12020", "Running", "Running, 7 mph (8.5 min/mile)")],
+    "Conditioning Exercise": [_row("02020", "Conditioning Exercise", "Elliptical trainer, moderate effort"), _row("02150", "Conditioning Exercise", "Yoga, Hatha")],
 }
 RANKED = [("Walking", 0.5), ("Running", 0.3), ("Conditioning Exercise", 0.2)]
 ORDER = ["17190", "17200", "12050", "12020", "02020", "02150"]
 
 
-def test_the_picks_are_different_movements_and_kinds_where_possible():
+def test_one_per_category_first_then_a_second_round_that_skips_the_same_activity():
     picked = [r["activity_code"] for r, _, _ in pick_from_table(RANKED, _answers(BY_HEADING, ORDER), BY_HEADING)]
-    # Walking's favorite (treadmill) leads; Running's favorite is also treadmill, so its next one;
-    # Conditioning's favorite (elliptical) is cardio again, so yoga. Two more come from a second round.
-    assert picked[:3] == ["17190", "12020", "02150"]
-    assert len(picked) == 5 and len(set(picked)) == 5
+    # One from each category; then the next best of each that isn't the same activity again:
+    # "Running, 7 mph" is running like "Running, 6 mph", so yoga takes the fifth place.
+    assert picked == ["17190", "12050", "02020", "17200", "02150"]
+
+
+def test_a_second_option_from_a_category_is_another_activity_not_another_speed():
+    walking = {"Walking": [
+        _row("17190", "Walking", "Walking, 3.5 mph, level, brisk, firm surface"),
+        _row("17191", "Walking", "Walking, 4.0 mph, level, firm surface, very brisk pace"),
+        _row("17200", "Walking", "Walking for pleasure"),
+    ]}
+    picked = pick_from_table([("Walking", 1.0)], _answers(walking, ["17190", "17191", "17200"]), walking)
+    # Jev likes 4.0 mph second best, but it's the same walk faster: the walk for pleasure comes first.
+    assert [r["activity_code"] for r, _, _ in picked] == ["17190", "17200", "17191"]
 
 
 def test_five_headings_give_five_categories():
-    five = {h: [_row(f"{i}0001", h, f"move{i}", f"kind{i}"), _row(f"{i}0002", h, f"move{i}b", "cardio")]
+    five = {h: [_row(f"{i}0001", h, f"{h} one"), _row(f"{i}0002", h, f"{h} two")]
             for i, h in enumerate(["Walking", "Running", "Bicycling", "Dancing", "Sports"])}
     order = [r["activity_code"] for rows in five.values() for r in rows]
     picked = pick_from_table([(h, 0.2) for h in five], _answers(five, order), five)
     assert [r["major_heading"] for r, _, _ in picked] == list(five)
-    assert len({r["family"] for r, _, _ in picked}) == 5
 
 
 def test_variety_gives_way_when_nothing_else_is_left():
-    only = {"Walking": [_row("17190", "Walking", "treadmill", "cardio")]}
-    picked = pick_from_table([("Walking", 1.0)], _answers(only, ["17190"]), only)
-    assert [r["activity_code"] for r, _, _ in picked] == ["17190"]
+    only = {"Running": [_row("12050", "Running", "Running, 6 mph"), _row("12020", "Running", "Running, 7 mph")]}
+    picked = pick_from_table([("Running", 1.0)], _answers(only, ["12050", "12020"]), only)
+    assert [r["activity_code"] for r, _, _ in picked] == ["12050", "12020"]
 
 
 @pytest.mark.parametrize("place", ["indoors_private", "indoors_with_others", "outside"])
-def test_with_the_real_table_the_picks_are_five_movements(real_table, place):
+def test_with_the_real_table_the_picks_are_five_different_activities(real_table, place):
     body = {**REQ, "picked_codes": [], "check_in": {**REQ["check_in"], "place": place}}
     data = real_table.post("/api/suggest/table", json=body).json()
     chosen = [data["lead"], *data["backups"]]
-    families = activities.families_of([p["activity_code"] for p in chosen])
-    assert len(chosen) == 5 and len(families) == 5
+    descriptions = activities.descriptions_of([p["activity_code"] for p in chosen])
+    assert len(chosen) == 5
+    assert len({activities.activity_words(d) for d in descriptions.values()}) == 5

@@ -16,7 +16,7 @@ import { countsTowardGoal, fmt, fmtGoal, intensityOf } from "../lib/met";
 import { DECLINE_LABEL, type DeclineReason, type Suggestion } from "../lib/suggest";
 import { equipmentAt } from "../services/context";
 import { useFitbitSync, useStore, useTypedAnswer } from "../state/store";
-import { CHANGE_TIME_LABEL, CONFIRM_CHOICES, ENERGY_OPTIONS, hasHowTo, keepTimeLabel, MAX_PASSES, PLACE_OPTIONS, REMIND_OPTIONS, SETUP_PLAN_DONE, setupGoalOptions } from "../state/today";
+import { basedOnLine, CHANGE_TIME_LABEL, CONFIRM_CHOICES, ENERGY_OPTIONS, hasHowTo, keepTimeLabel, MAX_PASSES, PLACE_OPTIONS, REMIND_OPTIONS, SETUP_PLAN_DONE, setupGoalOptions } from "../state/today";
 import { TimeOptions } from "../components/TimeOptions";
 import { SLOT_LABEL, SLOT_MINUTES } from "../lib/plan";
 import type { Screen, TodayStep } from "../state/types";
@@ -175,6 +175,7 @@ export function TodayScreen({ go, openPrefs }: { go: (s: Screen) => void; openPr
   const { state, ctx, dispatch } = useStore();
   const sync = useFitbitSync();
   const typed = useTypedAnswer();
+  const basedOn = basedOnLine(state);
   const demo = state.profile.fitbitLive ? "" : " (demo)";
   const t = state.today;
   const end = useRef<HTMLDivElement>(null);
@@ -341,11 +342,7 @@ export function TodayScreen({ go, openPrefs }: { go: (s: Screen) => void; openPr
         {t.step === "suggested" && t.current && !t.current.pending && !t.current.failed && (
           <div className="live">
             <SuggestionCard s={t.current.lead} lead />
-            {t.current.why ? (
-              <p className="why-line small muted">{t.current.why}</p>
-            ) : t.current.whyPending ? (
-              <p className="why-line why-loading small muted" role="status">Loading reasoning…</p>
-            ) : null}
+            {basedOn && <p className="why-line small muted">{basedOn}</p>}
             <div className="btn-stack">
               <button className="btn btn-primary" onClick={() => dispatch({ type: "accept", suggestion: t.current!.lead })}>Let's start</button>
               <button className="btn btn-quiet" onClick={() => dispatch({ type: "remindLater" })}>Remind me later</button>

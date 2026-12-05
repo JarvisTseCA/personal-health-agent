@@ -1,6 +1,7 @@
 /**
- * ChatGPT on the Today tab: what the app does with its answers. ChatGPT itself is never called
- * here; each test hands the app what the backend would return (src/services/todayWords.ts).
+ * Typed answers on the Today tab, read by Jev, and the fixed formats that replaced ChatGPT there:
+ * the "Based on" line and the recap. Jev itself is never called here; each test hands the app what
+ * the backend would return (src/services/todayRead.ts).
  */
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { initialState, personaProfile } from "./store";
@@ -14,7 +15,7 @@ function onboarded(persona = "alex"): AppState {
 
 const texts = (s: AppState) => s.today.entries.map((e) => e.text);
 
-describe("a typed answer ChatGPT has read", () => {
+describe("a typed answer Jev has read", () => {
   it("one answer fills time, place and energy, with one user bubble and no questions it already answers", () => {
     let s = onboarded();
     const before = s.today.entries.length;
@@ -64,8 +65,8 @@ describe("a typed answer ChatGPT has read", () => {
   it("goal and plan in the first-time setup", () => {
     let s = initialState("fresh");
     s = T.startDay({ ...s, onboarded: true, profile: personaProfile(s), weekSetup: true });
-    s = T.applyTyped(s, "let's do 9", { goal: 9 });
-    expect(s.goal).toBe(9);
+    s = T.applyTyped(s, "let's do 10", { goal: 10 });
+    expect(s.goal).toBe(10);
     s = T.applyTyped(s, "Thursday off and 45 on Saturday", { plan: { 4: "off", 6: "45" } });
     expect(s.plan[4]).toBe("off");
     expect(s.plan[6]).toBe("45");
@@ -75,54 +76,69 @@ describe("a typed answer ChatGPT has read", () => {
 });
 
 describe("a question typed on Today", () => {
-  it("gets ChatGPT's reply and the step stays where it was", () => {
+  const ask = (s: AppState, text: string, topic: T.QuestionTopic) => T.answerQuestion(s, text, { intent: "question", topic });
+
+  it("'does it count' is answered from the activity table, and the step stays where it was", () => {
     const s0 = onboarded();
-    const s = T.todayReply(s0, "Does yard work count?", "Yes, if it gets your heart rate up.");
+    const s = ask(s0, "Does 40 min of yard work count?", "counts");
     expect(s.today.step).toBe(s0.today.step);
-    expect(texts(s).slice(-2)).toEqual(["Does yard work count?", "Yes, if it gets your heart rate up."]);
+    expect(texts(s).at(-2)).toBe("Does 40 min of yard work count?");
+    // Yard work is listed at several paces: the range, then the middle one counted.
+    expect(texts(s).at(-1)).toMatch(/^Yes\. Yardwork is [\d.]+ to [\d.]+ MET in the Compendium, depending on how it's done\. At a middle pace \([\d.]+ MET\), 40 minutes counts [\d.]+ MET-hours\.$/);
+  });
+
+  it("one listed pace is answered on its own, and push ups are calisthenics", () => {
+    expect(texts(ask(onboarded(), "does walking the dog count?", "counts")).at(-1)).toBe("Yes. Walking the dog is 3.0 MET in the Compendium, so 30 minutes counts 1.5 MET-hours.");
+    expect(texts(ask(onboarded(), "do push ups count?", "counts")).at(-1)).toMatch(/Calisthenics/);
+  });
+
+  it("MET-hours and the week are answered with the user's own numbers", () => {
+    const s = ask(onboarded(), "what's a MET-hour?", "numbers");
+    expect(texts(s).at(-1)).toMatch(/^A MET-hour is .+ This week you've done [\d.]+ of your 7\.5 MET-hours/);
+  });
+
+  it("anything Today can't answer goes to the Chat tab", () => {
+    expect(texts(ask(onboarded(), "what should I eat after?", "other")).at(-1)).toBe(T.ASK_IN_CHAT);
+    expect(texts(ask(onboarded(), "does zxqv count?", "counts")).at(-1)).toBe(T.ASK_IN_CHAT); // nothing in the table
+  });
+
+  it("an urgent message or a medical question gets the Chat tab's fixed reply", () => {
+    const s = T.answerQuestion(onboarded(), "my chest hurts", { intent: "question", topic: "urgent", reply: "Please call 911." });
+    expect(texts(s).at(-1)).toBe("Please call 911.");
+  });
+
+  it("'keep it' at the week's goal keeps the goal", () => {
+    let s = initialState("fresh");
+    s = T.startDay({ ...s, onboarded: true, profile: personaProfile(s), weekSetup: true });
+    s = T.applyTyped(s, "keep it", { keep_goal: true });
+    expect(s.goal).toBe(7.5);
+    expect(s.today.step).toBe("setup-plan");
   });
 });
 
 describe("the 'Based on' line", () => {
   function picked(): AppState {
-    const s = T.applyTyped(onboarded(), "30 min inside, normal", { minutes: 30, place: "indoors_with_others", energy: "normal" });
-    // As if the backend's pick had come in (whyFacts waits for it).
-    return { ...s, today: { ...s.today, current: { ...s.today.current!, source: "jev" } } };
+    const s = T.applyTyped(onboarded(), "30 min inside, low", { minutes: 30, place: "indoors_with_others", energy: "low" });
+    // As if the backend's pick had come in, with its reasons.
+    const c = s.today.current!;
+    return { ...s, today: { ...s.today, current: { ...c, source: "jev", lead: { ...c.lead, reasons: ["You like Bicycling", "Easy on a low-energy day", "Fits in 30 min"] } } } };
   }
 
-  it("is asked for with the code's facts only, and lands on the pick it was for", () => {
-    const s = picked();
-    const want = T.whyFacts(s)!;
-    expect(want.facts).toEqual(expect.arrayContaining([...s.today.current!.lead.reasons, "Normal energy today"]));
-    const key = T.whyKey(s)!;
-    const after = T.setWhy(s, key, "Based on your normal energy today.");
-    expect(after.today.current!.why).toBe("Based on your normal energy today.");
-    expect(T.whyFacts(after)).toBeNull(); // asked once
+  it("is a fixed format filled in by code from the pick's reasons and the check-in", () => {
+    expect(T.basedOnLine(picked())).toBe("Based on your liking for Bicycling and a low-energy day.");
   });
 
-  it("shows 'Loading reasoning…' while it's written, and the loading goes when it comes or doesn't", () => {
+  it("leads with a change from the week or something new when the pick says so", () => {
     const s = picked();
-    const key = T.whyKey(s)!;
-    const waiting = T.whyPending(s, key);
-    expect(waiting.today.current!.whyPending).toBe(true);
-    const done = T.setWhy(waiting, key, "Based on your normal energy.");
-    expect(done.today.current).toMatchObject({ why: "Based on your normal energy.", whyPending: false });
-    const none = T.setWhy(waiting, key, null);
-    expect(none.today.current!.why).toBeUndefined();
-    expect(none.today.current!.whyPending).toBe(false);
+    const c = s.today.current!;
+    const moved = { ...s, today: { ...s.today, current: { ...c, lead: { ...c.lead, reasons: ["A change from this week's Running", ...c.lead.reasons] } } } };
+    expect(T.basedOnLine(moved)).toBe("Based on a change from this week's Running and your liking for Bicycling.");
   });
 
-  it("is dropped if the user has moved on to another option", () => {
-    const s = picked();
-    const key = T.whyKey(s)!;
-    const moved = T.anotherOption(s);
-    expect(T.setWhy(moved, key, "Based on something.").today.current!.why).toBeUndefined();
-  });
-
-  it("isn't asked for the in-app pick while the backend's is on its way", () => {
+  it("isn't shown for the app's own pick", () => {
     const s = T.applyTyped(onboarded(), "30 min inside, normal", { minutes: 30, place: "indoors_with_others", energy: "normal" });
     expect(s.today.current!.source).toBe("rules");
-    expect(T.whyFacts(s)).toBeNull();
+    expect(T.basedOnLine(s)).toBeNull();
   });
 });
 
@@ -136,10 +152,10 @@ describe("the recap at the week's first log-in", () => {
   it("is due at the week's first log-in, and goes at the top of the conversation once", () => {
     const s = opening(0, none);
     expect(s.today.recap).toBe("due");
-    const facts = T.recapFacts(s)!;
-    expect(Object.keys(facts)).toEqual(expect.arrayContaining(["goal_met_hours", "done_met_hours", "active_days", "reached_goal"]));
-    const after = T.addRecap(s, s.today.dayKey, "Last week you did a lot. Keep going.");
-    expect(after.today.entries[0].text).toBe("Last week you did a lot. Keep going.");
+    const text = T.recapText(s)!;
+    expect(text).toMatch(/^Last week you did [\d.]+ MET-hours on \d+ days?( and reached your [\d.]+ goal)?\. .+\.$/);
+    const after = T.addRecap(s, s.today.dayKey, text);
+    expect(after.today.entries[0].text).toBe(text);
     expect(after.today.recap).toBe("done");
     expect(T.addRecap(after, s.today.dayKey, "Again.").today.entries.length).toBe(after.today.entries.length);
   });
@@ -158,13 +174,12 @@ describe("the recap at the week's first log-in", () => {
   });
 });
 
-describe("the client for the backend's routes", () => {
+describe("the client for the backend's route", () => {
   afterEach(() => vi.unstubAllGlobals());
 
-  it("gives back null when the backend refuses, so the app keeps its own words", async () => {
-    vi.stubGlobal("fetch", vi.fn(async () => new Response("refused", { status: 422 })));
-    const { whyLine, readTyped } = await import("../services/todayWords");
-    expect(await whyLine("Yoga", ["Likes yoga"])).toBeNull();
+  it("gives back null when the backend refuses, so the app reads the text itself", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => new Response("no Jev", { status: 503 })));
+    const { readTyped } = await import("../services/todayRead");
     expect(await readTyped("time", "How much time?", "20 min")).toBeNull();
   });
 });

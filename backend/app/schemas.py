@@ -11,7 +11,7 @@ POST /api/suggest/table is the same idea with one difference: the options
 come from the activity table in the backend, not from the frontend
 (TableSuggestRequest, TablePick).
 """
-from typing import Dict, List, Literal, Optional, Union
+from typing import Dict, List, Literal, Optional
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
@@ -270,21 +270,8 @@ class MemoryChatRequest(BaseModel):
 
 
 class TodayReadRequest(BaseModel):
-    """A typed answer on the Today tab, for ChatGPT to turn into fields (POST /api/today/read)."""
+    """A typed answer on the Today tab, for Jev to read (POST /api/today/read)."""
 
     step: str
     question: str = ""
     text: str = Field(min_length=1, max_length=500)
-
-
-class TodayWhyRequest(BaseModel):
-    """Today's pick and the facts the code already has, for the "Based on" line (POST /api/today/why)."""
-
-    activity: str
-    facts: List[str] = Field(default_factory=list, max_length=12)
-
-
-class TodayRecapRequest(BaseModel):
-    """Last week's numbers, for the two-sentence recap at the week's first log-in (POST /api/today/recap)."""
-
-    facts: Dict[str, Union[float, int, str, bool]]

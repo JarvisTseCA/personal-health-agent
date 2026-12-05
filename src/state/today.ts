@@ -24,7 +24,7 @@ import type { BackendSuggestion } from "../services/backend";
 import { buildAgentContext, buildSuggestInput, creditOf, equipmentAt, ownContext } from "../services/context";
 import type { AppState, TodayEntry, TodayRewind, TodayState } from "./types";
 import { codeOfTableId, isTableId, registerTable, tableId } from "../lib/tableActivities";
-import { matchTable } from "../lib/tableMatch";
+import { matchTable, sameActivity } from "../lib/tableMatch";
 import { suggestSourceOf } from "./suggestSource";
 
 let seq = 0;
@@ -84,7 +84,7 @@ export function startDay(state: AppState): AppState {
   // Opening the app today is a sign-in.
   const st: AppState = { ...state, signIns: openedToday(state) };
   // The week's first log-in, whatever day it is (the user may skip days): last week's recap comes
-  // first, once ChatGPT has written it (weekRecap), then the week's goal and plan unless they're set.
+  // first (recapText, added by the store), then the week's goal and plan unless they're set.
   const recap = first && st.history.length > 0 ? { recap: "due" as const } : {};
   const ctx = buildAgentContext(st);
   // Only while nothing has counted toward this week's goal yet: once there are MET-hours, the week is under way.
@@ -840,11 +840,18 @@ function changePlan(state: AppState, text: string, changes: Partial<Record<numbe
   return push({ ...state, plan }, user(text), agent(`Updated ${days.map((d) => `${DAY_NAMES_LONG[d]} to ${SLOT_LABEL[changes[d]!]}`).join(", ")}. Anything else? Tap "${SETUP_PLAN_DONE}" when it's right.`));
 }
 
-// --- ChatGPT on the Today tab (src/services/todayWords.ts, backend/app/today_words.py) ------------
+// --- Typed answers on Today, read by Jev (src/services/todayRead.ts, backend/app/today_read.py) ---
 
-/** What ChatGPT read from a typed answer (POST /api/today/read). Only allowed values; any may be missing. */
+/** The kinds of question Today answers itself; anything else is sent to the Chat tab. */
+export type QuestionTopic = "counts" | "why" | "numbers" | "swap" | "other" | "urgent" | "medical_advice";
+
+/** What Jev read from a typed answer (POST /api/today/read). Only allowed values; any may be missing. */
 export interface TypedRead {
   intent?: "answer" | "question";
+  /** For a question: which kind, so Today can answer it from its own numbers and the activity table */
+  topic?: QuestionTopic;
+  /** The Chat tab's fixed reply, for an urgent message or a request for medical advice */
+  reply?: string;
   minutes?: number;
   day_off?: boolean;
   keep_time?: boolean;
@@ -852,6 +859,7 @@ export interface TypedRead {
   energy?: Energy;
   reason?: DeclineReason;
   goal?: number;
+  keep_goal?: boolean;
   plan?: Partial<Record<number, DaySlot>>;
   done?: boolean;
 }
@@ -887,13 +895,14 @@ function checkInFrom(state: AppState, text: string, r: TypedRead, from: "time" |
 }
 
 /**
- * A typed answer that ChatGPT has read: its fields are used where they answer the question on
- * screen; anything else goes to the app's own reading (freeText), as without ChatGPT.
+ * A typed answer that Jev has read: its fields are used where they answer the question on
+ * screen; anything else goes to the app's own reading (freeText), as without Jev.
  */
 export function applyTyped(state: AppState, text: string, r: TypedRead): AppState {
   const step = state.today.step;
   switch (step) {
     case "setup-goal":
+      if (r.keep_goal) return setupGoal(state, text, state.goal);
       if (r.goal) return setupGoal(state, text, r.goal);
       break;
     case "setup-plan":
@@ -921,63 +930,143 @@ export function applyTyped(state: AppState, text: string, r: TypedRead): AppStat
   return freeText(state, text);
 }
 
-/** A question typed on Today, answered by /api/chat (its checks, then ChatGPT). The step stays where it was. */
-export function todayReply(state: AppState, question: string, reply: string): AppState {
-  return push(state, user(question), agent(reply));
+/** Asked on Today, not answered here: the Chat tab can, with ChatGPT. */
+export const ASK_IN_CHAT = "I can't answer that here. Please ask me in the Chat tab.";
+
+/** Minutes named in a question ("does 40 min of yard work count?"), or null. */
+function minutesIn(text: string): number | null {
+  const m = text.match(/(\d+)\s*(min|minutes?|mins?)\b/i) ?? text.match(/(\d+(?:\.\d+)?)\s*(h|hours?|hrs?)\b/i);
+  if (!m) return null;
+  const n = parseFloat(m[1]);
+  return /^h/i.test(m[2]) ? Math.round(n * 60) : Math.round(n);
 }
 
-/** Which pick a "Based on" line belongs to: it is dropped if the user has moved on. */
-export function whyKey(state: AppState): string | null {
-  const c = state.today.current;
-  return c && state.today.step === "suggested" ? `${state.today.dayKey}:${c.lead.variantId}:${c.lead.durationMin}` : null;
+/**
+ * "Does yard work count?": the closest activity in the whole table, and what the minutes asked
+ * about (or today's, or 30) would count. When the Compendium lists it at several paces, the range is
+ * given and the middle one is counted.
+ */
+function countsAnswer(state: AppState, text: string): string | null {
+  // The question's own words aren't an activity: "does … count toward my goal?" isn't cross-country skiing.
+  const activity = text.replace(/\b(push|sit|pull|chin)[\s-]*ups?\b/gi, "calisthenics").replace(/\b(does|do|did|is|are|will|would|can|could|should|how|much|many|counts?|counted|counting|toward|towards|to|for|my|the|goal|it|this|that|of|a|an|me|i|up|ups)\b/gi, " ");
+  // An exercise row when it fits as well ("push ups" are calisthenics, not a wheelbarrow), else any row.
+  const exercise = matchTable(activity, 1)[0];
+  const any = matchTable(activity, 1, true)[0];
+  const best = (exercise && (!any || exercise.score >= any.score) ? exercise : any)?.row;
+  if (!best) return null;
+  const minutes = minutesIn(text) ?? state.today.checkIn.minutes ?? 30;
+  const kinds = sameActivity(best).sort((x, y) => x.met - y.met);
+  const lo = kinds[0]?.met ?? best.met;
+  const hi = kinds.at(-1)?.met ?? best.met;
+  const row = kinds.length >= 3 && hi - lo >= 1 ? kinds[Math.floor((kinds.length - 1) / 2)] : best;
+  const range = row === best ? "" : `${best.description.split(",")[0].trim()} is ${fmt(lo)} to ${fmt(hi)} MET in the Compendium, depending on how it's done. `;
+  const name = row.label.charAt(0).toUpperCase() + row.label.slice(1);
+  if (!countsTowardGoal(row.met)) {
+    return range && countsTowardGoal(hi)
+      ? `${range}Gentler kinds, like ${row.label} (${fmt(row.met)} MET), are below the 3 MET where activity starts to count; harder ones, up to ${fmt(hi)} MET, do count.`
+      : `${range}${name} is ${fmt(row.met)} MET, below the 3 MET where activity starts to count, so it doesn't add to your goal.`;
+  }
+  const middle = row.label.toLowerCase() === best.description.split(",")[0].trim().toLowerCase()
+    ? `At a middle pace (${fmt(row.met)} MET), `
+    : `At a middle pace, ${row.label} (${fmt(row.met)} MET), `;
+  const what = range ? middle : `Yes. ${name} is ${fmt(row.met)} MET in the Compendium, so `;
+  return `${range ? "Yes. " + range : ""}${what}${minutes} minutes counts ${fmt((row.met * minutes) / 60)} MET-hours.`;
 }
 
-/** The facts the code already has about today's pick, for ChatGPT's "Based on" line. No numbers it would have to invent. */
-export function whyFacts(state: AppState): { activity: string; facts: string[] } | null {
-  const c = state.today.current;
-  if (!c || c.desk || c.pending || c.failed || c.source === "rules" || c.why) return null;
-  const { family, variant } = getVariant(c.lead.variantId);
+function numbersAnswer(state: AppState): string {
+  const ctx = buildAgentContext(state);
+  return (
+    `A MET-hour is an hour of activity at one MET; brisk walking is about 4 MET, so 30 minutes of it is 2 MET-hours. ` +
+    `This week you've done ${fmt(ctx.week.done)} of your ${fmtGoal(state.goal)} MET-hours, and today's target is ${fmt(ctx.todayTarget)}.`
+  );
+}
+
+/**
+ * A question typed on Today, answered from the app's own numbers and the activity table: Jev only
+ * says which kind of question it is (TypedRead.topic). Anything else goes to the Chat tab. The step
+ * stays where it was.
+ */
+export function answerQuestion(state: AppState, text: string, r: TypedRead): AppState {
+  let reply: string | null = r.reply ?? null;
+  if (!reply) {
+    switch (r.topic) {
+      case "counts":
+        reply = countsAnswer(state, text);
+        break;
+      case "why":
+        reply = basedOnLine(state);
+        break;
+      case "numbers":
+        reply = numbersAnswer(state);
+        break;
+      case "swap":
+        reply = state.today.current
+          ? `Tap "Give me another option" for the next one. After five, "None of these work" lets you tell me your own.`
+          : "Let's finish the check-in first; then I'll suggest a few options to choose from.";
+        break;
+    }
+  }
+  return push(state, user(text), agent(reply ?? ASK_IN_CHAT));
+}
+
+/** The "Based on" line's parts, from the pick's reasons and today's check-in, most telling first. */
+function basedOnParts(state: AppState): string[] {
+  const c = state.today.current!;
+  const parts: string[] = [];
+  for (const r of c.lead.reasons) {
+    let m: RegExpMatchArray | null;
+    if ((m = r.match(/^A change from this week's (.+)$/))) parts.push(`a change from this week's ${m[1]}`);
+    else if ((m = r.match(/^Something new: you haven't tried (.+) yet$/))) parts.push(`trying ${m[1]} for the first time`);
+    else if ((m = r.match(/^You like (.+)$/))) parts.push(`your liking for ${m[1]}`);
+    else if (r === "You picked this before") parts.push("picking it before");
+    else if (r === "A kind of activity you picked before") parts.push("the kinds of activity you pick");
+  }
   const ci = state.today.checkIn;
-  const facts = [...c.lead.reasons];
-  if (ci.energy) facts.push(ci.energy === "challenge" ? "Up for a challenge today" : ci.energy === "low" ? "Low energy today" : "Normal energy today");
-  if (ci.place) facts.push(`Exercising ${PLACE_OPTIONS.find(([, p]) => p === ci.place)?.[0].toLowerCase() ?? "here"}`);
-  const liked = Object.entries(state.profile.categoryPrefs ?? {}).filter(([, v]) => v === "like").map(([k]) => k);
-  if (liked.length) facts.push(`Likes ${liked.slice(0, 3).join(", ")}`);
-  return { activity: isTableId(c.lead.variantId) ? family.name : variant.label, facts };
+  if (ci.energy === "low") parts.push("a low-energy day");
+  else if (ci.energy === "challenge" || state.today.boost) parts.push("your wish for a challenge");
+  if (ci.place === "outside") parts.push("exercising outside");
+  else if (ci.place === "indoors_private") parts.push("exercising at home");
+  else if (ci.place === "indoors_with_others") parts.push("exercising indoors with others around");
+  return [...new Set(parts)];
 }
 
-/** ChatGPT's line for the pick it was asked about; null when none came (the loading line goes). */
-export function setWhy(state: AppState, key: string, line: string | null): AppState {
+/**
+ * "Based on …" under the backend's pick: a fixed format filled in by code, from facts it already
+ * has, so it is true by construction and there's nothing to wait for. null for the app's own picks.
+ */
+export function basedOnLine(state: AppState): string | null {
   const c = state.today.current;
-  return c && whyKey(state) === key ? setToday(state, { current: { ...c, why: line ?? undefined, whyPending: false } }) : state;
+  if (!c || c.desk || c.pending || c.failed || c.source === "rules") return null;
+  const [a, b] = basedOnParts(state);
+  if (!a) return null;
+  return b ? `Based on ${a} and ${b}.` : `Based on ${a}.`;
 }
 
-/** The "Based on" line has been asked for: "Loading reasoning…" shows under the pick meanwhile. */
-export function whyPending(state: AppState, key: string): AppState {
-  const c = state.today.current;
-  return c && whyKey(state) === key && !c.why ? setToday(state, { current: { ...c, whyPending: true } }) : state;
-}
-
-/** Last week's numbers for the recap at the week's first log-in. Only these numbers may appear in ChatGPT's two sentences. */
-export function recapFacts(state: AppState): Record<string, number | string | boolean> | null {
+/**
+ * Last week, in two fixed sentences filled in by code, for the top of the week's first conversation.
+ * The first gives what was done (and the goal, when it was reached; a missed goal isn't mentioned);
+ * the second is the streak, or else last week's most-done activity. null with no past week.
+ */
+export function recapText(state: AppState): string | null {
   const ctx = buildAgentContext(state);
   const last = ctx.past.at(-1);
   if (!last) return null;
+  const days = last.totals.activeByDay.filter(Boolean).length;
+  if (last.totals.done <= 0 || days === 0) return "Last week was a quiet one. A new week starts now.";
+  const daysText = `${days} day${days === 1 ? "" : "s"}`;
+  const first = last.trophy
+    ? `Last week you did ${fmt(last.totals.done)} MET-hours on ${daysText} and reached your ${fmtGoal(last.goal)} goal.`
+    : `Last week you did ${fmt(last.totals.done)} MET-hours on ${daysText}.`;
   const byFamily = new Map<string, number>();
   for (const s of last.totals.sessions) byFamily.set(s.familyId, (byFamily.get(s.familyId) ?? 0) + s.credit);
-  const top = [...byFamily.entries()].sort((a, b) => b[1] - a[1])[0];
-  return {
-    goal_met_hours: Number(fmt(last.goal)),
-    done_met_hours: Number(fmt(last.totals.done)),
-    active_days: last.totals.activeByDay.filter(Boolean).length,
-    workouts: last.totals.sessions.length,
-    reached_goal: last.trophy,
-    ...(top ? { top_activity: getFamily(top[0]).name } : {}),
-    ...(ctx.streak.current >= 2 ? { days_in_a_row_now: ctx.streak.current } : {}),
-  };
+  const top = [...byFamily.entries()].sort((x, y) => y[1] - x[1])[0];
+  const second = ctx.streak.current >= 2
+    ? `You're on ${ctx.streak.current} days in a row.`
+    : top ? `Most of it was ${getFamily(top[0]).name}.` : "Here's to this week.";
+  return `${first} ${second}`;
 }
 
-/** ChatGPT's recap, at the top of the week's first conversation, once. */
+/** The recap, at the top of the week's first conversation, once. */
 export function addRecap(state: AppState, dayKey: string, text: string): AppState {
   const t = state.today;
   if (t.dayKey !== dayKey || t.recap !== "due") return state;

@@ -14,9 +14,7 @@ import { repository } from "../services/store";
 import { applyClinicianTurn } from "../services/clinicianChat";
 import { showNumbers } from "../services/numbers";
 import { openMemorySession, type MemorySession } from "./memorySession";
-import { askToday, askTodayFromMemory, chatModelLive, readTyped, weekRecap, whyLine } from "../services/todayWords";
-import { buildMemoryChatRequest } from "../services/agent";
-import { buildSystemPrompt } from "../services/prompts";
+import { jevLive, readTyped } from "../services/todayRead";
 import * as Today from "./today";
 import type { EquipmentProfile } from "../data/mockFitbit";
 import type { AppState, ChatMessage, ChatReply, ClinicianNotes, Overlay, SuggestSource, UserProfile } from "./types";
@@ -125,12 +123,10 @@ export type Action =
   | { type: "reminderDue" }
   | { type: "reason"; reason: DeclineReason }
   | { type: "freeText"; text: string }
-  // ChatGPT on Today (src/services/todayWords.ts): a typed answer it read, a question it answered,
-  // the "Based on" line under the pick, and the recap at the week's first log-in.
+  // Jev on Today (src/services/todayRead.ts): a typed answer it read, a question Today answered,
+  // and the recap of last week (recapText) at the week's first log-in.
   | { type: "typedRead"; text: string; read: Today.TypedRead }
-  | { type: "todayReply"; question: string; reply: string }
-  | { type: "whyPending"; key: string }
-  | { type: "whyLine"; key: string; line: string | null }
+  | { type: "todayQuestion"; text: string; read: Today.TypedRead }
   | { type: "weekRecap"; dayKey: string; text: string }
   | { type: "addNote"; text: string; where: string }
   | { type: "forgetNote"; id: string }
@@ -277,9 +273,7 @@ function reduce(state: AppState, action: Action): AppState {
     case "reason": return Today.chooseReason(state, action.reason);
     case "freeText": return Today.freeText(state, action.text);
     case "typedRead": return Today.applyTyped(state, action.text, action.read);
-    case "todayReply": return Today.todayReply(state, action.question, action.reply);
-    case "whyPending": return Today.whyPending(state, action.key);
-    case "whyLine": return Today.setWhy(state, action.key, action.line);
+    case "todayQuestion": return Today.answerQuestion(state, action.text, action.read);
     case "weekRecap": return Today.addRecap(state, action.dayKey, action.text);
     case "own": return Today.ownAnswer(state, action.answer);
     case "addNote": return { ...state, notes: [...state.notes, { id: Today.newId("n"), text: action.text, where: action.where, day: state.todayIndex }] };
@@ -458,35 +452,14 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     });
   }, [state, dispatch]);
 
-  // ChatGPT's "Based on" line under a pick from the backend, once per pick. Without ChatGPT there's none.
-  const whyAsked = useRef(new Set<string>());
-  useEffect(() => {
-    const key = Today.whyKey(state);
-    const want = key && !whyAsked.current.has(key) ? Today.whyFacts(state) : null;
-    if (!key || !want) return;
-    whyAsked.current.add(key);
-    void (async () => {
-      if (!(await chatModelLive())) {
-        // No ChatGPT (any more): a loading line left from before a reload goes.
-        if (state.today.current?.whyPending) dispatch({ type: "whyLine", key, line: null });
-        return;
-      }
-      dispatch({ type: "whyPending", key });
-      dispatch({ type: "whyLine", key, line: await whyLine(want.activity, want.facts) });
-    })();
-  }, [state, dispatch]);
-
-  // The week's first log-in: ChatGPT's two sentences about last week, at the top of the conversation.
-  const recapAsked = useRef(new Set<string>());
+  // The week's first log-in: two sentences about last week, in a fixed format, at the top of the conversation.
+  const recapAdded = useRef(new Set<string>());
   useEffect(() => {
     const t = state.today;
-    if (t.recap !== "due" || recapAsked.current.has(t.dayKey)) return;
-    recapAsked.current.add(t.dayKey);
-    const facts = Today.recapFacts(state);
-    if (!facts) return;
-    chatModelLive()
-      .then((live) => (live ? weekRecap(facts) : null))
-      .then((text) => text && dispatch({ type: "weekRecap", dayKey: t.dayKey, text }));
+    if (t.recap !== "due" || recapAdded.current.has(t.dayKey)) return;
+    recapAdded.current.add(t.dayKey);
+    const text = Today.recapText(state);
+    if (text) dispatch({ type: "weekRecap", dayKey: t.dayKey, text });
   }, [state, dispatch]);
 
   const ctx = useMemo(() => buildAgentContext(state), [state]);
@@ -520,21 +493,22 @@ export function useFitbitSync(): () => void {
   return useCallback(() => (live ? void pullFitbit(dispatch) : dispatch({ type: "sync" })), [live, dispatch]);
 }
 
-/** Steps whose typed answer ChatGPT reads. The own-exercise steps keep the table search; Fitbit's "Right?" keeps its own. */
+/** Steps whose typed answer Jev reads. The own-exercise steps keep the table search; Fitbit's "Right?" keeps its own. */
 const READ_STEPS = new Set(["setup-goal", "setup-plan", "time-confirm", "time", "place", "energy", "suggested", "reason", "reminded", "accepted", "nudge", "wrap"]);
 
 /**
- * The "Other" box on Today. With ChatGPT connected, the typed answer is read by it first
- * (readTyped): its fields fill in the check-in, and a question is answered through /api/chat with
- * today's context. Without ChatGPT, or when it's slow or unsure, the app reads the answer itself,
- * as before. `pending` is the typed text while it waits, shown with the typing dots.
+ * The "Other" box on Today. With Jev connected, the typed answer is read by it first (readTyped):
+ * its fields fill in the check-in, and a question is answered by Today from its own numbers and the
+ * activity table, or sent to the Chat tab (Today.answerQuestion). Without Jev, or when it's slow or
+ * unsure, the app reads the answer itself, as before. `pending` is the typed text while it waits,
+ * shown with the typing dots.
  */
 export function useTypedAnswer(): { submit: (text: string) => Promise<void>; pending: string | null } {
-  const { state, ctx, dispatch, session } = useStore();
+  const { state, dispatch } = useStore();
   const [pending, setPending] = useState<string | null>(null);
   const submit = useCallback(async (text: string) => {
     const step = state.today.step;
-    if (!READ_STEPS.has(step) || !(await chatModelLive())) {
+    if (!READ_STEPS.has(step) || !(await jevLive())) {
       dispatch({ type: "freeText", text });
       return;
     }
@@ -542,45 +516,13 @@ export function useTypedAnswer(): { submit: (text: string) => Promise<void>; pen
     try {
       const question = [...state.today.entries].reverse().find((e) => e.role === "agent")?.text ?? "";
       const read = await readTyped(step, question, text);
-      if (read?.intent === "question") {
-        // On Memory (the usual case with the backend): /api/chat/memory, as the Chat tab, so the backend
-        // reads the user from Memory and the app sends no prompt of its own. Otherwise /api/chat.
-        const reply = session
-          ? await session.settled().then(() => askTodayFromMemory(buildMemoryChatRequest(todayHistory(state, text), state, session.today(state))))
-          : await askToday(todaySystem(state, ctx), todayHistory(state, text).map((m) => ({ role: m.role === "user" ? "user" : "assistant", content: m.text })));
-        dispatch(reply ? { type: "todayReply", question: text, reply } : { type: "freeText", text });
-        return;
-      }
-      dispatch(read ? { type: "typedRead", text, read } : { type: "freeText", text });
+      if (read?.intent === "question") dispatch({ type: "todayQuestion", text, read });
+      else dispatch(read ? { type: "typedRead", text, read } : { type: "freeText", text });
     } finally {
       setPending(null);
     }
-  }, [state, ctx, dispatch, session]);
+  }, [state, dispatch]);
   return { submit, pending };
-}
-
-/** What ChatGPT knows when it answers on Today: the Chat tab's prompt, plus where the user is in today's check-in. */
-function todaySystem(state: AppState, ctx: AgentContext): string {
-  const c = state.today.current;
-  const pick = c ? `Today's suggestion on screen: ${c.lead.durationMin} min, ${c.lead.reasons.join("; ")}.` : "No suggestion on screen yet.";
-  return `${buildSystemPrompt(ctx)}\n\nThe user is in today's check-in on the Today tab and typed a question there. ${pick} Answer in two or three sentences; they will go back to the check-in after.`;
-}
-
-/**
- * The last few turns of today's conversation, what's on the card (the model can't see it), then the
- * question. Shaped as Chat messages, so the Chat tab's request builder can send them.
- */
-function todayHistory(state: AppState, text: string): ChatMessage[] {
-  const recent = state.today.entries.filter((e) => e.role === "agent" || e.role === "user").slice(-6);
-  const c = state.today.current;
-  const card = c && ["suggested", "accepted", "reminded"].includes(state.today.step)
-    ? [{ id: "today-card", role: "agent" as const, text: `Today's suggestion on the card: ${c.lead.durationMin} min (${c.lead.reasons.join("; ")}).` }]
-    : [];
-  return [
-    ...recent.map((e) => ({ id: e.id, role: e.role === "user" ? ("user" as const) : ("agent" as const), text: e.text })),
-    ...card,
-    { id: "today-question", role: "user", text },
-  ];
 }
 
 export function useStore(): Store {

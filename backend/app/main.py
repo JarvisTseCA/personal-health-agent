@@ -244,7 +244,7 @@ def suggest_from_table(req: TableSuggestRequest) -> TableSuggestResponse:
     ceilings = [m for m in (VIGOROUS_MET if req.limits.no_vigorous else None, req.below_met) if m is not None]
     rows = activities.candidates(
         c.place, exclude_headings=req.exclude_headings, exclude_codes=req.exclude_codes,
-        indoor_only=req.indoor_only, min_met=req.min_met, below_met=min(ceilings) if ceilings else None,
+        no_access_codes=req.no_access_codes, indoor_only=req.indoor_only, min_met=req.min_met, below_met=min(ceilings) if ceilings else None,
     )
     if not rows or not req.durations:
         raise HTTPException(422, "No activity in the table fits today; the app keeps its own pick in this case")
@@ -265,6 +265,8 @@ def suggest_from_table(req: TableSuggestRequest) -> TableSuggestResponse:
     log.info("[1] Check-in: %d min · %s · energy=%s · mood=%s", c.minutes, c.place, c.energy, c.mood_name or c.mood)
     log.info("    Need %.2f MET-h today · picked before: %s · 👍 %s", req.needed_met_hours,
              ", ".join(liked) or "nothing yet", ", ".join(req.liked_categories) or "none")
+    if req.no_access_codes:
+        log.info("    Can't access here (with every row starting with the same word): %s", ", ".join(req.no_access_codes))
     if req.exclude_codes or req.indoor_only:
         log.info("    Ruled out today: %s%s", ", ".join(req.exclude_codes) or "no activity",
                  " · indoors only" if req.indoor_only else "")

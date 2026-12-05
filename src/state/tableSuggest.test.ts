@@ -167,6 +167,21 @@ describe("the table request", () => {
     expect(after("tired").below_met).not.toBeNull();
   });
 
+  it("'Can't access it' asks the backend to leave out every row starting with the same word", () => {
+    const s = T.chooseReason(T.decline(withTablePick()), "no-access");
+    expect(buildTableRequest(s).no_access_codes).toEqual(["01216"]);
+    expect(s.today.entries.map((e) => e.text)).toContain(
+      `Got it. I won't suggest bicycling, stationary, 60 watts, or anything else starting with "bicycling", here until you tell me it's available again.`,
+    );
+  });
+
+  it("an older 'no access' (Sam's swimming) is sent as the codes of that activity, so it isn't lost", () => {
+    const s0 = initialState("sam");
+    const s = checkIn(T.startDay({ ...s0, onboarded: true, profile: personaProfile(s0) }), "indoors_with_others");
+    expect(s.declines.some((d) => d.familyId === "swimming" && d.reason === "no-access")).toBe(true);
+    expect(buildTableRequest(s).no_access_codes).toEqual(expect.arrayContaining(["18292", "18310", "18230"]));
+  });
+
   it("after all three table picks are passed over, the next request leaves them out", () => {
     let s = withTablePick();
     s = T.anotherOption(T.anotherOption(T.anotherOption(s)));

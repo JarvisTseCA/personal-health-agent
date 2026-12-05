@@ -143,7 +143,8 @@ describe("today flow", () => {
 
   it("reaching the weekly goal earns the trophy, once", () => {
     let s = onboarded("priya");
-    s = { ...s, goal: buildAgentContext(s).week.done + 0.5 };
+    // Priya's Wednesday is a day off, when nothing is logged: make it a 30 min day.
+    s = { ...s, plan: s.plan.map((x, i) => (i === s.todayIndex ? "30" : x)), goal: buildAgentContext(s).week.done + 0.5 };
     s = checkIn(T.startDay(s));
     s = T.accept(s, s.today.current!.lead);
     s = T.sync(s);
@@ -476,11 +477,12 @@ describe("Off at the time question", () => {
     expect(before.todayTarget).toBeGreaterThan(0);
     const s = T.withRewind(s0, T.takeDayOff(s0));
     expect(s.plan[s.todayIndex]).toBe("off");
-    expect(s.today.step).toBe("wrap");
+    expect(s.today.step).toBe("off");
     const after = buildAgentContext(s);
     expect(after.todayTarget).toBe(0);
-    const later = (c: typeof after) => c.targets.slice(s.todayIndex + 1).reduce((a, b) => a + b, 0);
-    expect(later(after)).toBeGreaterThan(later(before));
+    // Today's target moves on: to the later days, or past their planned time, to "unplanned".
+    const later = (c: typeof after) => c.targets.slice(s.todayIndex + 1).reduce((a, b) => a + b, 0) + c.unplanned;
+    expect(later(after)).toBeCloseTo(later(before) + before.todayTarget);
     // Editing the answer puts the day back.
     const off = s.today.entries.find((e) => e.role === "user" && e.text === "Off")!;
     expect(T.editAnswer(s, off.id).plan[s.todayIndex]).toBe(s0.plan[s0.todayIndex]);
@@ -542,11 +544,17 @@ describe("confirming today's time", () => {
     expect(T.confirmTime(s, true).today.checkIn.minutes).toBe(10);
   });
 
-  it("an off day still asks whether there's any time, without a plan to confirm", () => {
+  it("a day off: no suggestion and nothing to log", () => {
     const s0 = onboarded();
     const s = T.startDay({ ...s0, plan: s0.plan.map((x, i) => (i === s0.todayIndex ? "off" : x)) });
-    expect(s.today.step).toBe("time");
-    expect(s.today.entries[0].text).toMatch(/Today is marked off/);
+    expect(s.today.step).toBe("off");
+    expect(s.today.current).toBeUndefined();
+    expect(s.today.entries.at(-1)!.text).toMatch(/Today is a day off, so there's no target and nothing to log\./);
+    // The demo's Fitbit sync logs nothing, and typed text does nothing.
+    const synced = T.sync(s);
+    expect(synced.sessions).toEqual(s.sessions);
+    expect(synced.toast).toMatch(/day off/);
+    expect(T.freeText(s, "I ran 30 min")).toBe(s);
   });
 
   it("typed answers: yes, no, 'more' and minutes", () => {

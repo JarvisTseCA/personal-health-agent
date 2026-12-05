@@ -75,14 +75,29 @@ def test_extra_effort_today_lowers_later_days_but_not_todays_own_target():
 
 
 def test_never_lowers_the_weekly_goal_because_of_off_days():
-    assert close(daily_targets(7.5, ["off"] * 6 + ["10"], NOTHING_DONE, 0)[6], 7.5)
+    assert close(daily_targets(7.5, ["off"] * 6 + ["45"], NOTHING_DONE, 0)[6], 7.5)  # 45+ min has no limit
+
+
+def test_keeps_each_days_target_within_its_planned_time():
+    # 10 min holds at most 1.0 MET-hours (6 MET), 30 min 3.0; 45+ takes what's left.
+    plan = ["10", "30", "off", "10", "off", "45", "off"]
+    t = daily_targets(15, plan, NOTHING_DONE, 0)
+    assert close(t[0], 1.0) and close(t[1], 3.0) and close(t[3], 1.0) and close(t[5], 10)
+    assert unplanned_left(15, plan, NOTHING_DONE, 0) == 0
+
+
+def test_a_plan_with_too_little_time_leaves_the_rest_unplanned():
+    tens = ["off", "10", "10", "10", "10", "10", "off"]
+    t = daily_targets(7.5, tens, NOTHING_DONE, 1)
+    assert all(close(t[d], 1.0) for d in range(1, 6))
+    assert close(unplanned_left(7.5, tens, NOTHING_DONE, 1), 2.5)
 
 
 def test_reports_what_no_remaining_day_can_absorb():
-    # Today and the rest of the week are off.
     plan = ["30", "30", "off", "off", "off", "off", "off"]
-    assert close(unplanned_left(7.5, plan, [1, 1, 0, 0, 0, 0, 0], 2), 5.5)
-    assert unplanned_left(7.5, plan, [1, 1, 0, 0, 0, 0, 0], 1) == 0  # Tuesday still has time, so it takes the rest
+    assert close(unplanned_left(7.5, plan, [1, 1, 0, 0, 0, 0, 0], 2), 5.5)  # today and the rest of the week are off
+    assert close(unplanned_left(7.5, plan, [1, 1, 0, 0, 0, 0, 0], 1), 3.5)  # Monday's 30 min hold 3.0 of the 6.5 left
+    assert unplanned_left(7.5, ["30", "45"] + ["off"] * 5, [1, 0, 0, 0, 0, 0, 0], 1) == 0
 
 
 def test_zero_minute_days_get_no_target_and_the_goal_is_split_by_minutes():

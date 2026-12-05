@@ -125,6 +125,24 @@
       "workouts": [],
       "how": "Tuesday to Sunday have 10 + 30 + 5 + 45 = 90 minutes, Tuesday 10 of them: 7.5 × 10 / 90",
       "today_target": 0.8333
+    },
+    {
+      "name": "A day's target stays within its planned time",
+      "weekly_goal": 7.5,
+      "plan": ["off", "10", "10", "10", "10", "10", "off"],
+      "today": 1,
+      "workouts": [],
+      "how": "7.5 over 50 planned minutes would be 1.5 today, but 10 min hold at most 10 × 6 / 60 = 1.0 (6 MET, where vigorous starts). Every day is full, so today's target is 1.0 and 2.5 don't fit in the plan",
+      "today_target": 1.0
+    },
+    {
+      "name": "What a short day can't hold goes to the days with room",
+      "weekly_goal": 10,
+      "plan": ["off", "off", "30", "10", "off", "45", "off"],
+      "today": 2,
+      "workouts": [],
+      "how": "10 over 85 minutes would give today 10 × 30 / 85 = 3.53, above 30 × 6 / 60 = 3.0, and the 10 min day 1.18, above 1.0. Both are full; the 45+ min day has no limit and takes the other 6.0. Today's target is 3.0",
+      "today_target": 3.0
     }
   ]
 }

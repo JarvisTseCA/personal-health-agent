@@ -78,10 +78,9 @@ def build_request(
         [category for category, pref in categories.items() if pref == "dislike"]
         + [table[d["activity_code"]]["major_heading"] for d in known_today if d["reason"] == "recent"]
     )
-    exclude_codes = _once(
-        [d["activity_code"] for d in declined_today if d["reason"] in RULES_OUT_THE_ACTIVITY]
-        + [d["activity_code"] for d in declined_here if d["reason"] == "no-access"]
-    )
+    exclude_codes = _once(d["activity_code"] for d in declined_today if d["reason"] in RULES_OUT_THE_ACTIVITY)
+    # "Can't access it" here: the activity and every row starting with the same word (activities.main_word).
+    no_access_codes = _once(d["activity_code"] for d in declined_here if d["reason"] == "no-access")
     indoor_only = any(d["reason"] == "weather" for d in declined_today)
     ceilings = [table[d["activity_code"]]["met_value"] for d in known_today if d["reason"] == "tired"]
     if any(d["reason"] == "hurts" for d in declined_today):
@@ -120,6 +119,7 @@ def build_request(
             for d in declined_here if recently(d)
         ],
         exclude_codes=exclude_codes,
+        no_access_codes=no_access_codes,
         indoor_only=indoor_only,
         below_met=below_met,
         constraint_notes=(["Indoors only"] if indoor_only else []) + ([f"Lighter than {below_met:g} MET"] if below_met else []),

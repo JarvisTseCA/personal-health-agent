@@ -110,7 +110,9 @@ export type TodayStep =
   | "suggested" | "reason" | "remind" | "reminded"
   | "accepted" | "confirm" | "confirm-other" | "nudge" | "wrap"
   // The user's own exercise, after five options or when nothing fits: what, how long, did or plan.
-  | "own" | "own-minutes" | "own-confirm";
+  | "own" | "own-minutes" | "own-confirm"
+  // A day off: no suggestion, nothing to log, no questions; the conversation ends with the opener.
+  | "off";
 
 export interface TodayEntry {
   id: string;

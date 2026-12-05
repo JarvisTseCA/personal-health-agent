@@ -203,7 +203,10 @@ and picked_codes        table          heading?          1 question per heading 
    goal). Places: *indoors, private* reads `at_home`; *indoors, with others* reads `loc_gym` or
    `at_home`; *outside* reads `loc_outside`. Likes never filter. `exclude_headings` drops a heading
    (a 👎 category, or after "Did this recently"); `exclude_codes` drops one activity (after "Not in
-   the mood", "Can't access it" or "Other"); `indoor_only` keeps gym and home rows (after "Weather");
+   the mood", "Can't access it" or "Other", for the rest of the day); `no_access_codes` ("Can't access
+   it" at this place) drops those activities and every row whose description starts with the same word
+   (`main_word`: "Swimming laps, …" → every "Swimming, …" row, but not "Water walking");
+   `indoor_only` keeps gym and home rows (after "Weather");
    a health limit or `below_met` caps the MET value.
 3. **Call 1, which heading.** One Choice question whose options are the headings that have a
    candidate today. A 👍 category says "A category they like." and a heading picked before says
@@ -228,7 +231,9 @@ default, or `table`), which the demo controls can also switch ("Suggestions from
 
 - `buildTableRequest` in `src/services/backend.ts` sends today's check-in, 👍 categories
   (`liked_categories`), 👎 categories and a "Did this recently" category (`exclude_headings`),
-  activities ruled out today and "Can't access it" at this place (`exclude_codes`), `indoor_only`
+  activities ruled out today (`exclude_codes`), "Can't access it" at this place (`no_access_codes`;
+  an older "no access" from the activity library, like Sam's swimming, is sent as that activity's
+  Compendium codes), `indoor_only`
   after "Weather", `below_met` after "Too tired", and recent workouts and declines with their codes.
 - Each place learns from its own feedback: an accepted table row's code is saved under today's
   place (`profile.pickedCodes`), and each decline is saved with its place. A request sends only that
@@ -313,6 +318,11 @@ Rules the numbers follow:
   backend's are held to the same examples in `shared_examples/` (`today_target.json`,
   `progress.json`), each by a test of its own. When a rule changes, both copies and the examples
   change together.
+- **A day's target stays within its planned time.** Each day's share of what's left is weighted by
+  its minutes, but no day gets more than its minutes at 6 MET (`CAP_MET`; 10 min → 1.0 MET-hours,
+  45+ min has no limit). What a day can't hold is split again over the days with room
+  (`splitWithin` / `split_within`); what no day can hold is `unplanned`, which Today's opener and
+  Progress report.
 - **The records decide.** A day counts toward the streak when it is on record as opened, today
   included; the app saves today's open before it shows any number. A week with no opens on record
   has none. Workouts are a separate record: they count toward the week's MET-hours and trophy
@@ -474,7 +484,7 @@ sentence from a fixed format, so nothing on Today is written by a model.
 | Job | How | Why it can be trusted |
 |---|---|---|
 | Read a typed answer | The "Other" box sends the text and the question on screen to `/api/today/read`. Jev gets one request: what kind of message it is (an answer, or which kind of question), the two safety questions from the Chat tab (urgent, medical advice), and the step's own questions, each with the buttons' options plus "not said": minutes, place, energy, a decline reason, the week's goal, each day of the plan | Every value is one of the options. A field is kept only when Jev's favourite option is at least 0.6 likely and isn't "not said"; anything else goes to the app's own word rules |
-| Answer a question typed on Today | Jev says which kind: does an activity count, why this pick, MET-hours and the week, a different activity, or something else. Today answers from the activity table and its own numbers (`answerQuestion`): "Yes. Yardwork is 2.3 to 6.0 MET in the Compendium…". Anything else: "Please ask me in the Chat tab." | The urgent keywords are checked before Jev, and Jev's urgent and medical-advice answers come first: both give the Chat tab's fixed reply |
+| Answer a question typed on Today | Jev says which kind: does an activity count, why this pick, MET-hours, today's target and the week, a different activity, or something else. Today answers from the activity table and its own numbers (`answerQuestion`): "Yes. Yardwork is 2.3 to 6.0 MET in the Compendium…"; "how long do I need today?" adds the minutes of the pick on screen. Anything else: "Please ask me in the Chat tab." | The urgent keywords are checked before Jev, and Jev's urgent and medical-advice answers come first: both give the Chat tab's fixed reply. After an urgent message the pick on screen is taken away and vigorous suggestions are turned off, as after "Something hurts" |
 | The "Based on" line | `basedOnLine`: the two most telling of the pick's reasons and today's check-in, in "Based on … and …." | True by construction; nothing to wait for |
 | The week's recap | `recapText`, at the week's first log-in: "Last week you did 11.6 MET-hours on 2 days and reached your 7.5 goal. You're on 3 days in a row." A missed goal isn't mentioned | Every number is the app's own (or the backend's) count |
 
@@ -483,6 +493,19 @@ be reached (502), the app reads the text with its own word rules, as before. Fil
 `backend/app/today_read.py` (the questions and the reading), `src/services/todayRead.ts`,
 `applyTyped`, `answerQuestion`, `basedOnLine` and `recapText` in `src/state/today.ts`, and
 `useTypedAnswer` in `src/state/store.tsx`.
+
+## Done: the Today ring and days off
+
+- **The ring** (`todayRing` in `src/services/context.ts`, drawn by `TodayRing` in `src/App.tsx`) is
+  around the Today tab icon whenever the user is onboarded. A day with a target: filled by today's
+  MET-hours against the target (the same numbers as Today's bar), closed with a green check once
+  reached. A day off: closed in yellow (`--off-day`, #D1B806) with 🏖️ in place of the check. A day
+  with no target (e.g. 0 min): the faint track, or closed with a check if something was done. A
+  screen reader hears "Today, 0.6 of 1.0 MET-hours today", "Today, day off", and so on.
+- **A day off** (`startDay`, step `off`): one message, "Today is a day off, so there's no target and
+  nothing to log. Rest up; see you tomorrow.", then nothing: no suggestion, no text box, and the
+  demo's Fitbit sync logs nothing. *Off* at the time question ends the same way. The week's goal and
+  plan setup still comes first when the week's first log-in falls on a day off.
 
 ## Done: real Fitbit data
 

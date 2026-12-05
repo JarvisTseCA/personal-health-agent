@@ -350,7 +350,8 @@ export function TodayScreen({ go, openPrefs }: { go: (s: Screen) => void; openPr
             </div>
             {t.current.skipped && (
               <div className="skip-why">
-                <Bubbles label="Why not the last option (optional)">
+                <p className="small muted">Why not {getFamily(t.current.skipped.familyId).noun}? Tell me if you like, and I'll remember.</p>
+                <Bubbles label={`Why not ${getFamily(t.current.skipped.familyId).noun}`}>
                   {REASONS.map((r) => <button key={r} className={`chip chip-small${r === "hurts" ? " chip-care" : ""}`} onClick={() => dispatch({ type: "skipReason", reason: r })}>{DECLINE_LABEL[r]}</button>)}
                 </Bubbles>
               </div>

@@ -136,7 +136,11 @@ The daily loop, and the screen the app opens on.
   your calendar to 10 min…"). *Keep 30 min* keeps it; *Pick a different time* opens the time bubbles (*Off*, 0, 5, 10, 30, 45+ min),
   and a new pick replaces today's time and its calendar block. Then where they'll exercise (**Home, Gym**,
   Office, Outside) and how they feel. *Gym* is hidden for someone who said they don't use one. *Off* makes
-  today a day off; *0 min* offers desk moves. On an off day the coach asks whether there's any time at all.
+  today a day off; *0 min* offers desk moves. A day off is a day off: Today says "Today is a day off, so
+  there's no target and nothing to log. Rest up; see you tomorrow." and stops, with no suggestion and no text box.
+- **Today ring:** a ring around the Today tab icon, always there once onboarded. It fills with today's MET-hours
+  against today's target, closes with a green check when the target is reached, and on a day off is closed in
+  yellow (#D1B806) with 🏖️ where the check would be.
 - **Edit an answer:** tap any answer you sent for its time and a pencil, which goes back to that question.
 - **Suggestion:** one pick, three buttons: *Let's start*, *Remind me later* (the agent asks when) and
   *Give me another option*. The pick only uses equipment that's where the user is today ("Uses the
@@ -567,6 +571,10 @@ exercise at all, and let them change the plan mid-week, with the remaining goal 
 - Each day is *Off* or 0, 5, 10, 30 or 45+ min, the same list as Today's time question. *0 min* means desk
   moves only, so it has no target but isn't a day off.
 - The weekly goal never drops because of off days; their share moves to the other days, weighted by minutes.
+- A day's target stays within its planned time: at most its minutes at 6 MET (5 min → 0.5, 10 min → 1.0,
+  30 min → 3.0 MET-hours; 45+ min has no limit). What a day can't hold goes to the days with room. What no day
+  can hold doesn't fit in the plan: Today's opener says "Your plan doesn't have time for 2.5 of this week's
+  MET-hours." and Progress suggests adding time or a day.
 - *Update my goals* works at any point; so does tapping *Off* at Today's time question. Every change, and every Fitbit sync, re-splits what's left.
 - Today's target is fixed at the start of the day, so it doesn't move during a workout.
 - **Calendar blocks.** Each day's time is an exercise block on the user's calendar (one calendar, so they see
@@ -627,6 +635,9 @@ for later suggestions.
 - There's no *Not today* button on the pick: typing a reason in the Other box ("my knee hurts", "no time")
   starts it. *Change of plans* on an accepted workout still offers the reasons as bubbles: no time, too tired,
   not in the mood, did this recently, can't access it, weather, something hurts.
+- *Can't access it* on a pick from the activity table leaves out, at that place, every activity whose
+  description starts with the same word: on swimming laps, every "Swimming, …" row (water walking and water
+  aerobics stay).
 - Each reason changes the next pick right away (shorter, lighter, indoors, a different type) and is saved.
   Preferences shows what the coach remembers, and the user can delete any of it.
 - *Something hurts* always takes the safety path: gentle options only, vigorous suggestions off, and a
@@ -817,7 +828,11 @@ later decision changes an earlier one, the earlier row says so instead of being 
 | Nov 21, 2026 | Today, Preferences | **Gym is always a check-in option.** The *I use a gym* switch is gone from Preferences, and a gym with no equipment listed is treated as a typical one (treadmill, stationary bike, elliptical, dumbbells, weight machines). Older saves and personas that said "no gym" are read the same way. | Requested. People use hotel, work or friends' gyms, so "no gym" shouldn't remove the option. |
 | Nov 21, 2026 | All | **Summary and Settings are hidden** (Settings came back the same day as its own screen, see the next row) from the tab bar until they're polished. Old links open Today; nothing else in the app points to them; Chat says saved clinician notes are in Preferences. One list, `HIDDEN_SCREENS`, brings them back. | Requested: they aren't ready for testers, and a half-finished tab distracts from Today. |
 | Nov 21, 2026 | Onboarding, Settings, Today | *Tell us what you love doing* is back, in onboarding (before the plan) and on a new **Settings** tab that holds only that and the **Weekly plan**. The choices are the activity table's nine exercise categories, each tapped through 👍 like, 👎 dislike and no preference. Disliked categories are never suggested; liked ones rank higher. Preferences loses its ranked activity list and links to Settings. | Requested. Users can say up front what they like and don't, in the table's own terms, and change it in one place. One list of likes avoids two places that could disagree. |
-| Dec 5, 2026 | Tab bar | **A progress ring on the Today icon instead of the red dot.** The ring fills with today's MET-hours against today's target (the same numbers as Today's bar), closes with a green check when the target is reached, and isn't shown on a day off. | Requested: a red dot at every first log-in of the day felt stressful. The ring shows progress without flagging an unfinished day, like the recap, which never mentions a missed goal. |
+| Dec 5, 2026 | Tab bar | **A progress ring on the Today icon instead of the red dot.** The ring fills with today's MET-hours against today's target (the same numbers as Today's bar), closes with a green check when the target is reached, and isn't shown on a day off (changed the same day: see the next row). | Requested: a red dot at every first log-in of the day felt stressful. The ring shows progress without flagging an unfinished day, like the recap, which never mentions a missed goal. |
+| Dec 5, 2026 | Tab bar, Today | **The Today ring is always there.** On a day with no target left it shows the faint track alone, or closes with a check if a workout was done anyway. (Days off: see *A day off is a day off*, below.) After an urgent message on Today ("chest pain when I run") the pick on screen is taken away and vigorous suggestions are turned off, as after *Something hurts*. Today answers "how long do I need today?" with the minutes of the pick on screen, and the chips under a new option say which activity they're about ("Why not tai chi, qi gong?"). | Found in testing: the ring vanished on 11 of the 42 persona-days (every day off), which looked like a bug. A "Let's start" button under "talk to a clinician before you exercise again" contradicted the reply. The reason chips read as being about the new pick. |
+| Dec 5, 2026 | Today, Progress, targets | **A day's target stays within its planned time.** A day can hold at most its minutes at 6 MET (where vigorous starts): 10 min → 1.0, 30 min → 3.0 MET-hours; a 45+ min day has no limit. What a day can't hold goes to the days with room; what no day can hold is shown as not fitting in the plan (Today's opener and Progress). Both copies of the calculation (src/lib/plan.ts, backend/app/calculator.py) changed, with two new shared examples. | Requested after testing: Maya's opener said "Today's target is 2.3" next to "Your weekly plan has 10 min for today", which no activity can meet. The goal itself doesn't drop; the user is told the plan is short of it. |
+| Dec 5, 2026 | Today, tab bar | **A day off is a day off.** Today says "Today is a day off, so there's no target and nothing to log. Rest up; see you tomorrow." and stops there: no suggestion, no text box, and the demo's Fitbit sync logs nothing. *Off* at the time question ends the same way. The Today ring is closed in yellow (#D1B806) with 🏖️ where the check would be. | Requested: no suggestions on a day off, so nothing can be logged, and a ring that says so at a glance. |
+| Dec 5, 2026 | Suggestions from the table | **"Can't access it" leaves out every row starting with the same word, at that place.** On swimming laps, every "Swimming, …" row goes; water walking and water aerobics stay. Access marked "no" in the older activity library (e.g. Sam's swimming) is sent as that activity's Compendium codes, so it isn't lost. New request field `no_access_codes`; the backend works out the words (activities.main_word). | Before, only the one row was left out and older "no access" didn't reach the table at all. The first word is simple and catches the other variants; whole categories would be too broad (no pool shouldn't rule out kayaking). |
 
 Still open:
 

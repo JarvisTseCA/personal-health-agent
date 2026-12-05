@@ -19,6 +19,7 @@
   --dislike-bg: #FBECEF;
   --dislike-ink: #8A2F42;   /* text on --dislike-bg (7.2:1) */
   --today-left: #D99A2B;    /* what's left of today's target */
+  --off-day: #D1B806;       /* the Today ring on a day off, with 🏖️ where the check would be */
   --caution-bg: #FFF4DE;
   --caution-ink: #7A4B00;
   --focus: #6A5AE0;
@@ -851,6 +852,9 @@ input[type="range"] { width: 100%; accent-color: var(--ink); height: 32px; }
 .today-ring-fill { fill: none; stroke: var(--good); stroke-width: 2.5; stroke-linecap: round; transition: stroke-dasharray .5s ease; }
 .today-ring-check circle { fill: var(--good); }
 .today-ring-check path { fill: none; stroke: #fff; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+.today-ring.is-off .today-ring-fill { stroke: var(--off-day); }
+.today-ring-off circle { fill: var(--surface); stroke: var(--off-day); stroke-width: 1.5; }
+.today-ring-off text { font-size: 11px; }
 @media (prefers-reduced-motion: reduce) { .today-ring-fill { transition: none; } }
 .settings-sub { font-size: var(--t-sm, 15px); margin: 14px 0 8px; }
 .goal-input { margin-bottom: 8px; }

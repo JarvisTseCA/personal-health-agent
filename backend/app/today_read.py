@@ -36,7 +36,8 @@ KINDS: Dict[str, str] = {
               "where they'll exercise, how they feel, the week's goal or plan, or why a suggestion doesn't suit.",
     "q_counts": "The message asks whether an activity counts toward their goal, or how much it counts.",
     "q_why": "The message asks why this activity was suggested.",
-    "q_numbers": "The message asks about MET-hours, their weekly goal, the week so far, their streak or their progress.",
+    "q_numbers": "The message asks about MET-hours, their weekly goal, the week so far, today's target, "
+                 "how much or how long is left today, their streak or their progress.",
     "q_swap": "The message asks for a different activity, or how to get another suggestion.",
     "q_other": "The message asks something else.",
 }

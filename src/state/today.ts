@@ -79,6 +79,9 @@ export function openedToday(state: Pick<AppState, "todayIndex" | "signIns">): bo
  * the streak, so the coach greets the run when there is one. A new run after
  * a missed day just gets "welcome back": no mention of the old one.
  */
+/** What Today says on a day off. */
+export const OFF_DAY_LINE = "Today is a day off, so there's no target and nothing to log. Rest up; see you tomorrow.";
+
 export function startDay(state: AppState): AppState {
   const first = firstOpenOfWeek(state);
   // Opening the app today is a sign-in.
@@ -99,21 +102,24 @@ export function startDay(state: AppState): AppState {
   const hello = n >= 2 ? `Day ${n} in a row. ` : "Welcome back. ";
   let opener: string;
   if (off) {
+    // A day off is a day off: no suggestion and nothing to log. The plan is changed on Progress.
     opener = ctx.trophy
-      ? `${hello}You've already earned this week's trophy, and today is marked off. Got a few minutes anyway?`
-      : `${hello}Today is marked off, so there's no target. Got a few minutes anyway?`;
+      ? `${hello}You've already earned this week's trophy, and today is a day off. Rest up; see you tomorrow.`
+      : `${hello}${OFF_DAY_LINE}`;
   } else {
     const status = ctx.trophy
       ? "You've already earned this week's trophy, so anything today is a bonus."
-      : `You're at ${fmt(ctx.week.done)} of ${fmtGoal(ctx.goal)} MET-hours this week. Today's target is ${fmt(ctx.todayTarget)}.`;
+      : `You're at ${fmt(ctx.week.done)} of ${fmtGoal(ctx.goal)} MET-hours this week. Today's target is ${fmt(ctx.todayTarget)}.` +
+        // Each day's target stays within its planned time (dailyTargets), so a plan with too little time leaves some over.
+        (ctx.unplanned > 0.05 ? ` Your plan doesn't have time for ${fmt(ctx.unplanned)} of this week's MET-hours.` : "");
     opener = `${hello}${status} ${timeConfirmQuestion(st)}`;
   }
   const entries = [agent(opener)];
   return {
     ...st,
-    // A planned day starts by confirming its time; an off day asks if there's any time at all.
+    // A planned day starts by confirming its time; a day off ends with the opener.
     today: {
-      dayKey: dayKeyOf(st), step: off ? "time" : "time-confirm", checkIn: {}, entries, exclude: [], boost: false, nudged: false,
+      dayKey: dayKeyOf(st), step: off ? "off" : "time-confirm", checkIn: {}, entries, exclude: [], boost: false, nudged: false,
       ...recap,
     },
   };
@@ -261,9 +267,9 @@ export function takeDayOff(state: AppState, typed?: string): AppState {
   s = { ...s, plan: s.plan.map((x, i) => (i === s.todayIndex ? "off" : x)) };
   const ctx = buildAgentContext(s);
   const text = ctx.unplanned > 0.05
-    ? "Got it, today's a day off. Rest up. There's no day left this week to move today's target to; you can add one on Progress."
+    ? "Got it, today's a day off. Rest up. The rest of your plan doesn't have the time for today's target; you can add time on Progress."
     : "Got it, today's a day off. Rest up. I've moved today's target to the rest of the week.";
-  return setToday(push(s, agent(text)), { step: "wrap", checkIn: { ...s.today.checkIn, minutes: 0 } });
+  return setToday(push(s, agent(text)), { step: "off", checkIn: { ...s.today.checkIn, minutes: 0 } });
 }
 
 export function answerPlace(state: AppState, label: string, place: Place, quiet = false): AppState {
@@ -556,7 +562,13 @@ const REASON_REPLY: Record<DeclineReason, (noun: string) => string> = {
   tired: () => "Let's take it easier.",
   "not-mood": (n) => `Fair enough. I'll leave ${n} out for about a week.`,
   recent: () => "Let's mix it up with a different type.",
-  "no-access": (n) => `Got it. I'll leave ${n} out until you tell me it's available again.`,
+  "no-access": (n) => {
+    // The backend leaves out every row starting with the same word (activities.main_word).
+    const word = n.match(/[A-Za-z]+/)?.[0];
+    return word && word.toLowerCase() !== n.toLowerCase()
+      ? `Got it. I won't suggest ${n}, or anything else starting with "${word.toLowerCase()}", here until you tell me it's available again.`
+      : `Got it. I won't suggest ${n} here until you tell me it's available again.`;
+  },
   weather: () => "Let's stay inside today.",
   hurts: () => "Sorry to hear that. Let's keep today gentle, and please check with your clinician before anything vigorous. I've turned off vigorous suggestions for now.",
   other: () => "Thanks, I'll remember that.",
@@ -636,6 +648,8 @@ function afterCredit(before: AppState, after: AppState, s: Session): AppState {
 
 /** "Sync Fitbit" in the demo: either the planned workout, or a bout the coach has to ask about. */
 export function sync(state: AppState): AppState {
+  // Nothing is logged on a day off.
+  if (state.plan[state.todayIndex] === "off") return { ...state, toast: "Today is a day off, so nothing is logged." };
   const acc = state.today.step === "accepted" ? state.today.accepted : undefined;
   if (acc) {
     const s: Session = { id: newId("fb"), variantId: acc.variantId, durationMin: acc.durationMin, dayIndex: state.todayIndex, source: "fitbit", confirmed: true, startTime: "6:10 pm" };
@@ -973,12 +987,19 @@ function countsAnswer(state: AppState, text: string): string | null {
   return `${range ? "Yes. " + range : ""}${what}${minutes} minutes counts ${fmt((row.met * minutes) / 60)} MET-hours.`;
 }
 
-function numbersAnswer(state: AppState): string {
+export function numbersAnswer(state: AppState): string {
   const ctx = buildAgentContext(state);
-  return (
+  let line =
     `A MET-hour is an hour of activity at one MET; brisk walking is about 4 MET, so 30 minutes of it is 2 MET-hours. ` +
-    `This week you've done ${fmt(ctx.week.done)} of your ${fmtGoal(state.goal)} MET-hours, and today's target is ${fmt(ctx.todayTarget)}.`
-  );
+    `This week you've done ${fmt(ctx.week.done)} of your ${fmtGoal(state.goal)} MET-hours, and today's target is ${fmt(ctx.todayTarget)}.`;
+  // How long the pick on screen would take to cover what's left today, at its own MET.
+  const lead = state.today.current?.lead;
+  const left = ctx.todayNeeded;
+  if (lead && lead.met > 0 && left > 0) {
+    const min = Math.ceil(((left / lead.met) * 60) / 5) * 5;
+    line += ` That's about ${min} min of ${getFamily(lead.familyId).noun} (${fmt(lead.met)} MET).`;
+  }
+  return line;
 }
 
 /**
@@ -1006,7 +1027,14 @@ export function answerQuestion(state: AppState, text: string, r: TypedRead): App
         break;
     }
   }
-  return push(state, user(text), agent(reply ?? ASK_IN_CHAT));
+  const s = push(state, user(text), agent(reply ?? ASK_IN_CHAT));
+  if (r.topic !== "urgent") return s;
+  // "Talk to a clinician before you exercise again": no workout is left on screen to start, and
+  // vigorous suggestions stay off, the same as "Something hurts".
+  return setToday(
+    { ...s, painReports: s.painReports + 1, profile: { ...s.profile, hasHealthCondition: true } },
+    { step: "wrap", current: undefined, accepted: undefined, reminder: undefined },
+  );
 }
 
 /** The "Based on" line's parts, from the pick's reasons and today's check-in, most telling first. */
@@ -1170,6 +1198,9 @@ export function freeText(state: AppState, text: string): AppState {
     }
     case "wrap":
       return coachReply(state, text);
+    case "off":
+      // There's no text box on a day off; nothing typed is logged.
+      return state;
     case "own":
       return ownText(state, text);
     case "own-minutes": {

@@ -147,6 +147,23 @@ export async function fetchSuggestion(state: AppState): Promise<BackendSuggestio
 const codeOf = (familyId: string) => (isTableId(familyId) ? codeOfTableId(familyId) : undefined);
 
 /**
+ * The Compendium codes for "Can't access it": a table row's own code, or for an activity from the
+ * app's older library (e.g. Sam's "swimming"), the codes of its variants, so it isn't lost.
+ */
+export function noAccessCodes(ids: string[]): string[] {
+  const out = ids.flatMap((id) => {
+    const code = codeOf(id);
+    if (code) return [code];
+    try {
+      return getFamily(id).variants.map((v) => v.code);
+    } catch {
+      return [];
+    }
+  });
+  return [...new Set(out)];
+}
+
+/**
  * The request for POST /api/suggest/table. No options: the backend finds the candidates in the
  * table. What applies everywhere: 👍 / 👎 categories, health limits, today's time and energy,
  * recent workouts and what was ruled out today. What is learned by place: the codes accepted
@@ -177,8 +194,14 @@ export function buildTableRequest(state: AppState) {
       ...dislikedCategories(input.categoryPrefs),
       ...today.filter((d) => d.reason === "recent").map((d) => tableHeading(d.familyId)).filter((h): h is string => !!h),
     ])],
-    // Ruled out today, and "Can't access it" at this place.
-    exclude_codes: codes([...input.exclude, ...here.filter((d) => d.reason === "no-access").map((d) => d.familyId)]),
+    // Ruled out today.
+    exclude_codes: codes(input.exclude),
+    // "Can't access it" at this place, and anything marked "no access" in the profile: the backend leaves
+    // these out with every row that starts with the same word (activities.main_word in the backend).
+    no_access_codes: noAccessCodes([
+      ...here.filter((d) => d.reason === "no-access").map((d) => d.familyId),
+      ...Object.entries(state.profile.access ?? {}).filter(([, a]) => a === "no").map(([id]) => id),
+    ]),
     indoor_only: !!c?.indoorOnly,
     below_met: c?.maxMet ?? null,
   };

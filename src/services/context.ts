@@ -108,7 +108,7 @@ export function reachedToday(ctx: Pick<AgentContext, "todayTarget" | "todayDone"
 
 /** What the ring around the Today icon shows. It is always there once onboarded:
  *  - a day with a target: filled by the share done, closed with a check once reached;
- *  - a day off: closed in dark yellow, with "off" where the check would be (nothing is logged on a day off);
+ *  - a day off: closed in yellow (#FEDF00), with 🏖️ where the check would be (nothing is logged on a day off);
  *  - a day with nothing left to do (target 0, e.g. 0 min): the faint track alone, or closed with a
  *    check if a workout was done anyway. */
 export interface TodayRingState {

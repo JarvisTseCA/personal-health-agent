@@ -107,6 +107,27 @@ describe("a question typed on Today", () => {
     expect(texts(s).at(-1)).toBe("Please call 911.");
   });
 
+  it("after an urgent message no workout is left to start, and vigorous suggestions are off", () => {
+    const picked = T.applyTyped(onboarded(), "30 min outside, good", { minutes: 30, place: "outside", energy: "normal" });
+    expect(picked.today.current).toBeDefined();
+    const s = T.answerQuestion(picked, "I get chest pain when I run", { intent: "question", topic: "urgent", reply: "Please call 911." });
+    expect(s.today.current).toBeUndefined();
+    expect(s.today.step).toBe("wrap");
+    expect(s.profile.hasHealthCondition).toBe(true);
+  });
+
+  it("a medical question isn't urgent: the pick stays", () => {
+    const picked = T.applyTyped(onboarded(), "30 min outside, good", { minutes: 30, place: "outside", energy: "normal" });
+    const s = T.answerQuestion(picked, "should I take ibuprofen first?", { intent: "question", topic: "medical_advice", reply: "Ask your clinician." });
+    expect(s.today.current).toBeDefined();
+  });
+
+  it("'how long today?' says how long the pick on screen would take", () => {
+    const picked = T.applyTyped(onboarded(), "30 min outside, good", { minutes: 30, place: "outside", energy: "normal" });
+    const s = ask(picked, "how many minutes do I need today?", "numbers");
+    expect(texts(s).at(-1)).toMatch(/today's target is [\d.]+\. That's about \d+ min of .+ \([\d.]+ MET\)\.$/);
+  });
+
   it("'keep it' at the week's goal keeps the goal", () => {
     let s = initialState("fresh");
     s = T.startDay({ ...s, onboarded: true, profile: personaProfile(s), weekSetup: true });

@@ -13,7 +13,7 @@ import { TodayScreen } from "./screens/TodayScreen";
 import { useStore } from "./state/store";
 import type { Screen } from "./state/types";
 import { isHidden } from "./state/screens";
-import { buildAgentContext, reachedToday } from "./services/context";
+import { todayRing, todayRingLabel } from "./services/context";
 
 const TABS: Array<{ id: Screen; label: string; Icon: ComponentType<{ className?: string }> }> = [
   { id: "today", label: "Today", Icon: TodayIcon },
@@ -67,15 +67,10 @@ function TodayRing({ share, complete }: { share: number; complete: boolean }) {
 export default function App() {
   const { state, dispatch } = useStore();
   // A progress ring around the Today icon: how much of today's target is done, the same numbers as
-  // the "Today" bar on the Today tab. Closed, with a check, once the target is reached; none on a day off.
-  // Nothing red: an unfinished day isn't flagged, it just isn't full yet.
-  const ring = useMemo(() => {
-    if (!state.onboarded) return null;
-    const ctx = buildAgentContext(state);
-    if (reachedToday(ctx)) return { done: ctx.todayDone, target: ctx.todayTarget, share: 1, complete: true };
-    if (ctx.todayTarget <= 0 || state.plan[state.todayIndex] === "off") return null;
-    return { done: ctx.todayDone, target: ctx.todayTarget, share: Math.min(1, ctx.todayDone / ctx.todayTarget), complete: false };
-  }, [state]);
+  // the "Today" bar on the Today tab. Always shown once onboarded; closed, with a check, once the
+  // target is reached. On a day off (or with no target left) it's the faint track alone, or closed
+  // with a check if a workout was done anyway. Nothing red: an unfinished day just isn't full yet.
+  const ring = useMemo(() => todayRing(state), [state]);
   const [screen, setScreen] = useState<Screen>(() => readHash() ?? "today");
 
   const go = useCallback((to: Screen) => {
@@ -152,7 +147,7 @@ export default function App() {
                 {label}
                 {id === "today" && ring && (
                   <span className="sr-only">
-                    {ring.complete ? ", today's target reached" : `, ${fmt(ring.done)} of ${fmt(ring.target)} MET-hours today`}
+                    {todayRingLabel(ring, fmt)}
                   </span>
                 )}
               </button>

@@ -453,11 +453,11 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   }, [state, dispatch]);
 
   // The week's first log-in: two sentences about last week, in a fixed format, at the top of the conversation.
-  const recapAdded = useRef(new Set<string>());
+  // No "already added" memo here: addRecap only adds it while it's still due, so a second dispatch
+  // does nothing, and a memo keyed by day hid the recap after switching persona or day in the demo.
   useEffect(() => {
     const t = state.today;
-    if (t.recap !== "due" || recapAdded.current.has(t.dayKey)) return;
-    recapAdded.current.add(t.dayKey);
+    if (t.recap !== "due") return;
     const text = Today.recapText(state);
     if (text) dispatch({ type: "weekRecap", dayKey: t.dayKey, text });
   }, [state, dispatch]);

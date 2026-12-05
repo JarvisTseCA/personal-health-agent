@@ -973,12 +973,19 @@ function countsAnswer(state: AppState, text: string): string | null {
   return `${range ? "Yes. " + range : ""}${what}${minutes} minutes counts ${fmt((row.met * minutes) / 60)} MET-hours.`;
 }
 
-function numbersAnswer(state: AppState): string {
+export function numbersAnswer(state: AppState): string {
   const ctx = buildAgentContext(state);
-  return (
+  let line =
     `A MET-hour is an hour of activity at one MET; brisk walking is about 4 MET, so 30 minutes of it is 2 MET-hours. ` +
-    `This week you've done ${fmt(ctx.week.done)} of your ${fmtGoal(state.goal)} MET-hours, and today's target is ${fmt(ctx.todayTarget)}.`
-  );
+    `This week you've done ${fmt(ctx.week.done)} of your ${fmtGoal(state.goal)} MET-hours, and today's target is ${fmt(ctx.todayTarget)}.`;
+  // How long the pick on screen would take to cover what's left today, at its own MET.
+  const lead = state.today.current?.lead;
+  const left = ctx.todayNeeded;
+  if (lead && lead.met > 0 && left > 0) {
+    const min = Math.ceil(((left / lead.met) * 60) / 5) * 5;
+    line += ` That's about ${min} min of ${getFamily(lead.familyId).noun} (${fmt(lead.met)} MET).`;
+  }
+  return line;
 }
 
 /**
@@ -1006,7 +1013,14 @@ export function answerQuestion(state: AppState, text: string, r: TypedRead): App
         break;
     }
   }
-  return push(state, user(text), agent(reply ?? ASK_IN_CHAT));
+  const s = push(state, user(text), agent(reply ?? ASK_IN_CHAT));
+  if (r.topic !== "urgent") return s;
+  // "Talk to a clinician before you exercise again": no workout is left on screen to start, and
+  // vigorous suggestions stay off, the same as "Something hurts".
+  return setToday(
+    { ...s, painReports: s.painReports + 1, profile: { ...s.profile, hasHealthCondition: true } },
+    { step: "wrap", current: undefined, accepted: undefined, reminder: undefined },
+  );
 }
 
 /** The "Based on" line's parts, from the pick's reasons and today's check-in, most telling first. */

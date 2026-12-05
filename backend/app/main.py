@@ -10,6 +10,8 @@ FastAPI backend for the Personal Health Agent.
                                   a fixed reply, or the model that writes. Plain text, streamed
     POST   /api/chat/memory       the same, with what the model is told about the user read from Memory
                                   and worked out here (memory_chat.py). This is the one the app uses
+    POST   /api/today/read        a typed answer on Today → Jev: what kind of message, and the fields the
+                                  buttons would give (today_read.py). ChatGPT isn't used on Today
     GET    /api/state             load the saved app state
     PUT    /api/state             save it
     DELETE /api/state             forget it
@@ -60,7 +62,7 @@ from fastapi.responses import HTMLResponse, PlainTextResponse, RedirectResponse,
 
 from . import (  # noqa: E402
     activities, calculator, chat_gate, chat_prompt, chat_replies, chat_rules, chat_writer, db, memory, memory_chat,
-    memory_numbers, memory_suggest, today_words,
+    memory_numbers, memory_suggest, today_read,
 )
 from . import google_health as gh  # noqa: E402
 from .jev import (  # noqa: E402
@@ -74,7 +76,7 @@ from .prompt import (  # noqa: E402
 )
 from .schemas import (  # noqa: E402
     ChatRequest, MemoryChatRequest, MemorySuggestRequest, MemorySuggestResponse, SuggestRequest, SuggestResponse,
-    TableSuggestRequest, TableSuggestResponse, TodayReadRequest, TodayRecapRequest, TodayWhyRequest,
+    TableSuggestRequest, TableSuggestResponse, TodayReadRequest,
 )
 from .suggest import (  # noqa: E402
     HEADINGS_TO_ASK, AnswerError, assemble, assemble_table, balance_week, explore_today, lopsided, pick_activities,
@@ -516,42 +518,34 @@ def chat_from_memory(req: MemoryChatRequest):
     return _answer_chat("/api/chat/memory", messages, system_prompt)
 
 
-# --- ChatGPT on the Today tab (today_words.py) ---------------------------------------------
-# Each route answers 503 without OPENAI_API_KEY, 502 when the model can't be reached, and 422 when
-# its answer fails the check. In every one of those cases the app keeps its own words.
-
-def _today_words(job: str, run):  # type: ignore[no-untyped-def]
-    if not chat_writer.has_api_key():
-        raise HTTPException(503, "No chat model: OPENAI_API_KEY isn't set in backend/.env")
-    t = time.perf_counter()
-    try:
-        out = run()
-    except chat_writer.WriterError as e:
-        log.warning("── Today %s: ✗ %s", job, e)
-        raise HTTPException(502, str(e)) from e
-    except today_words.TodayWordsError as e:
-        log.warning("── Today %s: ✗ refused ChatGPT's answer: %s", job, e)
-        raise HTTPException(422, str(e)) from e
-    log.info("── Today %s (%s) %.1fs: %s", job, chat_writer.name(), time.perf_counter() - t, _short(json.dumps(out, ensure_ascii=False)))
-    return out
-
+# --- Jev reads typed answers on the Today tab (today_read.py). ChatGPT isn't used on Today. ----
 
 @app.post("/api/today/read")
-def today_read(req: TodayReadRequest) -> Dict[str, Any]:
-    """A typed answer → the fields the buttons would give, and whether it's a question."""
-    return _today_words("read", lambda: today_words.read_answer(req.step, req.question, req.text))
+def read_typed_answer(req: TodayReadRequest) -> Dict[str, Any]:
+    """A typed answer → what kind of message it is and the fields the buttons would give.
 
-
-@app.post("/api/today/why")
-def today_why(req: TodayWhyRequest) -> Dict[str, Any]:
-    """The "Based on …" line under today's pick, from facts the code already has."""
-    return _today_words("why", lambda: {"line": today_words.why_line(req.activity, req.facts)})
-
-
-@app.post("/api/today/recap")
-def today_recap(req: TodayRecapRequest) -> Dict[str, Any]:
-    """Two sentences about last week, at the week's first log-in, from its numbers."""
-    return _today_words("recap", lambda: {"text": today_words.recap(req.facts)})
+    Urgent keywords first, as in the Chat tab: a match gets the fixed "urgent" reply. Then one Jev
+    request (today_read.build_request). Without TYPESAFE_API_KEY it answers 503, and when Jev can't be
+    reached or answers off-script 502: the app then reads the text with its own word rules.
+    """
+    keywords, replies, _ = _chat_content()
+    match = chat_rules.check(req.text, keywords)
+    if match:
+        log.info("── Today read: urgent keywords matched \"%s\" (%s)", match.matched, match.group)
+        return {"intent": "question", "topic": "urgent", "reply": replies["urgent"]}
+    if not has_api_key():
+        raise HTTPException(503, "Jev isn't connected: TYPESAFE_API_KEY isn't set in backend/.env")
+    request = today_read.build_request(req.step, req.question, req.text, jev_model())
+    t = time.perf_counter()
+    try:
+        answers, model = call_jev(request)
+        out = today_read.read(req.step, answers, replies)
+    except (JevError, today_read.ReadError) as e:
+        log.warning("── Today read: ✗ %s", e)
+        raise HTTPException(502, str(e)) from e
+    log.info("── Today read (%s) %.1fs: \"%s\" → %s", model, time.perf_counter() - t, _short(req.text),
+             _short(json.dumps({k: v for k, v in out.items() if k != "reply"}, ensure_ascii=False)))
+    return out
 
 
 @app.get("/api/state")

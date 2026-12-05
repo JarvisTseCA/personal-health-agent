@@ -89,6 +89,14 @@ export function tableRow(code: string): TableActivity | undefined {
   return r && { code: r.code, heading: r.heading, description: r.description, label: r.label, met: r.met, places: r.places };
 }
 
+/** Every row of the same activity as `row`: the same words before the first comma ("Swimming, …"). */
+export function sameActivity(row: TableActivity): TableActivity[] {
+  const first = row.description.split(",")[0].trim().toLowerCase();
+  return everyRow()
+    .filter((r) => r.description.split(",")[0].trim().toLowerCase() === first)
+    .map((r) => ({ code: r.code, heading: r.heading, description: r.description, label: r.label, met: r.met, places: r.places }));
+}
+
 /** Everyday words → the table's words. Keys and values are stems. */
 const SYNONYMS: Record<string, string[]> = {
   bik: ["bicycl"], bike: ["bicycl"], cycl: ["bicycl"], cycle: ["bicycl"], biked: ["bicycl"], spin: ["spin", "stationary", "bicycl"],
@@ -126,7 +134,7 @@ export interface TableMatch {
  * names an activity in the table. Effort words pick between rows of one activity
  * ("fast" → "…, brisk"); without them, a "general" or "self-selected" row is preferred.
  */
-export function matchTable(text: string, n = 3): TableMatch[] {
+export function matchTable(text: string, n = 3, every = false): TableMatch[] {
   const typed = text.toLowerCase().replace(/\d+(\.\d+)?/g, " ");
   const all = words(typed).filter((w) => w.length > 1 && !IGNORE.has(w));
   const effort = all.filter((w) => EFFORT_WORDS.has(w)).map((w) => EFFORT_ALIAS[w] ?? [w]);
@@ -136,7 +144,8 @@ export function matchTable(text: string, n = 3): TableMatch[] {
   const terms = named.map((w) => [w, ...(SYNONYMS[w] ?? [])]);
 
   const scored: TableMatch[] = [];
-  for (const r of table()) {
+  // `every`: the whole table, not only the rows marked as exercise ("does yard work count?").
+  for (const r of every ? everyRow() : table()) {
     let score = 0;
     let hits = 0;
     for (const alts of terms) {

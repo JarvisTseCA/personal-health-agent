@@ -146,9 +146,7 @@ Tests: `.venv/bin/python -m pytest` (from `backend/`). They never call Jev or Ch
 | `GET /api/activities` | The activity table. `?place=gym`, `?heading=Bicycling` (repeatable) and `?recommended=false` narrow or widen it |
 | `POST /api/chat/memory` | A Chat message in, the reply out as streamed plain text; what the model is told about the user is read from Memory (the Chat section). What the app uses when it runs with the backend |
 | `POST /api/chat` | The same, with what the model is told about the user sent by the caller as `system`. For trying the checks and the model on their own |
-| `POST /api/today/read` | A typed answer on Today → the fields the buttons would give, or "it's a question" (ChatGPT on Today) |
-| `POST /api/today/why` | Today's pick and the code's facts → one "Based on …" sentence (ChatGPT on Today) |
-| `POST /api/today/recap` | Last week's numbers → two sentences at the week's first log-in (ChatGPT on Today) |
+| `POST /api/today/read` | A typed answer on Today → Jev: what kind of message (an answer, or which kind of question), and the fields the buttons would give |
 | `GET / POST / DELETE /api/memory` | Read Memory, add to it or update it, forget the user (the Memory section) |
 | `DELETE /api/memory/{kind}/{key}` | Take one entry out of Memory: a check-in, a suggestion, a workout, a chat message, or what the app keeps under one name in "other" |
 | `GET /api/numbers?date=` | Every number on the app's screens for one day, worked out from Memory |
@@ -468,24 +466,23 @@ Not handled yet:
 Ideas for later: run `VERIFIER_BRIEF` (prompts.ts) as a second agent that checks the coach's
 replies, and parse free-text "Other" notes into structured preferences.
 
-## Done: ChatGPT on the Today tab
+## Done: Today without ChatGPT
 
-With `OPENAI_API_KEY` in `backend/.env`, ChatGPT does four small jobs on Today. Each turns words into
-fields or fields into words: Jev still ranks the activities, and code still counts MET-hours.
+ChatGPT answers in the Chat tab only. On Today, Jev reads what the user types, and code writes every
+sentence from a fixed format, so nothing on Today is written by a model.
 
-| Job | How | What's checked before it's used |
+| Job | How | Why it can be trusted |
 |---|---|---|
-| Read a typed answer | The "Other" box sends the text and the question on screen to `/api/today/read`. "maybe 20 min at home, pretty tired" fills time, place and energy at once; "it's pouring" under a pick is the *Weather* reason | Only allowed values are kept (minutes 0 to 240, the three places, the three energies, the decline reasons, plan slots); anything else is dropped. Fields that don't answer the question on screen go to the app's own reading |
-| Answer a question typed on Today | When the read says it's a question, the app sends it to `/api/chat/memory`, as the Chat tab does, with the last few turns of today's conversation and what's on the card. The backend reads the user from Memory. It goes through the urgent keywords and Jev's checks, like the Chat tab | The same fixed replies for urgent, medical-advice and off-topic messages |
-| The "Based on" line | Once the backend's pick is on screen, its reasons, today's energy, place and liked categories go to `/api/today/why` | One sentence, starts "Based on", no numbers, at most 160 characters |
-| The week's recap | At the week's first log-in (any day: the user may skip days), last week's goal, MET-hours, active days, workouts, top activity and streak go to `/api/today/recap`; the two sentences go at the top of the conversation | At most two sentences and 320 characters; every number must be one of the numbers sent |
+| Read a typed answer | The "Other" box sends the text and the question on screen to `/api/today/read`. Jev gets one request: what kind of message it is (an answer, or which kind of question), the two safety questions from the Chat tab (urgent, medical advice), and the step's own questions, each with the buttons' options plus "not said": minutes, place, energy, a decline reason, the week's goal, each day of the plan | Every value is one of the options. A field is kept only when Jev's favourite option is at least 0.6 likely and isn't "not said"; anything else goes to the app's own word rules |
+| Answer a question typed on Today | Jev says which kind: does an activity count, why this pick, MET-hours and the week, a different activity, or something else. Today answers from the activity table and its own numbers (`answerQuestion`): "Yes. Yardwork is 2.3 to 6.0 MET in the Compendium…". Anything else: "Please ask me in the Chat tab." | The urgent keywords are checked before Jev, and Jev's urgent and medical-advice answers come first: both give the Chat tab's fixed reply |
+| The "Based on" line | `basedOnLine`: the two most telling of the pick's reasons and today's check-in, in "Based on … and …." | True by construction; nothing to wait for |
+| The week's recap | `recapText`, at the week's first log-in: "Last week you did 11.6 MET-hours on 2 days and reached your 7.5 goal. You're on 3 days in a row." A missed goal isn't mentioned | Every number is the app's own (or the backend's) count |
 
-Without the key (503), when the model is slow (the app waits 6 s for a read) or when an answer fails
-its check (422), the app does exactly what it did before: its own word rules, its scripted replies, no
-"Based on" line and no recap. Files: `backend/app/today_words.py` (prompts and checks),
-`chat_writer.complete` (one whole reply), `src/services/todayWords.ts` (the app's calls),
-`applyTyped`, `whyFacts` and `recapFacts` in `src/state/today.ts`, and `useTypedAnswer` in
-`src/state/store.tsx`.
+Without the Jev key (`/api/today/read` answers 503), or when Jev is slow (the app waits 8 s) or can't
+be reached (502), the app reads the text with its own word rules, as before. Files:
+`backend/app/today_read.py` (the questions and the reading), `src/services/todayRead.ts`,
+`applyTyped`, `answerQuestion`, `basedOnLine` and `recapText` in `src/state/today.ts`, and
+`useTypedAnswer` in `src/state/store.tsx`.
 
 ## Done: real Fitbit data
 

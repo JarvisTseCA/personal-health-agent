@@ -160,7 +160,7 @@ export interface TodayState {
   boost: boolean;
   /** How many options "Give me another option" has passed over since the last reason (capped by MAX_PASSES) */
   passed?: number;
-  /** The recap of last week at the week's first log-in: "due" until ChatGPT's two sentences arrive (weekRecap), then "done" */
+  /** The recap of last week at the week's first log-in: "due" until its two sentences (recapText) are added, then "done" */
   recap?: "due" | "done";
   /** The exercise the user named themselves: what they typed, its table matches (best first) and minutes */
   own?: { text: string; codes: string[]; minutes?: number };
@@ -173,10 +173,6 @@ export interface TodayState {
     seen?: number;
     /** The option just passed over with "Give me another option": the user may say why (optional) */
     skipped?: Suggestion;
-    /** "Based on …": ChatGPT's one line under the pick, from the facts the code has (whyLine) */
-    why?: string;
-    /** ChatGPT is writing the "Based on" line: "Loading reasoning…" shows until it comes, or doesn't */
-    whyPending?: boolean;
     /** Who picked it: the in-app ranker, or Jev via the backend (live or mocked) */
     source?: "rules" | "jev" | "mock";
     /**

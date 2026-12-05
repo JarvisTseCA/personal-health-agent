@@ -43,18 +43,26 @@ function Clock() {
   return <span>{now.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }).replace(/\s?[AP]M/i, "")}</span>;
 }
 
-/** The ring around the Today icon: a faint track, filled clockwise by `share` (0 to 1); closed with a check when complete. */
-function TodayRing({ share, complete }: { share: number; complete: boolean }) {
+/**
+ * The ring around the Today icon: a faint track, filled clockwise by `share` (0 to 1); closed with a
+ * check when complete. On a day off it's closed in dark yellow with "off" where the check would be.
+ */
+function TodayRing({ share, complete, off }: { share: number; complete: boolean; off: boolean }) {
   const r = 17;
   const length = 2 * Math.PI * r;
   return (
-    <svg className="today-ring" viewBox="0 0 40 40" aria-hidden>
+    <svg className={`today-ring${off ? " is-off" : ""}`} viewBox="0 0 40 40" aria-hidden>
       <circle className="today-ring-track" cx="20" cy="20" r={r} />
       {share > 0 && (
         <circle className="today-ring-fill" cx="20" cy="20" r={r}
           strokeDasharray={`${(length * share).toFixed(2)} ${length.toFixed(2)}`} transform="rotate(-90 20 20)" />
       )}
-      {complete && (
+      {off ? (
+        <g className="today-ring-off">
+          <rect x="22" y="0.5" width="19" height="12" rx="6" />
+          <text x="31.5" y="6.8" textAnchor="middle" dominantBaseline="middle">off</text>
+        </g>
+      ) : complete && (
         <g className="today-ring-check">
           <circle cx="33" cy="7" r="6" />
           <path d="M30.4 7 L32.3 8.9 L35.6 5.3" />
@@ -68,8 +76,7 @@ export default function App() {
   const { state, dispatch } = useStore();
   // A progress ring around the Today icon: how much of today's target is done, the same numbers as
   // the "Today" bar on the Today tab. Always shown once onboarded; closed, with a check, once the
-  // target is reached. On a day off (or with no target left) it's the faint track alone, or closed
-  // with a check if a workout was done anyway. Nothing red: an unfinished day just isn't full yet.
+  // target is reached; dark yellow with "off" on a day off. Nothing red: an unfinished day just isn't full yet.
   const ring = useMemo(() => todayRing(state), [state]);
   const [screen, setScreen] = useState<Screen>(() => readHash() ?? "today");
 
@@ -141,7 +148,7 @@ export default function App() {
             {TABS.filter((t) => !isHidden(t.id)).map(({ id, label, Icon }) => (
               <button key={id} className="tab" aria-current={active === id ? "page" : undefined} onClick={() => go(id)}>
                 <span className="tab-icon">
-                  {id === "today" && ring && <TodayRing share={ring.share} complete={ring.complete} />}
+                  {id === "today" && ring && <TodayRing share={ring.share} complete={ring.complete} off={ring.rest === "off"} />}
                   <Icon />
                 </span>
                 {label}

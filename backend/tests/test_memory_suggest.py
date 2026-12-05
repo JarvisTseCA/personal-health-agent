@@ -137,14 +137,15 @@ def test_recently_done_is_this_week_and_last_week(client):
 
 def test_cant_access_it_counts_at_the_place_it_was_said(client):
     at_gym = built()
-    assert at_gym.exclude_codes == ["01220"]
+    assert at_gym.no_access_codes == ["01220"]
+    assert at_gym.exclude_codes == []
     assert [(d.code, d.reason, d.days_ago) for d in at_gym.declines] == [("01220", "no-access", 7)]
-    assert built(place="outside").exclude_codes == ["17352"]
+    assert built(place="outside").no_access_codes == ["17352"]
 
 
 def test_deleting_the_decline_makes_the_activity_available_again(client):
     assert memory.delete("sam", "suggestions", "d-gym")  # e.g. "forget this" in Settings
-    assert built().exclude_codes == []
+    assert built().no_access_codes == []
 
 
 def test_the_time_available_gives_the_durations(client):
@@ -176,7 +177,7 @@ def test_too_tired_means_lighter_than_what_was_declined(client):
     decline_today("tired", "01216", id="tired-again")  # then the 5.0 MET bike too
     assert built().below_met == 5.0
     assert built().constraint_notes == ["Lighter than 5 MET"]
-    assert built().exclude_codes == ["01220"]  # "too tired" doesn't rule the activity itself out
+    assert built().exclude_codes == []  # "too tired" doesn't rule the activity itself out
 
 
 def test_something_hurts_means_gentle_only(client):
@@ -188,14 +189,14 @@ def test_did_this_recently_leaves_out_the_activity_and_its_category(client):
     decline_today("recent", "17358")
     request = built()
     assert request.exclude_headings == ["Dancing", "Walking"]
-    assert request.exclude_codes == ["17358", "01220"]
+    assert request.exclude_codes == ["17358"]
 
 
 def test_not_in_the_mood_leaves_out_only_that_activity_and_only_today(client):
     decline_today("not-mood", "12028")
-    assert built().exclude_codes == ["12028", "01220"]
+    assert built().exclude_codes == ["12028"]
     assert built().exclude_headings == ["Dancing"]
-    assert built(day=date(2026, 11, 25)).exclude_codes == ["01220"]
+    assert built(day=date(2026, 11, 25)).exclude_codes == []
 
 
 def test_a_decline_today_at_another_place_still_counts_today_but_isnt_named_here(client):
@@ -247,7 +248,7 @@ def test_a_check_in_is_all_it_takes(client):
     assert res.status_code == 200, res.text
     data = res.json()
     assert data["source"] == "mock"
-    assert len(codes(data)) == 4  # up to five picks; only four activities fit
+    assert len(codes(data)) == 3  # up to five picks; only three activities fit
     assert data["today"] == {
         "day_name": "Tuesday", "weekly_goal_met_hours": 7.5, "done_this_week_met_hours": 2.5,
         "left_this_week_met_hours": 5.0, "target_met_hours": pytest.approx(2.0), "done_today_met_hours": 0,
@@ -259,8 +260,9 @@ def test_what_memory_says_decides_what_can_come_up(client):
     data = suggest(client).json()
     headings = {p["major_heading"] for p in [data["lead"], *data["backups"]]}
     assert "Dancing" not in headings  # 👎
-    assert "01220" not in codes(data)  # "Can't access it" at the gym
-    assert data["candidate_count"] == 4  # 01216 · 12028 · 17352 · 17358
+    # "Can't access it" at the gym on 01220 leaves out every "Bicycling, …" row there, 01216 too.
+    assert not {"01220", "01216"} & set(codes(data))
+    assert data["candidate_count"] == 3  # 12028 · 17352 · 17358
 
 
 def test_it_gives_the_same_picks_as_the_table_route_given_the_same_request(client):

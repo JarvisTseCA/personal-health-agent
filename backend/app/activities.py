@@ -260,6 +260,16 @@ def headings_of(codes: Iterable[str]) -> List[str]:
     return headings
 
 
+def main_word(description: str) -> str:
+    """The first word of a description, lowercased: what "Can't access it" leaves out at a place.
+
+    "Swimming laps, freestyle, slow" and "Swimming, breaststroke, recreational" → "swimming".
+    "Water aerobics, water calisthenics" → "water".
+    """
+    m = re.match(r"\s*([A-Za-z]+)", description)
+    return m.group(1).lower() if m else ""
+
+
 def candidates(
     place: str,
     headings: Iterable[str] = (),
@@ -268,6 +278,7 @@ def candidates(
     below_met: Optional[float] = None,
     exclude_codes: Iterable[str] = (),
     indoor_only: bool = False,
+    no_access_codes: Iterable[str] = (),
 ) -> List[Dict[str, Any]]:
     """The activities in the table that fit this user today, in code order.
 
@@ -282,6 +293,9 @@ def candidates(
       (see headings_of). Empty means no preference, so nothing is filtered by it.
     - exclude_headings: drop these major_headings, e.g. after "Did this recently" or a 👎 category
     - exclude_codes: drop these activities, e.g. one the user said "Not in the mood" to today
+    - no_access_codes: activities the user can't get to here ("Can't access it"). They go, and so does
+      every row whose description starts with the same word (main_word): "Can't access it" on
+      swimming laps leaves out every "Swimming, …" row, but not water walking or water aerobics.
     - indoor_only: keep only what can be done at the gym or at home, e.g. after "Weather"
     - min_met: keep met_value at or above this, e.g. 3 while light activity doesn't count toward the goal
     - below_met: keep met_value under this, e.g. 6 for someone who shouldn't do vigorous activity
@@ -306,7 +320,8 @@ def candidates(
     if drop:
         where.append(f"major_heading NOT IN ({_marks(drop)})")
         values += drop
-    skip = [str(c).strip().zfill(5) for c in exclude_codes]
+    blocked = list(no_access_codes)
+    skip = [str(c).strip().zfill(5) for c in [*exclude_codes, *blocked]]
     if skip:
         where.append(f"activity_code NOT IN ({_marks(skip)})")
         values += skip
@@ -318,4 +333,6 @@ def candidates(
     if below_met is not None:
         where.append("met_value < ?")
         values.append(below_met)
-    return _rows(where, values)
+    rows = _rows(where, values)
+    words = {main_word(d) for d in descriptions_of(blocked).values()} - {""}
+    return [r for r in rows if main_word(r["activity_description"]) not in words] if words else rows

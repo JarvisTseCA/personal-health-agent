@@ -1,6 +1,6 @@
 /** The ring around the Today icon is always there once onboarded, on every persona and day. */
 import { describe, expect, it } from "vitest";
-import { fmt, type Session } from "../lib/met";
+import { fmt } from "../lib/met";
 import { PERSONAS } from "../data/mockFitbit";
 import { initialState, personaProfile, reducer } from "../state/store";
 import type { AppState } from "../state/types";
@@ -24,22 +24,12 @@ describe("Today ring", () => {
     expect(todayRing(initialState("maya"))).toBeNull();
   });
 
-  it("on a day off with nothing done: the faint track alone", () => {
+  it("on a day off: closed, marked off, with nothing to log", () => {
     const s = persona("maya", 0); // Maya's Sunday is a day off
     expect(s.plan[0]).toBe("off");
     const ring = todayRing(s)!;
-    expect(ring).toMatchObject({ share: 0, complete: false, rest: "off" });
+    expect(ring).toMatchObject({ share: 1, complete: false, rest: "off" });
     expect(todayRingLabel(ring, fmt)).toBe(", day off");
-  });
-
-  it("on a day off with a workout done anyway: closed with a check", () => {
-    const s = persona("maya", 0);
-    const week = persona("maya", 6).sessions;
-    expect(week.length).toBeGreaterThan(0);
-    const extra: Session = { ...week[0], id: "extra", dayIndex: 0 };
-    const ring = todayRing({ ...s, sessions: [...s.sessions, extra] })!;
-    expect(ring).toMatchObject({ share: 1, complete: true, rest: "off" });
-    expect(todayRingLabel(ring, fmt)).toMatch(/^, day off, [\d.]+ MET-hours done$/);
   });
 
   it("on a planned day: the share of today's target", () => {

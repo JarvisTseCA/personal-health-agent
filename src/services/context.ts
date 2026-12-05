@@ -108,14 +108,15 @@ export function reachedToday(ctx: Pick<AgentContext, "todayTarget" | "todayDone"
 
 /** What the ring around the Today icon shows. It is always there once onboarded:
  *  - a day with a target: filled by the share done, closed with a check once reached;
- *  - a day off, or a day with nothing left to do (target 0): the faint track alone,
- *    or closed with a check if a workout was done anyway. */
+ *  - a day off: closed in dark yellow, with "off" where the check would be (nothing is logged on a day off);
+ *  - a day with nothing left to do (target 0, e.g. 0 min): the faint track alone, or closed with a
+ *    check if a workout was done anyway. */
 export interface TodayRingState {
   done: number;
   target: number;
   share: number;
   complete: boolean;
-  /** "off": a planned day off; "none": no target today (e.g. the week's goal is already met). */
+  /** "off": a planned day off; "none": no target today. */
   rest: "off" | "none" | null;
 }
 
@@ -124,18 +125,18 @@ export function todayRing(state: AppState): TodayRingState | null {
   const ctx = buildAgentContext(state);
   const done = ctx.todayDone;
   const target = ctx.todayTarget;
-  const off = state.plan[state.todayIndex] === "off";
-  if (!off && target > 0) {
+  if (state.plan[state.todayIndex] === "off") return { done: 0, target: 0, share: 1, complete: false, rest: "off" };
+  if (target > 0) {
     const complete = reachedToday(ctx);
     return { done, target, share: complete ? 1 : Math.min(1, done / target), complete, rest: null };
   }
   const moved = done > 1e-9;
-  return { done, target: 0, share: moved ? 1 : 0, complete: moved, rest: off ? "off" : "none" };
+  return { done, target: 0, share: moved ? 1 : 0, complete: moved, rest: "none" };
 }
 
 /** The words a screen reader hears after "Today" for the ring. */
 export function todayRingLabel(ring: TodayRingState, fmt: (n: number) => string): string {
-  if (ring.rest === "off") return ring.complete ? `, day off, ${fmt(ring.done)} MET-hours done` : ", day off";
+  if (ring.rest === "off") return ", day off";
   if (ring.rest === "none") return ring.complete ? `, ${fmt(ring.done)} MET-hours done today` : ", no target today";
   return ring.complete ? ", today's target reached" : `, ${fmt(ring.done)} of ${fmt(ring.target)} MET-hours today`;
 }

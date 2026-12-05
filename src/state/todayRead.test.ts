@@ -45,7 +45,7 @@ describe("a typed answer Jev has read", () => {
   it("a day off at the time question", () => {
     const s = T.applyTyped(onboarded(), "not today, I'm sick", { day_off: true });
     expect(s.plan[s.todayIndex]).toBe("off");
-    expect(s.today.step).toBe("wrap");
+    expect(s.today.step).toBe("off");
   });
 
   it("a reason typed under a pick works as the chip does", () => {

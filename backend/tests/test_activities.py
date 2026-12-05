@@ -249,6 +249,25 @@ def test_excluded_headings_are_dropped(small_table):
     assert activities.candidates("gym", headings=["Bicycling"], exclude_headings=["Bicycling"]) == []
 
 
+@pytest.mark.parametrize("description, word", [
+    ("Swimming laps, freestyle, slow, recreational", "swimming"),
+    ("Swimming, breaststroke, recreational", "swimming"),
+    ("Water aerobics, water calisthenics", "water"),
+    ("Bird watching, walking and stopping", "bird"),
+])
+def test_main_word_is_the_first_word(description, word):
+    assert activities.main_word(description) == word
+
+
+def test_cant_access_it_leaves_out_every_row_starting_with_the_same_word(small_table):
+    """The hard stationary bike can't be had at the gym: the other "Bicycling, …" row goes too."""
+    assert codes(activities.candidates("gym", no_access_codes=["01220"])) == ["12028", "17085", "17358"]
+    # By the word, not the heading: "Bird watching" is under Walking but starts with another word.
+    assert codes(activities.candidates("gym", no_access_codes=["17358"])) == ["01216", "01220", "12028", "17085"]
+    # A code that isn't in the table changes nothing.
+    assert activities.candidates("gym", no_access_codes=["99999"]) == activities.candidates("gym")
+
+
 def test_met_limits(small_table):
     # No vigorous activity: under 6 MET. Exactly 6.0 (BIKE_HARD) is out.
     assert codes(activities.candidates("gym", below_met=6)) == ["01216", "17085", "17358"]

@@ -122,6 +122,9 @@ class TableSuggestRequest(SuggestBase):
     exclude_headings: List[str] = []
     # Activities ruled out today ("Not in the mood", "Can't access it", "Other"): only that row goes.
     exclude_codes: List[str] = []
+    # "Can't access it" at this place: these activities, and every row starting with the same word
+    # (activities.main_word), e.g. every "Swimming, …" row after swimming laps.
+    no_access_codes: List[str] = []
     # After "Weather": only what can be done at the gym or at home.
     indoor_only: bool = False
     # Light activity (under 3 MET) doesn't count toward the goal, so it isn't offered.

@@ -43,7 +43,7 @@ describe("first time in Today: goal, then plan", () => {
     s = reducer(s, { type: "setSlot", day: 6, slot: "off" });
     s = reducer(s, { type: "setupPlanDone", label: "Looks good" });
     expect(s.weekSetup).toBeUndefined();
-    expect(["time-confirm", "time"]).toContain(s.today.step);
+    expect(["time-confirm", "off"]).toContain(s.today.step);
     expect(s.today.entries.some((e) => /Your week is set: 7\.5 MET-hours over 6 days/.test(e.text))).toBe(true);
     expect(reducer(s, { type: "restartDay" }).today.step).not.toBe("setup-goal");
   });
@@ -96,7 +96,7 @@ describe("the week's first log-in: goal and plan once a week", () => {
   it("only while the week has no MET-hours yet: a workout already synced means the week is under way", () => {
     const s = open(2, none); // Alex's Monday and Tuesday workouts synced, though the app wasn't opened
     expect(s.weekSetup).toBeUndefined();
-    expect(["time-confirm", "time"]).toContain(s.today.step);
+    expect(["time-confirm", "off"]).toContain(s.today.step);
     expect(s.today.recap).toBe("due"); // last week's recap still comes at the first log-in
   });
 
@@ -108,7 +108,7 @@ describe("the week's first log-in: goal and plan once a week", () => {
     expect(s.today.entries.at(-1)!.text).toMatch(/^Here's your weekly plan\./);
     s = reducer(s, { type: "setupPlanDone", label: T.SETUP_PLAN_DONE });
     expect(s.weekPlanned).toBe(true);
-    expect(["time-confirm", "time"]).toContain(s.today.step);
+    expect(["time-confirm", "off"]).toContain(s.today.step);
   });
 
   it("not on a later log-in that week, nor on a restart of the day once it's set", () => {

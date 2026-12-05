@@ -136,7 +136,11 @@ The daily loop, and the screen the app opens on.
   your calendar to 10 min…"). *Keep 30 min* keeps it; *Pick a different time* opens the time bubbles (*Off*, 0, 5, 10, 30, 45+ min),
   and a new pick replaces today's time and its calendar block. Then where they'll exercise (**Home, Gym**,
   Office, Outside) and how they feel. *Gym* is hidden for someone who said they don't use one. *Off* makes
-  today a day off; *0 min* offers desk moves. On an off day the coach asks whether there's any time at all.
+  today a day off; *0 min* offers desk moves. A day off is a day off: Today says "Today is a day off, so
+  there's no target and nothing to log. Rest up; see you tomorrow." and stops, with no suggestion and no text box.
+- **Today ring:** a ring around the Today tab icon, always there once onboarded. It fills with today's MET-hours
+  against today's target, closes with a green check when the target is reached, and on a day off is closed in
+  yellow (#D1B806) with 🏖️ where the check would be.
 - **Edit an answer:** tap any answer you sent for its time and a pencil, which goes back to that question.
 - **Suggestion:** one pick, three buttons: *Let's start*, *Remind me later* (the agent asks when) and
   *Give me another option*. The pick only uses equipment that's where the user is today ("Uses the
@@ -567,6 +571,10 @@ exercise at all, and let them change the plan mid-week, with the remaining goal 
 - Each day is *Off* or 0, 5, 10, 30 or 45+ min, the same list as Today's time question. *0 min* means desk
   moves only, so it has no target but isn't a day off.
 - The weekly goal never drops because of off days; their share moves to the other days, weighted by minutes.
+- A day's target stays within its planned time: at most its minutes at 6 MET (5 min → 0.5, 10 min → 1.0,
+  30 min → 3.0 MET-hours; 45+ min has no limit). What a day can't hold goes to the days with room. What no day
+  can hold doesn't fit in the plan: Today's opener says "Your plan doesn't have time for 2.5 of this week's
+  MET-hours." and Progress suggests adding time or a day.
 - *Update my goals* works at any point; so does tapping *Off* at Today's time question. Every change, and every Fitbit sync, re-splits what's left.
 - Today's target is fixed at the start of the day, so it doesn't move during a workout.
 - **Calendar blocks.** Each day's time is an exercise block on the user's calendar (one calendar, so they see
@@ -627,6 +635,9 @@ for later suggestions.
 - There's no *Not today* button on the pick: typing a reason in the Other box ("my knee hurts", "no time")
   starts it. *Change of plans* on an accepted workout still offers the reasons as bubbles: no time, too tired,
   not in the mood, did this recently, can't access it, weather, something hurts.
+- *Can't access it* on a pick from the activity table leaves out, at that place, every activity whose
+  description starts with the same word: on swimming laps, every "Swimming, …" row (water walking and water
+  aerobics stay).
 - Each reason changes the next pick right away (shorter, lighter, indoors, a different type) and is saved.
   Preferences shows what the coach remembers, and the user can delete any of it.
 - *Something hurts* always takes the safety path: gentle options only, vigorous suggestions off, and a

@@ -8,6 +8,11 @@
  *
  *   daily target(d) = MET-hours left × minutes on d / minutes on all remaining days
  *
+ * A day's target stays within its planned time: at most its minutes at CAP_MET (6 MET, where
+ * vigorous starts), so 10 min holds at most 1.0 MET-hours. What a day can't hold goes to the other
+ * days that still have room; a 45+ min day has no limit. What no day can hold is "unplanned"
+ * (unplannedLeft): the plan's time is too short for the goal, and the app says so.
+ *
  * Today's target is fixed at the start of the day (what's left before today,
  * split over today and the days after it), so silver is judged against a
  * number that doesn't move while you work out. Anything done today then
@@ -72,32 +77,64 @@ export function migratePlan(plan: readonly string[]): WeekPlan {
 
 const sum = (xs: number[]) => xs.reduce((a, b) => a + b, 0);
 
+/** The MET a day's planned minutes are counted at for its limit: 6, where vigorous starts. */
+export const CAP_MET = 6;
+
+/** The most a day's target can be, in MET-hours: its minutes at CAP_MET. A 45+ min day has no limit. */
+export function slotCap(slot: DaySlot): number {
+  return slot === "45" ? Infinity : (SLOT_MINUTES[slot] * CAP_MET) / 60;
+}
+
+/**
+ * `left` split over the days by their minutes, no day above its cap. What a capped day can't hold
+ * is split again over the days with room, until nothing is left or every day is full.
+ */
+export function splitWithin(left: number, minutes: number[], caps: number[]): number[] {
+  const out = minutes.map(() => 0);
+  let open = minutes.map((m, i) => (m > 0 ? i : -1)).filter((i) => i >= 0);
+  let rest = Math.max(0, left);
+  while (open.length > 0 && rest > 1e-12) {
+    const denom = sum(open.map((i) => minutes[i]));
+    const full = open.filter((i) => (rest * minutes[i]) / denom >= caps[i]);
+    if (full.length === 0) {
+      for (const i of open) out[i] = (rest * minutes[i]) / denom;
+      return out;
+    }
+    for (const i of full) {
+      out[i] = caps[i];
+      rest -= caps[i];
+    }
+    open = open.filter((i) => !full.includes(i));
+  }
+  return out;
+}
+
 export function dailyTargets(goal: number, plan: WeekPlan, doneByDay: number[], todayIndex: number): number[] {
   const w = plan.map((s) => SLOT_MINUTES[s]);
+  const caps = plan.map(slotCap);
   const targets = Array(7).fill(0) as number[];
 
   // Past days and today: what was left at the start of that day, split over that day onward.
   for (let d = 0; d <= todayIndex; d++) {
     const left = Math.max(0, goal - sum(doneByDay.slice(0, d)));
-    const denom = sum(w.slice(d));
-    targets[d] = denom > 0 ? (left * w[d]) / denom : 0;
+    targets[d] = splitWithin(left, w.slice(d), caps.slice(d))[0];
   }
 
   // Future days: what's left after today, split over the remaining available days.
   // Today counts as at least its own target, so later days don't look bigger
   // just because today isn't over yet; any shortfall moves on tomorrow.
-  const leftAfterToday = Math.max(0, goal - sum(doneByDay.slice(0, todayIndex)) - Math.max(targets[todayIndex], doneByDay[todayIndex]));
-  const futureDenom = sum(w.slice(todayIndex + 1));
-  for (let d = todayIndex + 1; d < 7; d++) {
-    targets[d] = futureDenom > 0 ? (leftAfterToday * w[d]) / futureDenom : 0;
-  }
+  const ahead = splitWithin(leftAfter(goal, doneByDay, todayIndex, targets[todayIndex]), w.slice(todayIndex + 1), caps.slice(todayIndex + 1));
+  ahead.forEach((t, i) => { targets[todayIndex + 1 + i] = t; });
   return targets;
 }
 
-/** MET-hours that no remaining day can absorb (every day after today is off). */
+function leftAfter(goal: number, doneByDay: number[], todayIndex: number, todayTarget: number): number {
+  return Math.max(0, goal - sum(doneByDay.slice(0, todayIndex)) - Math.max(todayTarget, doneByDay[todayIndex]));
+}
+
+/** MET-hours no day left this week can hold: the days after today are off, or their planned time is too short. */
 export function unplannedLeft(goal: number, plan: WeekPlan, doneByDay: number[], todayIndex: number): number {
-  const todayTarget = dailyTargets(goal, plan, doneByDay, todayIndex)[todayIndex];
-  const leftAfterToday = Math.max(0, goal - sum(doneByDay.slice(0, todayIndex)) - Math.max(todayTarget, doneByDay[todayIndex]));
-  const futureMinutes = sum(plan.slice(todayIndex + 1).map((s) => SLOT_MINUTES[s]));
-  return futureMinutes > 0 ? 0 : leftAfterToday;
+  const targets = dailyTargets(goal, plan, doneByDay, todayIndex);
+  const rest = leftAfter(goal, doneByDay, todayIndex, targets[todayIndex]) - sum(targets.slice(todayIndex + 1));
+  return rest > 1e-9 ? rest : 0;
 }

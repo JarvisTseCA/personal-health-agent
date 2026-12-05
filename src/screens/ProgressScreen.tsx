@@ -131,7 +131,7 @@ function ThisWeek() {
 
       {ctx.unplanned > 0.05 && (
         <p className="note" style={{ marginTop: 16 }}>
-          {fmt(ctx.unplanned)} MET-hours have no day left to go on. Add a day back to fit them in; the weekly goal stays the same.
+          {fmt(ctx.unplanned)} MET-hours don't fit in the time your plan has left this week. Add time or a day to fit them in; the weekly goal stays the same.
         </p>
       )}
 

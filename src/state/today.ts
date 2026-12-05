@@ -105,7 +105,9 @@ export function startDay(state: AppState): AppState {
   } else {
     const status = ctx.trophy
       ? "You've already earned this week's trophy, so anything today is a bonus."
-      : `You're at ${fmt(ctx.week.done)} of ${fmtGoal(ctx.goal)} MET-hours this week. Today's target is ${fmt(ctx.todayTarget)}.`;
+      : `You're at ${fmt(ctx.week.done)} of ${fmtGoal(ctx.goal)} MET-hours this week. Today's target is ${fmt(ctx.todayTarget)}.` +
+        // Each day's target stays within its planned time (dailyTargets), so a plan with too little time leaves some over.
+        (ctx.unplanned > 0.05 ? ` Your plan doesn't have time for ${fmt(ctx.unplanned)} of this week's MET-hours.` : "");
     opener = `${hello}${status} ${timeConfirmQuestion(st)}`;
   }
   const entries = [agent(opener)];
@@ -261,7 +263,7 @@ export function takeDayOff(state: AppState, typed?: string): AppState {
   s = { ...s, plan: s.plan.map((x, i) => (i === s.todayIndex ? "off" : x)) };
   const ctx = buildAgentContext(s);
   const text = ctx.unplanned > 0.05
-    ? "Got it, today's a day off. Rest up. There's no day left this week to move today's target to; you can add one on Progress."
+    ? "Got it, today's a day off. Rest up. The rest of your plan doesn't have the time for today's target; you can add time on Progress."
     : "Got it, today's a day off. Rest up. I've moved today's target to the rest of the week.";
   return setToday(push(s, agent(text)), { step: "wrap", checkIn: { ...s.today.checkIn, minutes: 0 } });
 }

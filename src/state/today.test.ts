@@ -479,8 +479,9 @@ describe("Off at the time question", () => {
     expect(s.today.step).toBe("wrap");
     const after = buildAgentContext(s);
     expect(after.todayTarget).toBe(0);
-    const later = (c: typeof after) => c.targets.slice(s.todayIndex + 1).reduce((a, b) => a + b, 0);
-    expect(later(after)).toBeGreaterThan(later(before));
+    // Today's target moves on: to the later days, or past their planned time, to "unplanned".
+    const later = (c: typeof after) => c.targets.slice(s.todayIndex + 1).reduce((a, b) => a + b, 0) + c.unplanned;
+    expect(later(after)).toBeCloseTo(later(before) + before.todayTarget);
     // Editing the answer puts the day back.
     const off = s.today.entries.find((e) => e.role === "user" && e.text === "Off")!;
     expect(T.editAnswer(s, off.id).plan[s.todayIndex]).toBe(s0.plan[s0.todayIndex]);

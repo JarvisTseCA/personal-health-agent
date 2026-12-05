@@ -78,14 +78,32 @@ describe("daily targets", () => {
   });
 
   it("never lowers the weekly goal because of off days", () => {
-    const allOffButSun: WeekPlan = ["off", "off", "off", "off", "off", "off", "10"];
-    close(dailyTargets(7.5, allOffButSun, Array(7).fill(0), 0)[6], 7.5);
+    const allOffButSat: WeekPlan = ["off", "off", "off", "off", "off", "off", "45"];
+    close(dailyTargets(7.5, allOffButSat, Array(7).fill(0), 0)[6], 7.5); // 45+ min has no limit
   });
 
-  it("reports what no remaining day can absorb (today and the rest of the week are off)", () => {
+  it("keeps each day's target within its planned time; the rest goes to days with room", () => {
+    // 10 min holds at most 1.0 MET-hours (6 MET), 30 min 3.0; 45+ takes what's left.
+    const t = dailyTargets(15, ["10", "30", "off", "10", "off", "45", "off"], Array(7).fill(0), 0);
+    close(t[0], 1.0);
+    close(t[1], 3.0);
+    close(t[3], 1.0);
+    close(t[5], 10);
+    expect(unplannedLeft(15, ["10", "30", "off", "10", "off", "45", "off"], Array(7).fill(0), 0)).toBe(0);
+  });
+
+  it("a plan with too little time: every day full, and the rest unplanned", () => {
+    const tens: WeekPlan = ["off", "10", "10", "10", "10", "10", "off"];
+    const t = dailyTargets(7.5, tens, Array(7).fill(0), 1);
+    for (const d of [1, 2, 3, 4, 5]) close(t[d], 1.0);
+    close(unplannedLeft(7.5, tens, Array(7).fill(0), 1), 2.5);
+  });
+
+  it("reports what no remaining day can absorb", () => {
     const p: WeekPlan = ["30", "30", "off", "off", "off", "off", "off"];
-    close(unplannedLeft(7.5, p, [1, 1, 0, 0, 0, 0, 0], 2), 5.5);
-    expect(unplannedLeft(7.5, p, [1, 1, 0, 0, 0, 0, 0], 1)).toBe(0); // Tuesday still has time, so it takes the rest
+    close(unplannedLeft(7.5, p, [1, 1, 0, 0, 0, 0, 0], 2), 5.5); // today and the rest of the week are off
+    close(unplannedLeft(7.5, p, [1, 1, 0, 0, 0, 0, 0], 1), 3.5); // Monday's 30 min hold 3.0 of the 6.5 left
+    expect(unplannedLeft(7.5, ["30", "45", "off", "off", "off", "off", "off"], [1, 0, 0, 0, 0, 0, 0], 1)).toBe(0);
   });
 });
 

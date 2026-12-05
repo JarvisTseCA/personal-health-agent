@@ -18,7 +18,7 @@ heading (`rank_headings`), which activity in each of the top headings
 import hashlib
 from typing import Dict, Iterable, List, Optional, Tuple
 
-from .activities import label_of
+from .activities import activity_words, label_of
 from .prompt import Row, duration_question, heading_key, table_activity_question, table_duration_question
 from .schemas import Option, Pick, SuggestRequest, TablePick, TableSuggestRequest
 
@@ -117,12 +117,12 @@ def pick_from_table(
     heading in turn, so with five headings the five picks are five categories. Within a heading
     Jev's favorite is taken unless it would repeat something; then the next one down that doesn't:
 
-    1. a movement (`family`) already picked, e.g. treadmill walking under Walking and treadmill
-       running under Running are different categories but similar;
-    2. a kind of workout (`type`) already picked, so the picks aren't all cardio.
+    the same activity as one already picked, by its words (activities.activity_words: the
+    description without its speed, power or effort), so not "Running, 6 mph" and "Running, 7 mph".
 
-    A rule gives way only when no heading has anything left that keeps it. With fewer than five
-    headings, it goes around again for each heading's next pick.
+    The rule gives way only when no heading has anything left that keeps it. With fewer than five
+    headings, it goes around again for each heading's next pick. Only the Compendium's own columns
+    are used to tell options apart.
     """
     lines = []  # per heading: its activities, Jev's favorite first
     for heading, heading_p in ranked:
@@ -131,12 +131,10 @@ def pick_from_table(
         best_first = sorted(probs, key=probs.get, reverse=True)
         lines.append([(rows[code], heading_p, round(probs[code], 4)) for code in best_first])
 
-    family = lambda row: row.get("family") or row["activity_code"]  # noqa: E731  ('' = not given: unique)
-    kind = lambda row: row.get("type") or row["activity_code"]  # noqa: E731
+    words = lambda row: activity_words(row["activity_description"])  # noqa: E731
     tests = [
-        lambda r, fams, kinds: family(r) not in fams and kind(r) not in kinds,
-        lambda r, fams, kinds: family(r) not in fams,
-        lambda r, fams, kinds: True,
+        lambda r, taken_words: words(r) not in taken_words,
+        lambda r, taken_words: True,
     ]
     picked: List[Tuple[int, int, Tuple[Row, float, float]]] = []  # (round, heading index, pick)
     taken = [0] * len(lines)  # picks from each heading so far
@@ -150,10 +148,9 @@ def pick_from_table(
                     break
                 if taken[i] != turn:
                     continue
-                fams = {family(p[0]) for _, _, p in picked}
-                kinds = {kind(p[0]) for _, _, p in picked}
+                taken_words = {words(p[0]) for _, _, p in picked}
                 chosen = {id(p) for _, _, p in picked}
-                x = next((x for x in line if id(x) not in chosen and test(x[0], fams, kinds)), None)
+                x = next((x for x in line if id(x) not in chosen and test(x[0], taken_words)), None)
                 if x:
                     picked.append((turn, i, x))
                     taken[i] += 1
@@ -163,41 +160,40 @@ def pick_from_table(
 
 # --- Balance across the week, and now and then a category the user hasn't tried -------------
 
-# When at least this many of this week's workouts, and this share of them, are one kind (cardio,
-# strength, mind_body, ...), today's lead is the best pick of another kind.
+# When at least this many of this week's workouts, and this share of them, are in one category
+# (major_heading: Running, Walking, ...), today's lead is the best pick of another category.
 BALANCE_MIN = 3
 BALANCE_SHARE = 0.75
 # About one check-in in five, one of the five options is a category the user hasn't rated or done.
 EXPLORE_CHANCE = 0.2
-TYPE_NAMES = {"mind_body": "mind-body", "water": "water activities", "winter": "winter activities"}
 
 
-def week_types(req: "TableSuggestRequest", types: Dict[str, str]) -> Dict[str, int]:
-    """How many of this week's workouts (Sunday on) were of each kind. `types`: code → type."""
+def week_categories(req: "TableSuggestRequest", headings: Dict[str, str]) -> Dict[str, int]:
+    """How many of this week's workouts (Sunday on) were in each category. `headings`: code → major_heading."""
     from .calculator import DAY_NAMES
     weekday = DAY_NAMES.index(req.day_name) if req.day_name in DAY_NAMES else 6
     counts: Dict[str, int] = {}
     for r in req.recent:
-        kind = types.get((r.code or "").strip().zfill(5)) if r.code else None
-        if kind and r.days_ago <= weekday:
-            counts[kind] = counts.get(kind, 0) + 1
+        heading = headings.get((r.code or "").strip().zfill(5)) if r.code else None
+        if heading and r.days_ago <= weekday:
+            counts[heading] = counts.get(heading, 0) + 1
     return counts
 
 
 def lopsided(counts: Dict[str, int]) -> Optional[str]:
-    """The kind of workout this week has been mostly about, if it has: at least 3, and 3 in 4."""
+    """The category this week has been mostly about, if it has: at least 3 workouts, and 3 in 4."""
     total = sum(counts.values())
     if not total:
         return None
-    kind, n = max(counts.items(), key=lambda kv: kv[1])
-    return kind if n >= BALANCE_MIN and n / total >= BALANCE_SHARE else None
+    heading, n = max(counts.items(), key=lambda kv: kv[1])
+    return heading if n >= BALANCE_MIN and n / total >= BALANCE_SHARE else None
 
 
 def balance_week(picked: List[Tuple[Row, float, float]], dominant: Optional[str]) -> Tuple[List[Tuple[Row, float, float]], bool]:
-    """With a lopsided week, the best pick of another kind leads; the others keep their order."""
-    if not dominant or not picked or (picked[0][0].get("type") or "") != dominant:
+    """With a lopsided week, the best pick of another category leads; the others keep their order."""
+    if not dominant or not picked or picked[0][0]["major_heading"] != dominant:
         return picked, False
-    other = next((i for i, (row, _, _) in enumerate(picked) if (row.get("type") or "") not in ("", dominant)), None)
+    other = next((i for i, (row, _, _) in enumerate(picked) if row["major_heading"] != dominant), None)
     if other is None:
         return picked, False
     return [picked[other], *picked[:other], *picked[other + 1:]], True
@@ -231,7 +227,7 @@ def table_reasons(
 ) -> List[str]:
     out: List[str] = []
     if change_from:
-        out.append(f"A change from this week's {TYPE_NAMES.get(change_from, change_from)}")
+        out.append(f"A change from this week's {change_from}")
     if new_heading and row["major_heading"] == new_heading:
         out.append(f"Something new: you haven't tried {row['major_heading']} yet")
     if row["activity_code"] in {str(c).strip().zfill(5) for c in req.picked_codes}:

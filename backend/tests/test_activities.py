@@ -50,12 +50,21 @@ def repo_rows():
         return {r["activity_code"]: r for r in csv.DictReader(f)}
 
 
-def test_the_csv_in_the_repo_has_a_family_and_type_for_every_row():
-    rows = repo_rows().values()
-    assert all(r["family"] and r["type"] for r in rows)
-    assert repo_rows()["01216"]["family"] == "cycling_indoor"
-    assert repo_rows()["12050"]["family"] == "running"
-    assert repo_rows()["12050"]["type"] == "cardio"
+def test_the_csv_in_the_repo_has_only_the_compendiums_and_the_teams_columns():
+    with open(activities.CSV_PATH, encoding="utf-8-sig", newline="") as f:
+        header = next(csv.reader(f))
+    assert sorted(header) == sorted(activities.COLUMNS)  # no family or type
+
+
+@pytest.mark.parametrize("description, words", [
+    ("Running, 6 mph (10 min/mile)", "running"),
+    ("Running, 7 mph", "running"),
+    ("Bicycling, stationary, 51-89 watts, light to moderate effort", "bicycling, stationary"),
+    ("Bicycling, mountain, uphill, vigorous", "bicycling, mountain, uphill"),
+    ("Walking for pleasure", "walking for pleasure"),
+])
+def test_activity_words_leave_out_speed_power_and_effort(description, words):
+    assert activities.activity_words(description) == words
 
 
 def test_every_activity_that_can_be_suggested_has_a_place():
@@ -97,7 +106,7 @@ def test_a_row_keeps_its_leading_zero_and_its_values(tmp_path):
         "activity_description": "Bicycling, stationary, 60 watts, light to moderate effort",
         "intensity_high": 0, "intensity_low": 1,
         "loc_gym": 1, "at_home": 0, "loc_outside": 0,
-        "needs_equipment": 1, "need_friends": 0, "exercise_rec": 1, "family": "", "type": "",
+        "needs_equipment": 1, "need_friends": 0, "exercise_rec": 1,
     }]
     with db.session() as conn:
         assert conn.execute("SELECT typeof(activity_code) FROM activities").fetchone()[0] == "text"
@@ -258,7 +267,7 @@ def test_a_candidate_carries_every_column(small_table):
         "activity_description": "Walking, treadmill, 3.5 to 3.9 mph (5.6 to 6.3 km/h), 0% grade",
         "intensity_high": 0, "intensity_low": 1,
         "loc_gym": 1, "at_home": 0, "loc_outside": 0,
-        "needs_equipment": 1, "need_friends": 0, "exercise_rec": 1, "family": "", "type": "",
+        "needs_equipment": 1, "need_friends": 0, "exercise_rec": 1,
     }
 
 
@@ -305,7 +314,7 @@ def test_the_api_lists_the_recommended_activities(small_table, client):
         "activity_description": "Bicycling, stationary, 60 watts, light to moderate effort",
         "intensity_high": 0, "intensity_low": 1,
         "loc_gym": 1, "at_home": 0, "loc_outside": 0,
-        "needs_equipment": 1, "need_friends": 0, "exercise_rec": 1, "family": "", "type": "",
+        "needs_equipment": 1, "need_friends": 0, "exercise_rec": 1,
     }
 
 

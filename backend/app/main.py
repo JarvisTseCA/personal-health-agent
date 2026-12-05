@@ -78,7 +78,7 @@ from .schemas import (  # noqa: E402
 )
 from .suggest import (  # noqa: E402
     HEADINGS_TO_ASK, AnswerError, assemble, assemble_table, balance_week, explore_today, lopsided, pick_activities,
-    pick_from_table, rank_headings, week_types, with_new_category,
+    pick_from_table, rank_headings, week_categories, with_new_category,
 )
 
 VIGOROUS_MET = 6.0  # "no vigorous activity" means under this, as in the app (src/lib/met.ts)
@@ -256,7 +256,7 @@ def suggest_from_table(req: TableSuggestRequest) -> TableSuggestResponse:
 
     by_heading = group_by_heading(rows)
     named_codes = [x.code for x in [*req.recent, *req.declines] if x.code]
-    this_week = week_types(req, activities.types_by_code(r.code for r in req.recent if r.code))
+    this_week = week_categories(req, activities.headings_by_code(r.code for r in req.recent if r.code))
     dominant = lopsided(this_week)
     state = build_table_state(req, liked, activities.descriptions_of(named_codes), this_week)
     log.info("── POST /api/suggest/table  user=%s  (Jev: %s) ──", req.user_id, model)

@@ -34,9 +34,6 @@ FLAGS = [
     "needs_equipment", "need_friends", "exercise_rec",
 ]
 COLUMNS = ["activity_code", "major_heading", "met_value", "activity_description"] + FLAGS
-# Filled in by activity_tables/update_table.py; used to keep the three picks varied. A CSV without
-# them still loads ('' for every row).
-OPTIONAL = ["family", "type"]
 
 
 class ActivityTableError(ValueError):
@@ -69,8 +66,7 @@ def _row(raw: Dict[str, Any], where: str) -> Tuple[Any, ...]:
             raise ActivityTableError(f"{where}: {column} is {value!r}, expected 0 or 1")
         flags.append(int(value))
 
-    extra = [(raw.get(column) or "").strip() for column in OPTIONAL]
-    return (code, heading, met, description, *flags, *extra)
+    return (code, heading, met, description, *flags)
 
 
 def read_csv(path: Optional[Path] = None) -> List[Tuple[Any, ...]]:
@@ -109,7 +105,7 @@ def load(path: Optional[Path] = None) -> int:
     the table as it was.
     """
     rows = read_csv(path)
-    columns = COLUMNS + OPTIONAL
+    columns = COLUMNS
     placeholders = ", ".join("?" * len(columns))
     with db.session() as conn:
         conn.execute("DELETE FROM activities")
@@ -211,24 +207,32 @@ def label_of(description: str) -> str:
     return ", ".join(kept)
 
 
-def families_of(codes: Iterable[str]) -> List[str]:
-    """The `family` of each code that is in the table and has one, e.g. ["cycling_indoor"]."""
-    wanted = sorted({str(c).strip().zfill(5) for c in codes if str(c).strip()})
-    if not wanted:
-        return []
-    with db.session() as conn:
-        rows = conn.execute(f"SELECT DISTINCT family FROM activities WHERE activity_code IN ({_marks(wanted)})", wanted)
-        return sorted(r["family"] for r in rows if r["family"])
+def activity_words(description: str) -> str:
+    """The activity itself, without its speed, power or effort: the description up to the first part
+    with a number or an effort word, lowercased.
+
+    "Running, 6 mph (10 min/mile)" and "Running, 7 mph" → "running".
+    "Bicycling, stationary, 51-89 watts, light to moderate effort" → "bicycling, stationary".
+    "Bicycling, mountain, uphill, vigorous" → "bicycling, mountain, uphill".
+    """
+    label = label_of(description)
+    parts = [p.strip() for p in re.split(r",(?![^()]*\))", label)]
+    kept = [parts[0]]
+    for part in parts[1:]:
+        if re.search(r"\d", part):
+            break
+        kept.append(part)
+    return ", ".join(kept).lower()
 
 
-def types_by_code(codes: Iterable[str]) -> Dict[str, str]:
-    """The `type` of each code that is in the table and has one, e.g. {"01020": "cardio"}."""
+def headings_by_code(codes: Iterable[str]) -> Dict[str, str]:
+    """The major_heading of each code that is in the table: {"12150": "Running"}."""
     wanted = sorted({str(c).strip().zfill(5) for c in codes if str(c).strip()})
     if not wanted:
         return {}
     with db.session() as conn:
-        rows = conn.execute(f"SELECT activity_code, type FROM activities WHERE activity_code IN ({_marks(wanted)})", wanted)
-        return {r["activity_code"]: r["type"] for r in rows if r["type"]}
+        rows = conn.execute(f"SELECT activity_code, major_heading FROM activities WHERE activity_code IN ({_marks(wanted)})", wanted)
+        return {r["activity_code"]: r["major_heading"] for r in rows}
 
 
 def headings_of(codes: Iterable[str]) -> List[str]:

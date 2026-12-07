@@ -32,6 +32,26 @@ def test_the_fixed_replies_go_into_the_brief_and_the_apps_notes_come_after():
     )
 
 
+def test_what_the_model_can_show_comes_after_the_brief_and_before_the_users_data():
+    system = chat_prompt.build_system(BRIEF.strip(), REPLIES, user_data={"user": {"name": "Sam"}}, show="  Start with SHOW: and DAY:.\n")
+
+    assert system == (
+        "You are the Chat assistant.\n"
+        "Urgent: Call 911.\n"
+        "Medical: Ask your clinician.\n"
+        "Off topic: Outside what I can help with."
+        "\n\nStart with SHOW: and DAY:."
+        f"\n\n{chat_prompt.USER_DATA}\n\n"
+        '{\n  "user": {\n    "name": "Sam"\n  }\n}'
+    )
+
+
+def test_the_other_route_is_told_nothing_about_showing():
+    """POST /api/chat sends its reply on as it comes, so its model is not asked to start with the two lines."""
+    system = chat_prompt.build_system(BRIEF.strip(), REPLIES, "User context (JSON): {…}")
+    assert "SHOW:" not in system
+
+
 @pytest.mark.parametrize("app_system", ["", "   ", None])
 def test_without_app_notes_the_prompt_is_the_brief_alone(app_system):
     system = chat_prompt.build_system(BRIEF.strip(), REPLIES, app_system)

@@ -197,6 +197,26 @@ describe("toMemory: chat", () => {
     };
     expect(toMemory(s, SUNDAY).chat[0].app).toEqual({ suggestions: ["Add strength training"], kind: "offer-strength" });
   });
+
+  it("keeps the changes a reply asked the user to confirm, and the user's answer, in the same part", () => {
+    const attached = {
+      kind: "confirm_changes" as const, changes: [{ setting: "weekly_goal" as const, to: 10 }],
+      yes: "Yes, save", no: "No", saved: "Done.", not_saved: "OK.", answer: "yes" as const,
+    };
+    const s: AppState = { ...onboarded(), chat: [{ id: "a1", role: "agent", text: "I can save this for you: … Save it?", reply: "settings", attached }] };
+    expect(toMemory(s, SUNDAY).chat[0]).toMatchObject({ reply: "settings", app: { attached } });
+  });
+
+  it("leaves out a reply that has no words yet: it is saved once it is written", () => {
+    const s: AppState = {
+      ...onboarded(),
+      chat: [
+        { id: "u1", role: "user", text: "Yes, sync", at },
+        { id: "a1", role: "agent", text: "" },
+      ],
+    };
+    expect(toMemory(s, SUNDAY).chat.map((m) => m.id)).toEqual(["u1"]);
+  });
 });
 
 describe("toMemory: other", () => {

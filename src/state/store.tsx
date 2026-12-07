@@ -1,6 +1,6 @@
 import { withPref, type CategoryPref } from "../lib/categories";
 import { createContext, useCallback, useContext, useEffect, useMemo, useReducer, useRef, useState, type ReactNode } from "react";
-import { PERSONAS } from "../data/mockFitbit";
+import { PERSONAS, personaUserName } from "../data/mockFitbit";
 import { importFitbit, syncSince, type FitbitImport } from "../lib/fitbit";
 import { syncDue } from "../lib/fitbitSync";
 import { fmt, type Session } from "../lib/met";
@@ -12,19 +12,23 @@ import { registerTable } from "../lib/tableActivities";
 import { suggestSourceOf, TABLE_WAIT_MS } from "./suggestSource";
 import { fetchFitbitData, FitbitDisconnected } from "../services/fitbit";
 import { repository } from "../services/store";
+import { changeActions, openConfirmation } from "../services/chatChanges";
+import { openSyncOffer } from "../services/chatCharts";
+import { closeOpenQuestions } from "../services/chatAttached";
 import { applyClinicianTurn } from "../services/clinicianChat";
 import { showNumbers } from "../services/numbers";
 import { openMemorySession, type MemorySession } from "./memorySession";
 import { jevLive, readTyped } from "../services/todayRead";
 import * as Today from "./today";
 import type { EquipmentProfile } from "../data/mockFitbit";
-import type { AppState, ChatMessage, ChatReply, ClinicianNotes, Overlay, SuggestSource, UserProfile } from "./types";
+import type { AppState, ChatAttached, ChatMessage, ChatReply, ClinicianNotes, Overlay, SuggestSource, UserProfile } from "./types";
 import { appDate, clampGoal } from "../lib/goalNote";
 
 export { newId } from "./today";
 
 export const DEFAULT_PROFILE: UserProfile = {
-  name: "Alex",
+  // Empty until the user types one in onboarding or Settings, or a demo persona brings its own.
+  name: "",
   enjoyed: [],
   access: {},
   usualTime: "1to2",
@@ -81,10 +85,10 @@ export function initialState(personaId = "alex"): AppState {
   return Today.startDay(base);
 }
 
-/** The profile a persona would have after onboarding (used by "Skip onboarding"). */
+/** The profile a persona would have after onboarding (used by "Skip onboarding"), under the persona's own name. */
 export function personaProfile(state: AppState): UserProfile {
   const p = PERSONAS.find((x) => x.id === state.personaId) ?? PERSONAS[0];
-  return { ...state.profile, enjoyed: p.enjoyed, access: p.access, fitbitConnected: true, equipment: p.equipment, pickedCodes: undefined };
+  return { ...state.profile, name: personaUserName(p), enjoyed: p.enjoyed, access: p.access, fitbitConnected: true, equipment: p.equipment, pickedCodes: undefined };
 }
 
 export type Action =
@@ -150,8 +154,16 @@ export type Action =
   // `unfinished`: the agent is still writing this message. It is shown as it grows; with the
   // backend it is saved once, by the update that finishes it (memorySession.ts).
   | { type: "addMessage"; message: ChatMessage; unfinished?: boolean }
-  // `reply`: for a reply from the backend, what kind it was (ChatReply); kept with the message.
-  | { type: "updateMessage"; id: string; text: string; suggestions?: string[]; reply?: ChatReply; unfinished?: boolean }
+  // `reply`: for a reply from the backend, what kind it was (ChatReply); `attached`: what came with it
+  // for the app to act on. Both are kept with the message.
+  | { type: "updateMessage"; id: string; text: string; suggestions?: string[]; reply?: ChatReply; attached?: ChatAttached; unfinished?: boolean }
+  // The user's yes or no to the changes Chat listed in message `id` (services/chatChanges.ts);
+  // `text` is what they tapped or typed, `at` when.
+  | { type: "answerChatChanges"; id: string; answer: "yes" | "no"; text: string; at: number }
+  // The user's yes or no to the agent's offer, in message `id`, to get the latest from their Fitbit
+  // (services/chatCharts.ts); `message` is what they tapped or typed. After a yes the Chat screen
+  // syncs and asks the agent again.
+  | { type: "answerSyncOffer"; id: string; answer: "yes" | "no"; message: ChatMessage }
   | { type: "backendSuggestion"; replaces: Suggestion; result: BackendSuggestion }
   | { type: "backendFailed"; replaces: Suggestion }
   | { type: "suggestionFailed"; replaces: Suggestion }
@@ -248,7 +260,7 @@ function reduce(state: AppState, action: Action): AppState {
       return Today.startDay({ ...next, onboarded: true, profile: personaProfile(next), weekSetup: true, weekPlanned: undefined });
     }
     case "loadPersona": {
-      const next = { ...state, ...personaState(action.personaId), syncCount: 0, painReports: 0, clinician: DEFAULT_CLINICIAN, recapHandled: false, weekSetup: undefined, weekPlanned: undefined };
+      const next = { ...state, ...personaState(action.personaId), syncCount: 0, painReports: 0, clinician: DEFAULT_CLINICIAN, recapHandled: false, weekSetup: undefined, weekPlanned: undefined, chat: closeOpenQuestions(state.chat) };
       return Today.startDay(state.onboarded ? { ...next, profile: personaProfile(next) } : next);
     }
     case "confirmTime": return Today.confirmTime(state, action.keep);
@@ -321,9 +333,39 @@ function reduce(state: AppState, action: Action): AppState {
       return {
         ...state,
         chat: state.chat.map((m) => (m.id === action.id
-          ? { ...m, text: action.text, suggestions: action.suggestions ?? m.suggestions, ...(action.reply ? { reply: action.reply } : {}) }
+          ? {
+            ...m, text: action.text, suggestions: action.suggestions ?? m.suggestions,
+            ...(action.reply ? { reply: action.reply } : {}), ...(action.attached ? { attached: action.attached } : {}),
+          }
           : m)),
       };
+    case "answerChatChanges": {
+      // Only the question that is still open can be answered: the last thing the agent said.
+      const open = openConfirmation(state.chat);
+      if (!open || open.id !== action.id) return state;
+      const { attached } = open;
+      const yes = action.answer === "yes";
+      // Yes: each change is the step its own page takes (Settings, Preferences), so it is saved and used the same way.
+      const saved = yes ? changeActions(attached.changes).reduce(reduce, state) : state;
+      return {
+        ...saved,
+        chat: [
+          ...saved.chat.map((m) => (m.id === open.id ? { ...m, attached: { ...attached, answer: action.answer } } : m)),
+          { id: Today.newId("u"), role: "user", text: action.text, at: action.at },
+          { id: Today.newId("a"), role: "agent", text: yes ? attached.saved : attached.not_saved, reply: "settings" },
+        ],
+      };
+    }
+    case "answerSyncOffer": {
+      const open = openSyncOffer(state.chat);
+      if (!open || open.id !== action.id) return state;
+      const chat = [...state.chat.map((m) => (m.id === open.id ? { ...m, attached: { ...open.attached, answer: action.answer } } : m)), action.message];
+      // No: the agent's fixed sentence. Yes: only the user's answer; the sync and the agent's reply follow (ChatScreen.tsx).
+      return {
+        ...state,
+        chat: action.answer === "no" ? [...chat, { id: Today.newId("a"), role: "agent", text: open.attached.declined, reply: "data" }] : chat,
+      };
+    }
     case "backendSuggestion":
       return Today.applyBackendSuggestion(state, action.replaces, action.result);
     case "backendFailed":
@@ -519,11 +561,20 @@ async function pullOnce(dispatch: React.Dispatch<Action>): Promise<void> {
   }
 }
 
-/** What "Sync Fitbit" does: pull the real Fitbit when it's connected, otherwise the demo's simulated sync. */
-export function useFitbitSync(): () => void {
+/**
+ * What "Sync Fitbit" does: pull the real Fitbit when it's connected, otherwise the demo's simulated sync.
+ * The promise is done once what came in has been handed to the reducer (Chat waits for it; Today doesn't need to).
+ */
+export function useFitbitSync(): () => Promise<void> {
   const { state, dispatch } = useStore();
   const live = !!state.profile.fitbitLive;
-  return useCallback(() => (live ? void pullFitbit(dispatch) : dispatch({ type: "sync" })), [live, dispatch]);
+  // The simulated Fitbit brings one workout to ask about at a time: while Today still waits for
+  // the user to say what the last one was, it has nothing newer.
+  const waiting = state.today.step === "confirm";
+  return useCallback(async () => {
+    if (live) return pullFitbit(dispatch);
+    if (!waiting) dispatch({ type: "sync" });
+  }, [live, waiting, dispatch]);
 }
 
 /** Steps whose typed answer Jev reads. The own-exercise steps keep the table search; Fitbit's "Right?" keeps its own. */

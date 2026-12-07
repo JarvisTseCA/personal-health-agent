@@ -22,7 +22,7 @@ import type { TableActivity } from "../lib/tableActivities";
 import type { CategoryPrefs } from "../lib/categories";
 import type { DaySource } from "../lib/plan";
 import type { Access } from "../lib/suggest";
-import type { ChatMessage, ChatReply, ClinicianNotes, GoalSet, NoteRecord, SuggestSource, TodayState, UsualTime } from "../state/types";
+import type { ChatAttached, ChatMessage, ChatReply, ClinicianNotes, GoalSet, NoteRecord, SuggestSource, TodayState, UsualTime } from "../state/types";
 
 // --- Memory ------------------------------------------------------------------------------------
 
@@ -78,8 +78,11 @@ export interface MemoryChatMessage {
   at: string | null;
   /** What kind of reply the backend's Chat route gave. null: the user's own message, or one the app wrote itself */
   reply: ChatReply | null;
-  /** What the app keeps with the message for itself: the quick replies under it, and the answer it waits for */
-  app: { suggestions?: string[]; kind?: ChatMessage["kind"] } | null;
+  /**
+   * What the app keeps with the message for itself: the quick replies under it, the answer it
+   * waits for, and what the backend sent along with a reply (changes to confirm, and the user's answer)
+   */
+  app: { suggestions?: string[]; kind?: ChatMessage["kind"]; attached?: ChatAttached } | null;
 }
 
 export interface Memory {

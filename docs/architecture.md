@@ -126,11 +126,15 @@ Tests: `.venv/bin/python -m pytest` (from `backend/`). They never call Jev or Ch
 | `backend/app/activities.py` | The activity table: copies the CSV into SQLite when the backend starts, and picks the rows that fit a user today |
 | `backend/app/chat_rules.py` | Chat, check 1: reads the urgent keywords and tells whether a message matches one |
 | `backend/app/chat_gate.py` | Chat, check 2: the three yes/no questions for Jev, the thresholds, and the mock used when there's no key. **Edit this to tune the questions.** |
+| `backend/app/chat_settings.py` | Chat: the eleven choice questions that tell whether the user asked to change a preference or the weekly goal, the check of what Jev answered, and the changes offered to the user to confirm |
+| `backend/app/chat_wording.py` | Chat: reads the fixed sentences that code puts together (the confirmation, "Done…", the Fitbit offer, "no data") |
+| `backend/app/chat_data.py` | Chat: the numbers of the four contents the user can be shown (this week, the last four weeks, VO2 max, workouts), taken from the same numbers as the screens |
+| `backend/app/chat_show.py` | Chat: the two lines the model starts its reply with to pick one of the four contents, the check of those lines, and what is said about a day without workouts |
 | `backend/app/chat_replies.py` | Chat: reads the three fixed replies |
 | `backend/app/chat_prompt.py` | Chat: builds the system prompt for the model that writes |
 | `backend/app/memory_chat.py` | Chat: what the model is told about the user, read from Memory and worked out by the backend |
 | `backend/app/chat_writer.py` | Chat: calls ChatGPT with the API key and passes its reply on piece by piece; a placeholder when there's no key |
-| `backend/chat_content/` | The wording of the Chat route, editable without code: `urgent_keywords.csv`, `fixed_replies.csv`, `chat_brief.txt` |
+| `backend/chat_content/` | The wording of the Chat route, editable without code: `urgent_keywords.csv`, `fixed_replies.csv`, `chat_brief.txt`, `chat_charts.txt`, `chat_wording.csv` |
 | `backend/app/db.py` | SQLite: the connection, a log of every prompt and answer, the activity table, and the app state in one piece as it was saved before Memory. Memory's own tables are in `memory.py` (the Memory section) |
 | `backend/app/main.py` | The API routes |
 | `backend/app/schemas.py` | Request and response shapes |
@@ -269,7 +273,7 @@ the screens. The app shows them and collects input. Without the backend, none of
 | goals | One row a week: the weekly goal, and the plan for its seven days | `memory_goals` |
 | daily | Each day's check-in; suggestions accepted or declined; workouts; the days the app was opened | `memory_daily_check_ins`, `memory_daily_suggestions`, `memory_daily_workouts`, `memory_daily_app_opens` |
 | health | VO2 max, one reading a month; the average heart rate of a workout | `memory_health_vo2_max`, `memory_health_heart_rates` |
-| chat | The conversation in the Chat tab, one row a message: who said it, the words, when, and for a reply from the backend what kind it was. No limit on how many | `memory_chat_messages` |
+| chat | The conversation in the Chat tab, one row a message: who said it, the words, when, for a reply from the backend what kind it was, and what came with the reply (the changes to confirm, a chart as it was drawn, the Fitbit offer). No limit on how many | `memory_chat_messages` |
 | other | What the app keeps for itself and gets back as it sent it: the Today conversation, notes, clinician feedback | `memory_other` |
 
 The backend works with the first five. "chat" is the record of the conversation; the app saves it
@@ -360,11 +364,19 @@ demo) it answers from the app's script (`MockAgent`). With the backend it answer
 `POST /api/chat/memory` takes the message through two checks and, if it passes both, has a model
 write the reply. Jev doesn't write text, so the reply comes from ChatGPT.
 
+In Chat the user can also change a preference or the weekly goal by saying so, and see their own
+data as one of four fixed contents. Both are described below. Every message goes through the same
+two checks first, and a message makes at most one Jev call and one ChatGPT call.
+
 ```
-the last user ──► 1. urgent keywords ──► 2. Jev: three yes/no ──────► 3. ChatGPT writes the reply
-message              a match gets the       questions. urgent, medical    from the Chat brief and the
-                     fixed "urgent"         advice or off topic gets      user's data, which the backend
-                     reply                  its fixed reply               reads from Memory
+the last user ──► 1. urgent keywords ──► 2. Jev, one request ───────► 3. ChatGPT writes the reply
+message              a match gets the       three yes/no questions:      from the Chat brief and the
+                     fixed "urgent"         urgent, medical advice or    user's data, which the backend
+                     reply                  off topic gets its fixed     reads from Memory. It can pick
+                                            reply.                       one of four contents to show
+                                            eleven choice questions:
+                                            a setting to change gets a
+                                            confirmation written by code
 ```
 
 1. **Urgent keywords** (`chat_rules.py`). The message is compared with the list in
@@ -376,7 +388,8 @@ message              a match gets the       questions. urgent, medical    from t
    answers each with a probability and the code decides, in this order: `urgent` at 0.5 or more,
    `medical_advice` at 0.7 or more, `about_health_or_app` under 0.3. Each has its own fixed reply;
    anything else goes on. If Jev can't be reached the route returns an error. It doesn't skip the
-   check.
+   check. The same request carries the eleven choice questions that tell whether the user asked to
+   change a setting (below). They are read only for a message that passed the three checks.
 3. **The model that writes** (`chat_writer.py`). ChatGPT, through OpenAI's Chat Completions API. Its
    system prompt (`chat_prompt.py`) is the Chat brief, with the three fixed replies in it word for
    word, followed by the user's data. The brief tells the model to turn down the same three kinds
@@ -398,13 +411,74 @@ which the backend doesn't read. So the app sends them along with each chat messa
 (`clinician_notes`), and the model gets them as context: the brief tells it not to treat a note as
 a goal. Suggestions made by the backend don't look at the notes.
 
+**Changing a preference or the weekly goal** (`chat_settings.py`). Three settings can be changed
+from Chat: 👍 / 👎 on one of the nine categories (or clearing it), "avoid vigorous exercise" (it can
+be turned on, and is turned off only in Preferences), and the weekly goal, from 1 to 30 MET-hours in
+steps of 0.5. A change takes these four steps, and there is no other way:
+
+1. **Jev reads the message.** Eleven choice questions in the request of check 2: one for each
+   category (like, dislike, no preference, not said), one for vigorous exercise, one for the goal.
+   An option counts when Jev is at least 0.6 sure of it.
+2. **Code checks it.** Only the three settings above can come out of the answers. The number of
+   the goal is read from the user's own words by code, and has to be in range. Without a number, or
+   with one out of range, Chat asks for it in a fixed sentence. A setting that already has the
+   value asked for is left out.
+3. **Code asks the user to confirm.** A fixed sentence that lists the changes ("I can save this for
+   you: stop suggesting Running; set your weekly goal to 10 MET-hours. Save it?") with "Yes, save"
+   and "No" under it. ChatGPT is not asked for this message.
+4. **The user confirms, and the frontend saves.** On "Yes, save" (the button, or a typed yes that
+   says nothing else) the
+   frontend does what the Settings tab or Preferences does for the same change, so it reaches
+   Memory the same way, and Chat says the fixed "Done…" sentence. On "No" nothing changes. Only the
+   confirmation that is the last message can be answered.
+
+The route itself still stores nothing, and the model can't change anything: its brief tells it so,
+and nothing it writes is read as a change. A preference Chat can't save (a time of day, a place)
+reaches the model, which says sorry and that the app can't save it yet.
+
+**The user's own data, as one of four contents** (`chat_show.py`, `chat_data.py`).
+
+| Content | What is shown |
+|---|---|
+| `this_week` | A bar a day: MET-hours done, with a line at the day's target |
+| `past_weeks` | A bar a week for the last four weeks, with a line at each week's goal |
+| `vo2_max` | A line through the last six monthly readings |
+| `workouts` | A table of the last two weeks: date, activity, minutes, MET-hours, average heart rate, and whether it came from Fitbit or was logged by the user. A Fitbit workout the user hasn't confirmed yet is marked "Unconfirmed, counted at 3 MET" (or 6), as on Progress; it is confirmed on Today |
+
+The model picks, and writes the text, in its one call. Its reply starts with two lines,
+`SHOW: this_week | past_weeks | vo2_max | workouts | none` and `DAY: a date | none`
+(`chat_charts.txt` tells it how). The backend takes the two lines off, and anything that isn't one of
+those values counts as `none`. The numbers of the content are worked out by the backend from the
+same numbers as the screens; the model supplies none of them. They go to the frontend with the
+reply, which checks every field and draws them (`src/components/ChatChart.tsx`). The frontend saves
+them with the message, so a chart looks the same when Chat is opened again, whatever has changed
+since. For a follow-up question the backend reads the last three charts shown from Memory and
+gives them to the model.
+
+**A day without workouts.** When the model names a day and Memory has no workout on it, code
+answers in place of the model's text. With a Fitbit connected, Chat offers to get the latest ("Yes,
+sync" / "No thanks"); on yes the frontend syncs, waits for it to be saved, and asks again. A typed
+message that starts with a yes or a no counts as the button, by the same rule in the frontend and
+the backend; anything else is a new question. After
+"No thanks", when the sync brought nothing for that day, or with no Fitbit connected, Chat says
+"I don't have any data for that day yet."
+
+**The user's name.** The user gives a name in onboarding, or later on the Settings tab (a demo
+persona has its own). It is kept in Memory with who the user is, and the model is told it with the
+rest of the user's data. With no name, nothing addresses the user by one.
+
 **What comes back.** Plain text, sent piece by piece as the model writes it. A fixed reply arrives
-in one piece. Two response headers say what happened:
+in one piece. Three response headers say what happened:
 
 | Header | Values |
 |---|---|
 | `X-Chat-Stopped-By` | `keywords`, `jev` or `none` |
-| `X-Chat-Reply` | `urgent`, `medical_advice`, `off_topic`, or `model` when the model wrote the reply |
+| `X-Chat-Reply` | `urgent`, `medical_advice`, `off_topic`; `model` when the model wrote the reply; `settings` when code wrote it about a change to a setting; `data` when code wrote it about a day without workouts |
+| `X-Chat-Attached` | `none`, or what comes with the reply: `confirm_changes`, `chart` or `offer_sync` |
+
+With something attached, the first line of the body is that thing as JSON, and the text starts on
+the next line. The frontend checks it field by field; a reply whose attachment it can't read is
+shown as "I couldn't reach the agent just now."
 
 The app doesn't show which check stopped a message; the fixed reply says what the user needs. It
 keeps `X-Chat-Reply` with the message it saves. The backend terminal prints each step, [1] to [5],
@@ -418,13 +492,17 @@ app's one switch: `agentFor(session)` gives `MemoryAgent` when the app opened wi
   it is now. It sends the latest 20 messages (`RECENT_MESSAGES`); Memory keeps all of them.
 - The conversation is saved in Memory's "chat" group by the app, message by message, the same way
   every other step is saved. The route itself stores nothing.
-- A reply from the backend has no quick replies under it. The ones under the greeting and under
-  the app's own scripted replies are as before.
+- A reply from the backend has no quick replies under it, except the two buttons of a
+  confirmation or of the Fitbit offer while it is the last message. The ones under the greeting and
+  under the app's own scripted replies are as before.
+- What comes with a reply (the changes to confirm and their answer, a chart, the Fitbit offer) is
+  saved with the message, and checked again when it is read back from Memory.
+- Each message is sent with its id, which is how the backend finds the charts shown earlier.
 - If the backend can't answer (it stopped, or Jev or the model failed), the reply says "I couldn't
   reach the agent just now." That line is kept with the conversation and isn't sent on to the model
   with later messages.
 
-**The wording is in three files** in `backend/chat_content/`, so it can change without touching
+**The wording is in five files** in `backend/chat_content/`, so it can change without touching
 code: edit a file, restart the backend. A file that can't be read stops the backend when it starts
 and names the line.
 
@@ -433,6 +511,8 @@ and names the line.
 | `urgent_keywords.csv` | One keyword per line: `group, text, together_with`. With `together_with` empty the line is a phrase. With it filled, a word from `text` and a word from `together_with` have to be in the same sentence |
 | `fixed_replies.csv` | The three fixed replies: `reply, text` |
 | `chat_brief.txt` | The brief for the model that writes. `[urgent reply]`, `[medical_advice reply]` and `[off_topic reply]` mark where the fixed replies go |
+| `chat_charts.txt` | What the model is told about the four contents and the two lines its reply starts with |
+| `chat_wording.csv` | The fixed sentences code puts together: `name, text`. The confirmation and its buttons, "Done…", the question about the goal, the Fitbit offer, "no data". `{changes}`, `{category}` and `{goal}` mark what code fills in |
 
 **Settings**, in `backend/.env`:
 
@@ -441,10 +521,10 @@ and names the line.
 - `CHAT_MODEL`: which model writes. The default is `gpt-6-luna`.
 - `OPENAI_BASE_URL`: only for a key that goes through another address than OpenAI's.
 - `TYPESAFE_API_KEY`: the same Jev key as for suggestions. Without it a local mock answers the
-  three questions.
+  three questions and the eleven about settings, from a few words in the message.
 
 With both keys, a chat message that isn't stopped by a keyword makes one Jev call, and one ChatGPT
-call if Jev lets it through. So with the backend running and both keys in `.env`, typing in the
+call if Jev lets it through and it doesn't ask for a change to a setting. So with the backend running and both keys in `.env`, typing in the
 Chat tab now costs a little each time. The user's data (name, progress, clinician notes; simulated
 in the demo) goes to OpenAI together with the conversation.
 
@@ -465,6 +545,9 @@ Not handled yet:
 - The thresholds are starting values. The checks have run on a few real messages only; they haven't
   been measured on labelled examples. Memory keeps each reply with its kind, but Jev's three
   probabilities are only in the backend terminal; there is no log like `suggestion_log` for them.
+- The eleven questions about settings and the instructions for the four contents are first
+  drafts too. So far they have run with the mock and the placeholder only, not with the real Jev
+  and ChatGPT.
 - Only the last user message is checked.
 - The model's reply isn't checked before the user sees it.
 - With the backend, a saved clinician note is context for Chat only. The app's script still says

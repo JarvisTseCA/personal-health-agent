@@ -28,6 +28,7 @@ import type { WeekPlan } from "../lib/plan";
 import type { DeclineReason, Place } from "../lib/suggest";
 import { codeOfTableId, isTableId, registerTable, tableId, type TableActivity } from "../lib/tableActivities";
 import type { AppState, ChatMessage, DeclineRecord } from "../state/types";
+import { readAttached } from "./chatAttached";
 import {
   addDays, addMonths, daysBetween, weekOf, type Memory, type MemoryChatMessage, type MemoryWorkout, type Numbers, type OtherOfApp,
 } from "./memoryTypes";
@@ -37,6 +38,8 @@ const familyIdByName = new Map(ACTIVITIES.map((f) => [f.name, f.id]));
 
 /** A Chat message as the screen holds it (chatMessage in toMemory.ts is the other direction). */
 function chatMessageOf(m: MemoryChatMessage): ChatMessage {
+  // What came with a reply is checked again on the way back, as it was when it arrived.
+  const attached = readAttached(m.app?.attached);
   return {
     id: m.id,
     role: m.role,
@@ -45,6 +48,7 @@ function chatMessageOf(m: MemoryChatMessage): ChatMessage {
     ...(m.app?.suggestions?.length ? { suggestions: m.app.suggestions } : {}),
     ...(m.app?.kind ? { kind: m.app.kind } : {}),
     ...(m.reply ? { reply: m.reply } : {}),
+    ...(attached ? { attached } : {}),
   };
 }
 
@@ -148,7 +152,8 @@ export function fromMemory(memory: Memory, numbers: Numbers, base: AppState): Fr
   // The conversation is in Memory's chat group. A Memory from before Chat had that group has it under
   // "other" instead, and an older version of the app run on the same Memory since may have added to it
   // there. Whatever is under "other" and not in the chat group yet goes after it, so nothing said is lost.
-  const said = (memory.chat ?? []).map(chatMessageOf);
+  // A reply saved without words was cut off before it was written (the app was closed mid-reply): it isn't shown.
+  const said = (memory.chat ?? []).map(chatMessageOf).filter((m) => m.role !== "agent" || m.text !== "");
   const saidIds = new Set(said.map((m) => m.id));
   const chat = [...said, ...(other.chat ?? []).filter((m) => !saidIds.has(m.id))];
 

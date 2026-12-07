@@ -8,7 +8,7 @@ import { describe, expect, it } from "vitest";
 import { PERSONAS, type WeekRecord } from "../data/mockFitbit";
 import { tableId } from "../lib/tableActivities";
 import { initialState, personaProfile } from "../state/store";
-import type { AppState } from "../state/types";
+import type { AppState, ConfirmChanges } from "../state/types";
 import { fromMemory } from "./fromMemory";
 import { addDays, type Memory, type MemoryWorkout, type OtherOfApp } from "./memoryTypes";
 import { numbersLike } from "./numbers.testkit";
@@ -154,6 +154,51 @@ describe("fromMemory: the Chat conversation", () => {
   it("comes back message by message as it was: the time, the quick replies, the answer it waits for, the kind of reply", () => {
     const { back } = through({ ...onboarded("alex"), chat });
     expect(back.state.chat).toEqual(chat);
+  });
+
+  const changes: ConfirmChanges = {
+    kind: "confirm_changes", changes: [{ setting: "category", category: "Running", to: "dislike" }],
+    yes: "Yes, save", no: "No", saved: "Done.", not_saved: "OK.",
+  };
+  const confirm: AppState["chat"][number] = {
+    id: "a4", role: "agent", text: "I can save this for you: stop suggesting Running. Save it?", reply: "settings", attached: changes,
+  };
+
+  it("brings back the changes a reply asked the user to confirm, answered or still open", () => {
+    const answered = { ...confirm, id: "a5", attached: { ...changes, answer: "no" as const } };
+    const { back } = through({ ...onboarded("alex"), chat: [...chat, answered, confirm] });
+    expect(back.state.chat.slice(-2)).toEqual([answered, confirm]);
+  });
+
+  it("brings back a chart with the numbers it had when it was shown", () => {
+    const chart: AppState["chat"][number] = {
+      id: "a6", role: "agent", text: "You did 4.8 MET-hours last week.", reply: "model",
+      attached: {
+        kind: "chart", chart: "past_weeks", day: null,
+        weeks: [{ week_start: "2026-11-15", label: "Nov 15", done_met_hours: 4.8, goal_met_hours: 6, trophy: false }],
+      },
+    };
+    const offer: AppState["chat"][number] = {
+      id: "a7", role: "agent", text: "Want me to get the latest from your Fitbit?", reply: "data",
+      attached: { kind: "offer_sync", yes: "Yes, sync", no: "No thanks", declined: "I don't have any data for that day yet.", answer: "no" },
+    };
+    const { m, back } = through({ ...onboarded("alex"), chat: [...chat, chart, offer] });
+    expect(m.chat.at(-2)!.app).toEqual({ attached: chart.attached });
+    expect(back.state.chat.slice(-2)).toEqual([chart, offer]);
+  });
+
+  it("doesn't show a reply that was saved without words", () => {
+    const { back } = through({ ...onboarded("alex"), chat }, (m) => {
+      m.chat.push({ id: "a9", role: "agent", text: "", at: null, reply: null, app: null });
+    });
+    expect(back.state.chat.map((x) => x.id)).toEqual(chat.map((x) => x.id));
+  });
+
+  it("drops changes kept with a message when they are not ones the app makes", () => {
+    const { back } = through({ ...onboarded("alex"), chat: [...chat, confirm] }, (m) => {
+      m.chat.at(-1)!.app = { attached: { ...changes, changes: [{ setting: "weekly_goal", to: 99 }] } };
+    });
+    expect(back.state.chat.at(-1)).toEqual({ id: "a4", role: "agent", text: confirm.text, reply: "settings" });
   });
 
   it("is read from under \"other\" when Memory is from before Chat had a group of its own", () => {

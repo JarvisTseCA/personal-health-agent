@@ -332,6 +332,30 @@ p { margin: 0; }
 .edit-banner .btn { min-height: 34px; padding: 0 12px; font-size: var(--t-sm); }
 .msg-suggestions { display: flex; flex-wrap: wrap; gap: 6px; align-self: flex-start; }
 .msg-suggestions .chip { min-height: 34px; font-size: var(--t-xs); }
+/* The user's own data in a Chat reply: four fixed charts (components/ChatChart.tsx) */
+.chat-chart { align-self: stretch; margin: 0; padding: 12px 14px; border-radius: 18px; background: var(--surface); border: 1px solid var(--line); }
+.chat-chart figcaption { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; margin-bottom: 6px; }
+.chat-chart figcaption b { font-family: var(--font-display); font-size: var(--t-sm); }
+.chat-chart figcaption .num { font-weight: 700; font-size: var(--t-md); }
+.chat-chart figcaption small { font-family: var(--font-body, inherit); font-weight: 400; font-size: var(--t-xs); color: var(--ink-2); }
+.cc-svg { display: block; width: 100%; height: auto; overflow: visible; }
+.cc-value { font-size: 10px; font-weight: 700; fill: var(--ink); font-variant-numeric: tabular-nums; }
+.cc-axis { font-size: 10px; fill: var(--ink-2); }
+.cc-axis.now { fill: var(--ink); font-weight: 700; }
+.cc-legend { list-style: none; display: flex; gap: 14px; margin: 6px 0 0; padding: 0; font-size: var(--t-xs); color: var(--ink-2); }
+.cc-legend li { display: inline-flex; align-items: center; gap: 6px; }
+.cc-swatch { width: 10px; height: 10px; border-radius: 3px; background: var(--good); }
+.cc-mark { width: 14px; height: 2px; border-radius: 1px; background: var(--ink); }
+.cc-note { margin: 6px 0 0; font-size: var(--t-xs); color: var(--ink-2); }
+.cc-table { width: 100%; border-collapse: collapse; font-size: var(--t-xs); }
+.cc-table th { text-align: left; font-weight: 700; color: var(--ink-2); padding: 4px 6px 6px 0; border-bottom: 1px solid var(--line-strong); white-space: nowrap; }
+.cc-table td { padding: 7px 6px 7px 0; border-bottom: 1px solid var(--line); vertical-align: top; }
+.cc-table tr:last-child td { border-bottom: 0; }
+.cc-table th:last-child, .cc-table td:last-child { padding-right: 0; }
+.cc-table .n { text-align: right; }
+.cc-table td:first-child, .cc-table td.n, .cc-table td:last-child { white-space: nowrap; }
+.cc-table td small { display: block; color: var(--ink-3); }
+.cc-table td small.cc-flag { color: var(--caution-ink); background: var(--caution-bg); border-radius: 6px; padding: 1px 5px; margin-top: 3px; width: fit-content; }
 .typing { display: inline-flex; gap: 4px; padding: 4px 0; }
 .typing i { width: 6px; height: 6px; border-radius: 50%; background: var(--ink-3); animation: blink 1s infinite; }
 .typing i:nth-child(2) { animation-delay: .15s; }
@@ -668,6 +692,10 @@ input[type="range"] { width: 100%; accent-color: var(--ink); height: 32px; }
 .about-box { width: 100%; min-height: 150px; padding: 14px 16px; border-radius: 16px; border: 1.5px solid var(--line-strong); background: var(--surface); font-size: var(--t-md); line-height: 1.45; resize: vertical; }
 .about-box:focus { outline: none; border-color: var(--ink); box-shadow: inset 0 0 0 1px var(--ink); }
 .about-box::placeholder { color: var(--ink-3); }
+.name-box { width: 100%; min-height: 52px; padding: 12px 16px; border-radius: 16px; border: 1.5px solid var(--line-strong); background: var(--surface); font-size: var(--t-md); }
+.name-box:focus { outline: none; border-color: var(--ink); box-shadow: inset 0 0 0 1px var(--ink); }
+.name-box::placeholder { color: var(--ink-3); }
+.settings-section .name-box { max-width: 320px; }
 
 /* ------------------------------------------------------------------
    Demo panel extras

@@ -246,6 +246,18 @@ class ChatRequest(BaseModel):
     messages: List[ChatMessage]
 
 
+class MemoryChatMessage(ChatMessage):
+    """A message of the conversation as the app sends it to POST /api/chat/memory.
+
+    `id` is the message's id in Memory's chat group, when the app has one for it. The backend
+    uses it to look up what it sent along with its earlier replies (a chart), and for nothing else.
+    """
+
+    model_config = ConfigDict(extra="forbid")
+
+    id: Optional[str] = Field(default=None, max_length=100)
+
+
 class ClinicianNote(BaseModel):
     """What the user saved in Chat as their clinician's feedback. The app keeps these itself and sends them along."""
 
@@ -268,7 +280,7 @@ class MemoryChatRequest(BaseModel):
     # The user's "today", e.g. "2026-11-23". Left out: the date on the backend's own clock.
     date: Optional[str] = None
     # The recent conversation, oldest first; the last user message is the one to answer.
-    messages: List[ChatMessage]
+    messages: List[MemoryChatMessage]
     clinician_notes: List[ClinicianNote] = []
 
 

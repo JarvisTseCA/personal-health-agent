@@ -25,7 +25,9 @@ Open question for the team: the wording of the three questions and the three
 thresholds are a first draft. They have not been tried on real messages, and
 where "medical advice" starts is a clinical call.
 
-Not connected to a route yet.
+POST /api/chat/memory asks more in the same request: which settings the user wants
+changed (chat_settings.py). Those questions don't stop a message; they are read after
+the three here have let it through.
 """
 import re
 from dataclasses import dataclass
@@ -111,10 +113,13 @@ def latest_user_message(messages: List[Dict[str, str]]) -> str:
     raise GateError("There is no user message to check")
 
 
-def build_request(messages: List[Dict[str, str]], model: str) -> Dict[str, Any]:
+def build_request(messages: List[Dict[str, str]], model: str, more: Optional[Dict[str, Dict[str, Any]]] = None) -> Dict[str, Any]:
     """The request for Jev: the latest user message, a little of what came before it, and the three questions.
 
     `messages` is the chat as the app sends it: [{"role": "user" or "assistant", "content": "..."}, ...].
+    `more`: questions that ride along in the same request, after the three, so a message costs one
+    Jev call whatever is asked about it (chat_settings.QUESTIONS: which settings the user wants changed).
+    decide() looks at the three only.
     """
     message = latest_user_message(messages)
     last = max(i for i, m in enumerate(messages) if m.get("role") == "user" and (m.get("content") or "").strip())
@@ -125,7 +130,7 @@ def build_request(messages: List[Dict[str, str]], model: str) -> Dict[str, Any]:
     state: Dict[str, Any] = {"message": message}
     if earlier:
         state["earlier_in_this_chat"] = earlier
-    return {"model": model, "state": state, "questions": QUESTIONS}
+    return {"model": model, "state": state, "questions": {**QUESTIONS, **(more or {})}}
 
 
 def _noul(answers: Dict[str, dict], name: str) -> float:
@@ -165,6 +170,10 @@ _MOCK_ON_TOPIC = {
     "yoga", "strength", "cardio", "hiit", "met", "mets", "vo2", "goal", "progress", "week", "today", "streak",
     "trophy", "sleep", "heart", "fit", "fitness", "train", "training", "activity", "active", "sore", "tired",
     "stretch", "count", "counts", "minutes", "health", "clinician", "doctor",
+    # Asking to see one's own data, or to change a setting, in Chat
+    "weeks", "month", "months", "yesterday", "monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday",
+    "workouts", "lately", "recently", "data", "chart", "history", "fitbit", "sync", "swimming", "dancing", "sports",
+    "bicycling", "vigorous", "preferences", "settings",
 }
 
 

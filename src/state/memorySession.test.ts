@@ -7,7 +7,8 @@ import { numbersLike } from "../services/numbers.testkit";
 import type { MemoryChanges } from "../services/toMemory";
 import { ownContext } from "../services/context";
 import { openMemorySession } from "./memorySession";
-import { initialState, personaProfile, type Action } from "./store";
+import { openConfirmation } from "../services/chatChanges";
+import { initialState, personaProfile, reducer, type Action } from "./store";
 import * as Today from "./today";
 import type { AppState, ChatMessage } from "./types";
 
@@ -189,8 +190,9 @@ vi.mock("../services/memoryClient", () => ({
 // =================================================================================================
 // The reducer
 //
-// store.tsx's `reducer` isn't exported. This mirrors it for the actions under test: the same
+// Most tests use this mirror of store.tsx's `reducer` for the actions under test: the same
 // Today.* function for each, and the result wrapped in Today.withRewind() exactly as reducer() does.
+// The tests about changing a setting from Chat open with the store's own reducer.
 // =================================================================================================
 
 function reduceOne(state: AppState, action: Action): AppState {
@@ -236,12 +238,12 @@ function onboarded(): AppState {
   return Today.startDay({ ...s, onboarded: true, profile: personaProfile(s) });
 }
 
-async function open(saved: AppState | null = null) {
+async function open(saved: AppState | null = null, reduce: (state: AppState, action: Action) => AppState = testReduce) {
   const shown: AppState[] = [];
   const show = vi.fn((s: AppState) => {
     shown.push(s);
   });
-  const opened = await openMemorySession({ reduce: testReduce, show, initial: () => initialState(), saved: async () => saved });
+  const opened = await openMemorySession({ reduce, show, initial: () => initialState(), saved: async () => saved });
   const last = () => shown.at(-1) ?? opened.state;
   const step = async (action: Action) => {
     opened.session.dispatch(action);
@@ -567,6 +569,72 @@ describe("running the app with the backend (memorySession)", () => {
     showNumbers(null, null);
     const second = await open(onboarded());
     expect(second.state.chat.at(-1)).toEqual({ id: "reply", role: "agent", text: "I can't give medical advice.", reply: "medical_advice" });
+  });
+
+  // What the Chat screen does when the backend's reply lists changes for the user to confirm.
+  async function askedToConfirm(o: Opened) {
+    const attached = {
+      kind: "confirm_changes" as const,
+      changes: [{ setting: "category" as const, category: "Running", to: "dislike" as const }, { setting: "weekly_goal" as const, to: 10 }],
+      yes: "Yes, save", no: "No", saved: "Done.", not_saved: "OK. I haven't changed anything.",
+    };
+    await o.step({ type: "addMessage", message: message("I hate running, set my goal to 10") });
+    await o.step({ type: "addMessage", message: { id: "ask", role: "agent", text: "" }, unfinished: true });
+    await o.step({ type: "updateMessage", id: "ask", text: "I can save this for you: … Save it?", reply: "settings", attached });
+  }
+  const thisWeeksGoal = () => backend.memory.goals.find((g) => g.week_start === SUNDAY)!;
+
+  it("changes the user confirms in Chat reach Memory as the Settings tab's do, and the screen shows the backend's numbers", async () => {
+    const o = await open(onboarded(), reducer);
+    await askedToConfirm(o);
+    // Nothing is saved before the user says yes.
+    expect(backend.memory.preferences.categories.Running).toBeUndefined();
+    expect(thisWeeksGoal().goal_met_hours).not.toBe(10);
+    backend.returned = [];
+
+    await o.step({ type: "answerChatChanges", id: "ask", answer: "yes", text: "Yes, save", at: Date.now() });
+
+    expect(backend.memory.preferences.categories.Running).toBe("dislike");
+    expect(thisWeeksGoal()).toMatchObject({ goal_met_hours: 10, goal_set_by: "user" });
+    // A new goal changes the numbers: the backend was asked once, and the screen has its answer.
+    expect(backend.returned).toHaveLength(1);
+    expect(backend.returned[0].this_week.goal_met_hours).toBe(10);
+    expect(o.last().goal).toBe(10);
+    // The conversation, with the question answered, is in Memory under the ids the screen has.
+    expect(memoryChat().slice(-3)).toEqual(["I can save this for you: … Save it?", "Yes, save", "Done."]);
+    expect(backend.memory.chat.find((m) => m.id === "ask")?.app).toMatchObject({ attached: { answer: "yes" } });
+    expect(backend.memory.chat.map((m) => m.id)).toEqual(o.last().chat.map((m) => m.id));
+
+    // At the next open the settings are as saved, and the question stays answered.
+    showNumbers(null, null);
+    const second = await open(onboarded(), reducer);
+    expect(second.state.goal).toBe(10);
+    expect(second.state.profile.categoryPrefs?.Running).toBe("dislike");
+    expect(openConfirmation(second.state.chat)).toBeUndefined();
+  });
+
+  it("a No in Chat saves the conversation and no setting", async () => {
+    const o = await open(onboarded(), reducer);
+    await askedToConfirm(o);
+    const goal = thisWeeksGoal().goal_met_hours;
+    backend.returned = [];
+
+    await o.step({ type: "answerChatChanges", id: "ask", answer: "no", text: "No", at: Date.now() });
+
+    expect(backend.memory.preferences.categories.Running).toBeUndefined();
+    expect(thisWeeksGoal().goal_met_hours).toBe(goal);
+    expect(backend.returned).toHaveLength(0); // no numbers asked for: none changed
+    expect(memoryChat().slice(-2)).toEqual(["No", "OK. I haven't changed anything."]);
+  });
+
+  it("a question left open comes back open at the next open", async () => {
+    const o = await open(onboarded(), reducer);
+    await askedToConfirm(o);
+
+    showNumbers(null, null);
+    const second = await open(onboarded(), reducer);
+
+    expect(openConfirmation(second.state.chat)?.id).toBe("ask");
   });
 
   it("editing an earlier chat message takes it, and what came after it, out of Memory", async () => {

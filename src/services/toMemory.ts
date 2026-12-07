@@ -62,7 +62,11 @@ function workoutOf(s: Session, weekSunday: string): MemoryWorkout {
 
 /** A Chat message as Memory keeps it (chatMessageOf in fromMemory.ts is the other direction). */
 function chatMessage(m: ChatMessage): MemoryChatMessage {
-  const app = { ...(m.suggestions?.length ? { suggestions: m.suggestions } : {}), ...(m.kind ? { kind: m.kind } : {}) };
+  const app = {
+    ...(m.suggestions?.length ? { suggestions: m.suggestions } : {}),
+    ...(m.kind ? { kind: m.kind } : {}),
+    ...(m.attached ? { attached: m.attached } : {}),
+  };
   return {
     id: m.id,
     role: m.role,

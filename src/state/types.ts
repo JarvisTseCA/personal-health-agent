@@ -1,4 +1,4 @@
-import type { CategoryPrefs } from "../lib/categories";
+import type { CategoryPref, CategoryPrefs } from "../lib/categories";
 import type { EquipmentProfile, WeekRecord } from "../data/mockFitbit";
 import type { Session } from "../lib/met";
 import type { Video } from "../lib/moves";
@@ -78,10 +78,40 @@ export interface NoteRecord {
 }
 
 /**
- * What kind of reply the backend's Chat route gave: the model wrote it, or one of the three
- * fixed replies a message gets when a check stops it (backend/app/main.py, X-Chat-Reply).
+ * What kind of reply the backend's Chat route gave: the model wrote it, one of the three fixed
+ * replies a message gets when a check stops it, or "settings": the fixed sentences about a
+ * change to a setting (backend/app/main.py, X-Chat-Reply).
  */
-export type ChatReply = "model" | "urgent" | "medical_advice" | "off_topic";
+export type ChatReply = "model" | "urgent" | "medical_advice" | "off_topic" | "settings";
+
+/**
+ * One change to a setting that the user asked Chat for, as the backend lists it
+ * (backend/app/chat_settings.py). These three settings are the only ones Chat can change.
+ */
+export type ChatChange =
+  /** A category's 👍 / 👎 on the Settings tab; null clears it */
+  | { setting: "category"; category: string; to: CategoryPref | null }
+  /** "Avoid vigorous exercise": the Health condition switch in Preferences. Chat only turns it on */
+  | { setting: "no_vigorous"; to: true }
+  /** The weekly goal on the Settings tab, in MET-hours */
+  | { setting: "weekly_goal"; to: number };
+
+/** Changes the backend listed for the user to confirm. Nothing is saved until the user says yes. */
+export interface ConfirmChanges {
+  kind: "confirm_changes";
+  changes: ChatChange[];
+  /** The two buttons under the message */
+  yes: string;
+  no: string;
+  /** What the agent says after each answer */
+  saved: string;
+  not_saved: string;
+  /** What the user answered. Missing: not answered */
+  answer?: "yes" | "no";
+}
+
+/** What the backend sends along with a reply for the app to act on (X-Chat-Attached). */
+export type ChatAttached = ConfirmChanges;
 
 export interface ChatMessage {
   id: string;
@@ -95,6 +125,8 @@ export interface ChatMessage {
   kind?: "ask-clinician" | "offer-strength";
   /** An agent message from the backend: what kind of reply it was. Kept on record, not shown. */
   reply?: ChatReply;
+  /** An agent message from the backend: what came with it for the app to act on (changes to confirm) */
+  attached?: ChatAttached;
 }
 
 export interface CheckIn {

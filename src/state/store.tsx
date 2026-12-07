@@ -12,13 +12,14 @@ import { registerTable } from "../lib/tableActivities";
 import { suggestSourceOf, TABLE_WAIT_MS } from "./suggestSource";
 import { fetchFitbitData, FitbitDisconnected } from "../services/fitbit";
 import { repository } from "../services/store";
+import { changeActions, openConfirmation } from "../services/chatChanges";
 import { applyClinicianTurn } from "../services/clinicianChat";
 import { showNumbers } from "../services/numbers";
 import { openMemorySession, type MemorySession } from "./memorySession";
 import { jevLive, readTyped } from "../services/todayRead";
 import * as Today from "./today";
 import type { EquipmentProfile } from "../data/mockFitbit";
-import type { AppState, ChatMessage, ChatReply, ClinicianNotes, Overlay, SuggestSource, UserProfile } from "./types";
+import type { AppState, ChatAttached, ChatMessage, ChatReply, ClinicianNotes, Overlay, SuggestSource, UserProfile } from "./types";
 import { appDate, clampGoal } from "../lib/goalNote";
 
 export { newId } from "./today";
@@ -151,8 +152,12 @@ export type Action =
   // `unfinished`: the agent is still writing this message. It is shown as it grows; with the
   // backend it is saved once, by the update that finishes it (memorySession.ts).
   | { type: "addMessage"; message: ChatMessage; unfinished?: boolean }
-  // `reply`: for a reply from the backend, what kind it was (ChatReply); kept with the message.
-  | { type: "updateMessage"; id: string; text: string; suggestions?: string[]; reply?: ChatReply; unfinished?: boolean }
+  // `reply`: for a reply from the backend, what kind it was (ChatReply); `attached`: what came with it
+  // for the app to act on. Both are kept with the message.
+  | { type: "updateMessage"; id: string; text: string; suggestions?: string[]; reply?: ChatReply; attached?: ChatAttached; unfinished?: boolean }
+  // The user's yes or no to the changes Chat listed in message `id` (services/chatChanges.ts);
+  // `text` is what they tapped or typed, `at` when.
+  | { type: "answerChatChanges"; id: string; answer: "yes" | "no"; text: string; at: number }
   | { type: "backendSuggestion"; replaces: Suggestion; result: BackendSuggestion }
   | { type: "backendFailed"; replaces: Suggestion }
   | { type: "suggestionFailed"; replaces: Suggestion }
@@ -322,9 +327,29 @@ function reduce(state: AppState, action: Action): AppState {
       return {
         ...state,
         chat: state.chat.map((m) => (m.id === action.id
-          ? { ...m, text: action.text, suggestions: action.suggestions ?? m.suggestions, ...(action.reply ? { reply: action.reply } : {}) }
+          ? {
+            ...m, text: action.text, suggestions: action.suggestions ?? m.suggestions,
+            ...(action.reply ? { reply: action.reply } : {}), ...(action.attached ? { attached: action.attached } : {}),
+          }
           : m)),
       };
+    case "answerChatChanges": {
+      // Only the question that is still open can be answered: the last thing the agent said.
+      const open = openConfirmation(state.chat);
+      if (!open || open.id !== action.id) return state;
+      const { attached } = open;
+      const yes = action.answer === "yes";
+      // Yes: each change is the step its own page takes (Settings, Preferences), so it is saved and used the same way.
+      const saved = yes ? changeActions(attached.changes).reduce(reduce, state) : state;
+      return {
+        ...saved,
+        chat: [
+          ...saved.chat.map((m) => (m.id === open.id ? { ...m, attached: { ...attached, answer: action.answer } } : m)),
+          { id: Today.newId("u"), role: "user", text: action.text, at: action.at },
+          { id: Today.newId("a"), role: "agent", text: yes ? attached.saved : attached.not_saved, reply: "settings" },
+        ],
+      };
+    }
     case "backendSuggestion":
       return Today.applyBackendSuggestion(state, action.replaces, action.result);
     case "backendFailed":

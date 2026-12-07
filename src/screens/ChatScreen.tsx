@@ -5,6 +5,7 @@ import { UserMessage } from "../components/UserMessage";
 import { fmt, fmtGoal } from "../lib/met";
 import { hi } from "../lib/userName";
 import { agentFor, NO_REPLY } from "../services/agent";
+import { openConfirmation, typedAnswer } from "../services/chatChanges";
 import { starterSuggestions } from "../services/mockResponses";
 import { newId, useStore } from "../state/store";
 import { clinicianTurnKind } from "../services/clinicianChat";
@@ -14,6 +15,9 @@ import type { ChatMessage } from "../state/types";
  * Chat: free-form questions to the same agent as Today, answered with the user's own numbers.
  * With the backend the answer comes from there (two checks, then a model writes); without it,
  * from the app's own script (services/agent.ts).
+ *
+ * With the backend the user can also change three settings by asking: the agent lists the
+ * changes, and they are saved once the user says yes, by a button or typed (services/chatChanges.ts).
  */
 export function ChatScreen() {
   const { state, dispatch, ctx, session } = useStore();
@@ -31,6 +35,10 @@ export function ChatScreen() {
   };
   const messages = [greeting, ...state.chat];
   const lastAgent = [...messages].reverse().find((m) => m.role === "agent");
+  /** The agent's question "Save it?" that is still waiting for the user's yes or no. */
+  const toConfirm = busy ? undefined : openConfirmation(state.chat);
+  const answerChanges = (id: string, answer: "yes" | "no", text: string) =>
+    dispatch({ type: "answerChatChanges", id, answer, text, at: Date.now() });
 
   useEffect(() => {
     scroller.current?.scrollTo({ top: scroller.current.scrollHeight, behavior: "smooth" });
@@ -42,6 +50,13 @@ export function ChatScreen() {
     if (!t || busy) return;
     setInput("");
     setSelected(null);
+    // A typed yes or no to "Save it?" is the same as its button. Anything else is a new message, and nothing is saved.
+    const waiting = openConfirmation(before);
+    const answer = waiting && typedAnswer(t, waiting.attached);
+    if (waiting && answer) {
+      answerChanges(waiting.id, answer, t);
+      return;
+    }
     // Feedback from the user's clinician: saved as a note, with the agent's reply (services/clinicianChat.ts).
     if (clinicianTurnKind({ ...state, chat: before }, t)) {
       dispatch({ type: "clinicianChat", text: t });
@@ -54,14 +69,14 @@ export function ChatScreen() {
     // The reply arrives a few words at a time: each piece is shown, and the whole reply is saved once at the end.
     dispatch({ type: "addMessage", message: { id: agentId, role: "agent", text: "" }, unfinished: true });
 
-    const { stream, suggestions, kind } = agent.reply([...before, userMsg], ctx);
+    const { stream, suggestions, kind, attached } = agent.reply([...before, userMsg], ctx);
     let acc = "";
     try {
       for await (const chunk of stream) {
         acc += chunk;
         dispatch({ type: "updateMessage", id: agentId, text: acc, unfinished: true });
       }
-      dispatch({ type: "updateMessage", id: agentId, text: acc, suggestions, reply: kind?.() });
+      dispatch({ type: "updateMessage", id: agentId, text: acc, suggestions, reply: kind?.(), attached: attached?.() });
     } catch {
       dispatch({ type: "updateMessage", id: agentId, text: NO_REPLY });
     } finally {
@@ -102,6 +117,12 @@ export function ChatScreen() {
               ) : (
                 <div className={`msg ${m.role}`}>
                   {m.text || <span className="typing" aria-label="The agent is typing"><i /><i /><i /></span>}
+                </div>
+              )}
+              {toConfirm?.id === m.id && (
+                <div className="msg-suggestions" role="group" aria-label="Save these changes?">
+                  <button className="chip chip-strong" onClick={() => answerChanges(m.id, "yes", toConfirm.attached.yes)}>{toConfirm.attached.yes}</button>
+                  <button className="chip" onClick={() => answerChanges(m.id, "no", toConfirm.attached.no)}>{toConfirm.attached.no}</button>
                 </div>
               )}
               {m === lastAgent && !busy && m.suggestions && (

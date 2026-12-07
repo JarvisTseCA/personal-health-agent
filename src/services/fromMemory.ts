@@ -28,6 +28,7 @@ import type { WeekPlan } from "../lib/plan";
 import type { DeclineReason, Place } from "../lib/suggest";
 import { codeOfTableId, isTableId, registerTable, tableId, type TableActivity } from "../lib/tableActivities";
 import type { AppState, ChatMessage, DeclineRecord } from "../state/types";
+import { readAttached } from "./chatChanges";
 import {
   addDays, addMonths, daysBetween, weekOf, type Memory, type MemoryChatMessage, type MemoryWorkout, type Numbers, type OtherOfApp,
 } from "./memoryTypes";
@@ -37,6 +38,8 @@ const familyIdByName = new Map(ACTIVITIES.map((f) => [f.name, f.id]));
 
 /** A Chat message as the screen holds it (chatMessage in toMemory.ts is the other direction). */
 function chatMessageOf(m: MemoryChatMessage): ChatMessage {
+  // What came with a reply is checked again on the way back, as it was when it arrived.
+  const attached = readAttached(m.app?.attached);
   return {
     id: m.id,
     role: m.role,
@@ -45,6 +48,7 @@ function chatMessageOf(m: MemoryChatMessage): ChatMessage {
     ...(m.app?.suggestions?.length ? { suggestions: m.app.suggestions } : {}),
     ...(m.app?.kind ? { kind: m.app.kind } : {}),
     ...(m.reply ? { reply: m.reply } : {}),
+    ...(attached ? { attached } : {}),
   };
 }
 

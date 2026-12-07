@@ -5,14 +5,16 @@
  *  - Without the backend (the online demo): `MockAgent`. It answers from the pre-written
  *    script in mockResponses.ts and streams the text word by word so it feels like an LLM.
  *  - With the backend: `MemoryAgent`. It sends the message to POST /api/chat/memory, where it
- *    goes through two checks and, if it passes both, a model writes the reply.
+ *    goes through two checks. If it passes both, either it asks to change a setting and gets
+ *    a fixed sentence with the changes to confirm (chatChanges.ts), or a model writes the reply.
  *
  * Feedback from the user's clinician ("My doctor said…") is taken in by the app's own script
  * in both cases, before either agent is asked (clinicianChat.ts, ChatScreen.tsx).
  */
 import type { MemorySession } from "../state/memorySession";
-import type { AppState, ChatMessage, ChatReply } from "../state/types";
+import type { AppState, ChatAttached, ChatMessage, ChatReply } from "../state/types";
 import { BASE } from "./backend";
+import { readAttached } from "./chatChanges";
 import type { AgentContext } from "./context";
 import { SCRIPTED_REPLIES } from "./mockResponses";
 import { buildSystemPrompt } from "./prompts";
@@ -24,6 +26,8 @@ export interface AgentReply {
   suggestions?: string[];
   /** A reply from the backend: what kind it was (see ChatReply). Known once the stream has started. */
   kind?: () => ChatReply | undefined;
+  /** A reply from the backend: what came with it for the app to act on. Known once the stream has ended. */
+  attached?: () => ChatAttached | undefined;
 }
 
 export interface Agent {
@@ -53,7 +57,7 @@ export class MockAgent implements Agent {
 /** How much of the conversation goes with a message. Memory keeps all of it; the model reads the latest part. */
 export const RECENT_MESSAGES = 20;
 
-const REPLY_KINDS: readonly ChatReply[] = ["model", "urgent", "medical_advice", "off_topic"];
+const REPLY_KINDS: readonly ChatReply[] = ["model", "urgent", "medical_advice", "off_topic", "settings"];
 
 /**
  * What the Chat tab says in place of a reply when the agent can't be reached. It stays on screen
@@ -83,7 +87,12 @@ export function buildMemoryChatRequest(history: ChatMessage[], state: Pick<AppSt
 /**
  * The agent when the app runs with the backend. The reply is plain text that arrives piece by
  * piece. The backend also says what kind of reply it is (the model wrote it, or it is one of
- * the three fixed replies a stopped message gets); that is kept with the message and not shown.
+ * the fixed replies); that is kept with the message and not shown.
+ *
+ * A reply can come with something for the app to act on (X-Chat-Attached names what): then
+ * its first line is that, as JSON, and the text starts on the next line. If the app can't
+ * act on what came, the reply is not shown at all: the sentence would ask about something
+ * the buttons under it can't do.
  */
 export class MemoryAgent implements Agent {
   constructor(private session: Pick<MemorySession, "settled" | "today">, private endpoint = `${BASE}/chat/memory`) {}
@@ -91,6 +100,7 @@ export class MemoryAgent implements Agent {
   reply(history: ChatMessage[], ctx: AgentContext): AgentReply {
     const { session, endpoint } = this;
     let kind: ChatReply | undefined;
+    let attached: ChatAttached | undefined;
     async function* run() {
       // Every step taken so far is saved first, so the backend reads Memory as it is now.
       await session.settled();
@@ -101,16 +111,42 @@ export class MemoryAgent implements Agent {
       });
       if (!res.ok || !res.body) throw new Error(`Agent request failed: ${res.status}`);
       kind = REPLY_KINDS.find((k) => k === res.headers.get("X-Chat-Reply"));
+      const withAttached = (res.headers.get("X-Chat-Attached") ?? "none") !== "none";
       const reader = res.body.getReader();
       const decoder = new TextDecoder();
+      // With something attached, the first line is held back until it is whole.
+      let firstLine: string | null = withAttached ? "" : null;
       for (;;) {
         const { value, done } = await reader.read();
         if (done) break;
-        yield decoder.decode(value, { stream: true });
+        let piece = decoder.decode(value, { stream: true });
+        if (firstLine !== null) {
+          firstLine += piece;
+          const end = firstLine.indexOf("\n");
+          if (end < 0) continue;
+          attached = attachedIn(firstLine.slice(0, end));
+          piece = firstLine.slice(end + 1);
+          firstLine = null;
+        }
+        if (piece) yield piece;
       }
+      if (firstLine !== null) throw new Error("The reply ended before what came with it.");
     }
-    return { stream: run(), kind: () => kind };
+    return { stream: run(), kind: () => kind, attached: () => attached };
   }
+}
+
+/** What came with a reply, from its first line. A line the app can't act on is an error, so the reply isn't shown. */
+function attachedIn(line: string): ChatAttached {
+  let raw: unknown;
+  try {
+    raw = JSON.parse(line);
+  } catch {
+    raw = null;
+  }
+  const attached = readAttached(raw);
+  if (!attached) throw new Error("The reply came with something the app can't act on.");
+  return attached;
 }
 
 /**

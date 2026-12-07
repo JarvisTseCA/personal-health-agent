@@ -28,7 +28,7 @@ const ctxOf = (state: AppState) => ({ state }) as AgentContext;
 const session = { settled: async () => undefined, today: () => DATE };
 
 /** The backend's answer: plain text in pieces, and the header that says what kind of reply it is. */
-function stubChat(pieces: string[], kind: string | null = "model", status = 200) {
+function stubChat(pieces: string[], kind: string | null = "model", status = 200, attached?: string) {
   const fetchMock = vi.fn(async (_url: string, _init?: RequestInit) => {
     const body = new ReadableStream<Uint8Array>({
       start(controller) {
@@ -36,7 +36,7 @@ function stubChat(pieces: string[], kind: string | null = "model", status = 200)
         controller.close();
       },
     });
-    return new Response(body, { status, headers: kind ? { "X-Chat-Reply": kind } : {} });
+    return new Response(body, { status, headers: { ...(kind ? { "X-Chat-Reply": kind } : {}), ...(attached ? { "X-Chat-Attached": attached } : {}) } });
   });
   vi.stubGlobal("fetch", fetchMock);
   return fetchMock;
@@ -116,7 +116,7 @@ describe("MemoryAgent", () => {
     expect(answer.suggestions).toBeUndefined(); // no quick replies under a reply from the backend
   });
 
-  it.each(["model", "urgent", "medical_advice", "off_topic"] as const)("says a reply was %s once it has arrived", async (kind) => {
+  it.each(["model", "urgent", "medical_advice", "off_topic", "settings"] as const)("says a reply was %s once it has arrived", async (kind) => {
     stubChat(["Some reply."], kind);
     const answer = new MemoryAgent(session).reply([user("Hello")], ctxOf(withNotes()));
     expect(answer.kind?.()).toBeUndefined(); // not known before the backend has answered
@@ -161,6 +161,60 @@ describe("MemoryAgent", () => {
     stubChat(["Jev could not be reached"], null, 502);
     const answer = new MemoryAgent(session).reply([user("Hello")], ctxOf(withNotes()));
     await expect(read(answer.stream)).rejects.toThrow(/502/);
+  });
+});
+
+describe("MemoryAgent: a reply with changes to confirm", () => {
+  const CHANGES = {
+    kind: "confirm_changes",
+    changes: [{ setting: "category", category: "Running", to: "dislike" }, { setting: "weekly_goal", to: 10 }],
+    yes: "Yes, save", no: "No", saved: "Done.", not_saved: "OK. I haven't changed anything.",
+  };
+  const TEXT = "I can save this for you: stop suggesting Running; set your weekly goal to 10 MET-hours. Save it?";
+  const body = `${JSON.stringify(CHANGES)}\n${TEXT}`;
+  const ask = () => new MemoryAgent(session).reply([user("I hate running, set my goal to 10")], ctxOf(withNotes()));
+
+  it("gives the text without its first line, and the changes beside it", async () => {
+    stubChat([body], "settings", 200, "confirm_changes");
+    const answer = ask();
+
+    expect((await read(answer.stream)).join("")).toBe(TEXT);
+    expect(answer.kind?.()).toBe("settings");
+    expect(answer.attached?.()).toEqual(CHANGES);
+  });
+
+  it("puts the first line together when it arrives in pieces", async () => {
+    stubChat([body.slice(0, 20), body.slice(20, 150), body.slice(150, 190), body.slice(190)], "settings", 200, "confirm_changes");
+    const answer = ask();
+
+    expect((await read(answer.stream)).join("")).toBe(TEXT);
+    expect(answer.attached?.()).toEqual(CHANGES);
+  });
+
+  it("has nothing attached when the backend says so, whatever the text looks like", async () => {
+    for (const header of ["none", undefined]) {
+      stubChat([body], "model", 200, header);
+      const answer = ask();
+      expect((await read(answer.stream)).join("")).toBe(body);
+      expect(answer.attached?.()).toBeUndefined();
+    }
+  });
+
+  it.each([
+    ["a setting Chat can't change", JSON.stringify({ ...CHANGES, changes: [{ setting: "streak", to: 100 }] })],
+    ["a goal over 30", JSON.stringify({ ...CHANGES, changes: [{ setting: "weekly_goal", to: 99 }] })],
+    ["a line that is not JSON", "confirm_changes"],
+  ])("fails, and shows nothing, when what came is %s", async (_what, firstLine) => {
+    stubChat([`${firstLine}\n${TEXT}`], "settings", 200, "confirm_changes");
+    const answer = ask();
+
+    await expect(read(answer.stream)).rejects.toThrow(/can't act on/);
+    expect(answer.attached?.()).toBeUndefined();
+  });
+
+  it("fails when the reply ends before its first line does", async () => {
+    stubChat([JSON.stringify(CHANGES)], "settings", 200, "confirm_changes");
+    await expect(read(ask().stream)).rejects.toThrow(/ended before/);
   });
 });
 

@@ -156,6 +156,27 @@ describe("fromMemory: the Chat conversation", () => {
     expect(back.state.chat).toEqual(chat);
   });
 
+  const confirm: AppState["chat"][number] = {
+    id: "a4", role: "agent", text: "I can save this for you: stop suggesting Running. Save it?", reply: "settings",
+    attached: {
+      kind: "confirm_changes", changes: [{ setting: "category", category: "Running", to: "dislike" }],
+      yes: "Yes, save", no: "No", saved: "Done.", not_saved: "OK.",
+    },
+  };
+
+  it("brings back the changes a reply asked the user to confirm, answered or still open", () => {
+    const answered = { ...confirm, id: "a5", attached: { ...confirm.attached!, answer: "no" as const } };
+    const { back } = through({ ...onboarded("alex"), chat: [...chat, answered, confirm] });
+    expect(back.state.chat.slice(-2)).toEqual([answered, confirm]);
+  });
+
+  it("drops changes kept with a message when they are not ones the app makes", () => {
+    const { back } = through({ ...onboarded("alex"), chat: [...chat, confirm] }, (m) => {
+      m.chat.at(-1)!.app = { attached: { ...confirm.attached!, changes: [{ setting: "weekly_goal", to: 99 }] } };
+    });
+    expect(back.state.chat.at(-1)).toEqual({ id: "a4", role: "agent", text: confirm.text, reply: "settings" });
+  });
+
   it("is read from under \"other\" when Memory is from before Chat had a group of its own", () => {
     const { back } = through({ ...onboarded("alex"), chat }, (m) => {
       (m.other as OtherOfApp).chat = chat; // where the conversation used to be kept, whole

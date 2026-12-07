@@ -1,13 +1,15 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { AiNotice } from "../components/AiNotice";
+import { ChatChartView } from "../components/ChatChart";
 import { SendIcon } from "../components/Icons";
 import { UserMessage } from "../components/UserMessage";
 import { fmt, fmtGoal } from "../lib/met";
 import { hi } from "../lib/userName";
 import { agentFor, NO_REPLY } from "../services/agent";
 import { openConfirmation, typedAnswer } from "../services/chatChanges";
+import { answerToOffer, openSyncOffer, type OpenSyncOffer } from "../services/chatCharts";
 import { starterSuggestions } from "../services/mockResponses";
-import { newId, useStore } from "../state/store";
+import { newId, useFitbitSync, useStore } from "../state/store";
 import { clinicianTurnKind } from "../services/clinicianChat";
 import type { ChatMessage } from "../state/types";
 
@@ -18,6 +20,9 @@ import type { ChatMessage } from "../state/types";
  *
  * With the backend the user can also change three settings by asking: the agent lists the
  * changes, and they are saved once the user says yes, by a button or typed (services/chatChanges.ts).
+ * And a reply can show the user's own data as one of four fixed charts, kept with the message
+ * (services/chatCharts.ts). When the day they asked about has no workouts, the agent offers to
+ * get the latest from their Fitbit: on a yes the app syncs, as on Today, and asks again.
  */
 export function ChatScreen() {
   const { state, dispatch, ctx, session } = useStore();
@@ -26,6 +31,8 @@ export function ChatScreen() {
   const [busy, setBusy] = useState(false);
   const [selected, setSelected] = useState<string | null>(null);
   const scroller = useRef<HTMLDivElement>(null);
+  /** What the Sync Fitbit button on Today does. */
+  const syncFitbit = useFitbitSync();
 
   const greeting: ChatMessage = {
     id: "greeting",
@@ -39,6 +46,37 @@ export function ChatScreen() {
   const toConfirm = busy ? undefined : openConfirmation(state.chat);
   const answerChanges = (id: string, answer: "yes" | "no", text: string) =>
     dispatch({ type: "answerChatChanges", id, answer, text, at: Date.now() });
+  /** The agent's offer to get the latest from the user's Fitbit that is still waiting for a yes or no. */
+  const toSync = busy ? undefined : openSyncOffer(state.chat);
+
+  /** The agent's reply to a conversation that ends with the user's message; `first` runs before the agent is asked. */
+  const replyTo = async (history: ChatMessage[], first?: () => Promise<void> | void) => {
+    setBusy(true);
+    const agentId = newId("a");
+    // The reply arrives a few words at a time: each piece is shown, and the whole reply is saved once at the end.
+    dispatch({ type: "addMessage", message: { id: agentId, role: "agent", text: "" }, unfinished: true });
+    let acc = "";
+    try {
+      await first?.();
+      const { stream, suggestions, kind, attached } = agent.reply(history, ctx);
+      for await (const chunk of stream) {
+        acc += chunk;
+        dispatch({ type: "updateMessage", id: agentId, text: acc, unfinished: true });
+      }
+      dispatch({ type: "updateMessage", id: agentId, text: acc, suggestions, reply: kind?.(), attached: attached?.() });
+    } catch {
+      dispatch({ type: "updateMessage", id: agentId, text: NO_REPLY });
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const answerSync = (offer: OpenSyncOffer, answer: "yes" | "no", text: string, before: ChatMessage[] = state.chat) => {
+    const message: ChatMessage = { id: newId("u"), role: "user", text, at: Date.now() };
+    dispatch({ type: "answerSyncOffer", id: offer.id, answer, message });
+    // Yes: sync as on Today, then the agent answers the question again with what came in (it waits until that is saved).
+    if (answer === "yes") replyTo([...before, message], syncFitbit);
+  };
 
   useEffect(() => {
     scroller.current?.scrollTo({ top: scroller.current.scrollHeight, behavior: "smooth" });
@@ -57,31 +95,21 @@ export function ChatScreen() {
       answerChanges(waiting.id, answer, t);
       return;
     }
+    // The same for "Want me to get the latest from your Fitbit?".
+    const offer = openSyncOffer(before);
+    const synced = offer && answerToOffer(t, offer.attached);
+    if (offer && synced) {
+      answerSync(offer, synced, t, before);
+      return;
+    }
     // Feedback from the user's clinician: saved as a note, with the agent's reply (services/clinicianChat.ts).
     if (clinicianTurnKind({ ...state, chat: before }, t)) {
       dispatch({ type: "clinicianChat", text: t });
       return;
     }
-    setBusy(true);
     const userMsg: ChatMessage = { id: newId("u"), role: "user", text: t, at: Date.now() };
     dispatch({ type: "addMessage", message: userMsg });
-    const agentId = newId("a");
-    // The reply arrives a few words at a time: each piece is shown, and the whole reply is saved once at the end.
-    dispatch({ type: "addMessage", message: { id: agentId, role: "agent", text: "" }, unfinished: true });
-
-    const { stream, suggestions, kind, attached } = agent.reply([...before, userMsg], ctx);
-    let acc = "";
-    try {
-      for await (const chunk of stream) {
-        acc += chunk;
-        dispatch({ type: "updateMessage", id: agentId, text: acc, unfinished: true });
-      }
-      dispatch({ type: "updateMessage", id: agentId, text: acc, suggestions, reply: kind?.(), attached: attached?.() });
-    } catch {
-      dispatch({ type: "updateMessage", id: agentId, text: NO_REPLY });
-    } finally {
-      setBusy(false);
-    }
+    await replyTo([...before, userMsg]);
   };
 
   /** Save on an edited message: drop it and everything after, then send the new text. */
@@ -119,10 +147,17 @@ export function ChatScreen() {
                   {m.text || <span className="typing" aria-label="The agent is typing"><i /><i /><i /></span>}
                 </div>
               )}
+              {m.attached?.kind === "chart" && <ChatChartView chart={m.attached} />}
               {toConfirm?.id === m.id && (
                 <div className="msg-suggestions" role="group" aria-label="Save these changes?">
                   <button className="chip chip-strong" onClick={() => answerChanges(m.id, "yes", toConfirm.attached.yes)}>{toConfirm.attached.yes}</button>
                   <button className="chip" onClick={() => answerChanges(m.id, "no", toConfirm.attached.no)}>{toConfirm.attached.no}</button>
+                </div>
+              )}
+              {toSync?.id === m.id && (
+                <div className="msg-suggestions" role="group" aria-label="Get the latest from your Fitbit?">
+                  <button className="chip chip-strong" onClick={() => answerSync(toSync, "yes", toSync.attached.yes)}>{toSync.attached.yes}</button>
+                  <button className="chip" onClick={() => answerSync(toSync, "no", toSync.attached.no)}>{toSync.attached.no}</button>
                 </div>
               )}
               {m === lastAgent && !busy && m.suggestions && (

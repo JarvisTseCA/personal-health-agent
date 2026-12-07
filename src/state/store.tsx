@@ -13,6 +13,8 @@ import { suggestSourceOf, TABLE_WAIT_MS } from "./suggestSource";
 import { fetchFitbitData, FitbitDisconnected } from "../services/fitbit";
 import { repository } from "../services/store";
 import { changeActions, openConfirmation } from "../services/chatChanges";
+import { openSyncOffer } from "../services/chatCharts";
+import { closeOpenQuestions } from "../services/chatAttached";
 import { applyClinicianTurn } from "../services/clinicianChat";
 import { showNumbers } from "../services/numbers";
 import { openMemorySession, type MemorySession } from "./memorySession";
@@ -158,6 +160,10 @@ export type Action =
   // The user's yes or no to the changes Chat listed in message `id` (services/chatChanges.ts);
   // `text` is what they tapped or typed, `at` when.
   | { type: "answerChatChanges"; id: string; answer: "yes" | "no"; text: string; at: number }
+  // The user's yes or no to the agent's offer, in message `id`, to get the latest from their Fitbit
+  // (services/chatCharts.ts); `message` is what they tapped or typed. After a yes the Chat screen
+  // syncs and asks the agent again.
+  | { type: "answerSyncOffer"; id: string; answer: "yes" | "no"; message: ChatMessage }
   | { type: "backendSuggestion"; replaces: Suggestion; result: BackendSuggestion }
   | { type: "backendFailed"; replaces: Suggestion }
   | { type: "suggestionFailed"; replaces: Suggestion }
@@ -254,7 +260,7 @@ function reduce(state: AppState, action: Action): AppState {
       return Today.startDay({ ...next, onboarded: true, profile: personaProfile(next), weekSetup: true, weekPlanned: undefined });
     }
     case "loadPersona": {
-      const next = { ...state, ...personaState(action.personaId), syncCount: 0, painReports: 0, clinician: DEFAULT_CLINICIAN, recapHandled: false, weekSetup: undefined, weekPlanned: undefined };
+      const next = { ...state, ...personaState(action.personaId), syncCount: 0, painReports: 0, clinician: DEFAULT_CLINICIAN, recapHandled: false, weekSetup: undefined, weekPlanned: undefined, chat: closeOpenQuestions(state.chat) };
       return Today.startDay(state.onboarded ? { ...next, profile: personaProfile(next) } : next);
     }
     case "confirmTime": return Today.confirmTime(state, action.keep);
@@ -348,6 +354,16 @@ function reduce(state: AppState, action: Action): AppState {
           { id: Today.newId("u"), role: "user", text: action.text, at: action.at },
           { id: Today.newId("a"), role: "agent", text: yes ? attached.saved : attached.not_saved, reply: "settings" },
         ],
+      };
+    }
+    case "answerSyncOffer": {
+      const open = openSyncOffer(state.chat);
+      if (!open || open.id !== action.id) return state;
+      const chat = [...state.chat.map((m) => (m.id === open.id ? { ...m, attached: { ...open.attached, answer: action.answer } } : m)), action.message];
+      // No: the agent's fixed sentence. Yes: only the user's answer; the sync and the agent's reply follow (ChatScreen.tsx).
+      return {
+        ...state,
+        chat: action.answer === "no" ? [...chat, { id: Today.newId("a"), role: "agent", text: open.attached.declined, reply: "data" }] : chat,
       };
     }
     case "backendSuggestion":
@@ -545,11 +561,20 @@ async function pullOnce(dispatch: React.Dispatch<Action>): Promise<void> {
   }
 }
 
-/** What "Sync Fitbit" does: pull the real Fitbit when it's connected, otherwise the demo's simulated sync. */
-export function useFitbitSync(): () => void {
+/**
+ * What "Sync Fitbit" does: pull the real Fitbit when it's connected, otherwise the demo's simulated sync.
+ * The promise is done once what came in has been handed to the reducer (Chat waits for it; Today doesn't need to).
+ */
+export function useFitbitSync(): () => Promise<void> {
   const { state, dispatch } = useStore();
   const live = !!state.profile.fitbitLive;
-  return useCallback(() => (live ? void pullFitbit(dispatch) : dispatch({ type: "sync" })), [live, dispatch]);
+  // The simulated Fitbit brings one workout to ask about at a time: while Today still waits for
+  // the user to say what the last one was, it has nothing newer.
+  const waiting = state.today.step === "confirm";
+  return useCallback(async () => {
+    if (live) return pullFitbit(dispatch);
+    if (!waiting) dispatch({ type: "sync" });
+  }, [live, waiting, dispatch]);
 }
 
 /** Steps whose typed answer Jev reads. The own-exercise steps keep the table search; Fitbit's "Right?" keeps its own. */

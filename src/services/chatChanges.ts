@@ -13,7 +13,7 @@
 import { CATEGORIES } from "../lib/categories";
 import { clampGoal } from "../lib/goalNote";
 import type { Action } from "../state/store";
-import type { ChatAttached, ChatChange, ChatMessage, ConfirmChanges } from "../state/types";
+import type { ChatChange, ChatMessage, ConfirmChanges } from "../state/types";
 
 const CATEGORY_IDS = new Set(CATEGORIES.map((c) => c.id));
 const isText = (x: unknown): x is string => typeof x === "string" && x.trim() !== "";
@@ -38,8 +38,8 @@ function changeOf(raw: unknown): ChatChange | null {
   }
 }
 
-/** What came with a reply, checked: from the backend, or as Memory kept it. null when the app can't act on it. */
-export function readAttached(raw: unknown): ChatAttached | null {
+/** Changes to confirm, checked: from the backend, or as Memory kept them. null when the app can't act on them. */
+export function readConfirmChanges(raw: unknown): ConfirmChanges | null {
   if (!raw || typeof raw !== "object") return null;
   const a = raw as Record<string, unknown>;
   if (a.kind !== "confirm_changes" || !Array.isArray(a.changes) || !a.changes.length) return null;
@@ -75,10 +75,11 @@ const NO = new Set([
 const plain = (s: string) => s.toLowerCase().replace(/['’]/g, "").replace(/[^a-z0-9一-鿿]+/g, " ").trim();
 
 /**
- * A typed answer to the question, in place of a button: yes or no only when the message says
- * nothing else. "Yes, and also cycling" is a new message for the agent, and saves nothing.
+ * A typed answer to "Save it?", in place of a button: yes or no only when the message says
+ * nothing else. "Yes, and also cycling" is a new message for the agent, and nothing is saved.
+ * (The offer to sync has its own, looser rule: answerToOffer in chatCharts.ts.)
  */
-export function typedAnswer(text: string, attached: ConfirmChanges): "yes" | "no" | null {
+export function typedAnswer(text: string, attached: { yes: string; no: string }): "yes" | "no" | null {
   const t = plain(text);
   if (!t) return null;
   if (t === plain(attached.yes) || YES.has(t)) return "yes";

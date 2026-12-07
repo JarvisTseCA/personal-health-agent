@@ -79,10 +79,11 @@ export interface NoteRecord {
 
 /**
  * What kind of reply the backend's Chat route gave: the model wrote it, one of the three fixed
- * replies a message gets when a check stops it, or "settings": the fixed sentences about a
- * change to a setting (backend/app/main.py, X-Chat-Reply).
+ * replies a message gets when a check stops it, "settings": the fixed sentences about a change
+ * to a setting, or "data": the fixed sentences about a day there is no data for
+ * (backend/app/main.py, X-Chat-Reply).
  */
-export type ChatReply = "model" | "urgent" | "medical_advice" | "off_topic" | "settings";
+export type ChatReply = "model" | "urgent" | "medical_advice" | "off_topic" | "settings" | "data";
 
 /**
  * One change to a setting that the user asked Chat for, as the backend lists it
@@ -110,8 +111,78 @@ export interface ConfirmChanges {
   answer?: "yes" | "no";
 }
 
-/** What the backend sends along with a reply for the app to act on (X-Chat-Attached). */
-export type ChatAttached = ConfirmChanges;
+/**
+ * The user's own data, shown with a reply as one of four fixed charts (backend/app/chat_data.py).
+ * The numbers are the backend's, as they were when the reply was written: the chart is kept
+ * with its message and looks the same when Chat is opened again.
+ */
+interface ChartOf<Name extends string> {
+  kind: "chart";
+  chart: Name;
+  /** The one day the user asked about, "2026-11-23", when they asked about one */
+  day: string | null;
+}
+
+/** A bar for each day of the week, Sunday first, with the day's target. MET-hours. */
+export interface ThisWeekChart extends ChartOf<"this_week"> {
+  week_start: string;
+  /** 0 = Sunday. The days after it haven't come yet */
+  today_index: number;
+  goal_met_hours: number;
+  done_met_hours: number;
+  days: Array<{ day: string; date: string; done_met_hours: number; target_met_hours: number }>;
+}
+
+/** A bar for each of the last full weeks, oldest first, with the week's goal. MET-hours. */
+export interface PastWeeksChart extends ChartOf<"past_weeks"> {
+  weeks: Array<{ week_start: string; label: string; done_met_hours: number; goal_met_hours: number; trophy: boolean }>;
+}
+
+/** A line: the last monthly VO2 max readings, oldest first, in mL/kg/min. */
+export interface Vo2MaxChart extends ChartOf<"vo2_max"> {
+  readings: Array<{ month: string; label: string; ml_kg_min: number }>;
+}
+
+export interface WorkoutRow {
+  date: string;
+  day: string;
+  activity: string;
+  minutes: number;
+  met_hours: number;
+  avg_heart_rate: number | null;
+  source: "fitbit" | "manual";
+  /** A Fitbit workout the user hasn't confirmed yet: it counts at `counted_met` until they do, on Today */
+  unconfirmed: boolean;
+  counted_met: number | null;
+}
+
+/** A table: the workouts of the last two weeks, newest first, or of one day. */
+export interface WorkoutsChart extends ChartOf<"workouts"> {
+  from: string;
+  to: string;
+  rows: WorkoutRow[];
+}
+
+export type ChatChart = ThisWeekChart | PastWeeksChart | Vo2MaxChart | WorkoutsChart;
+
+/**
+ * The agent asking whether to get the latest from the user's Fitbit, when the day they asked
+ * about has no workouts (backend/app/chat_show.py). Yes: the app syncs, as the Sync Fitbit
+ * button on Today does, and asks the agent again.
+ */
+export interface SyncOffer {
+  kind: "offer_sync";
+  /** The two buttons under the message */
+  yes: string;
+  no: string;
+  /** What the agent says after a no */
+  declined: string;
+  /** What the user answered. Missing: not answered */
+  answer?: "yes" | "no";
+}
+
+/** What the backend sends along with a reply (X-Chat-Attached): something to act on, or a chart to show. */
+export type ChatAttached = ConfirmChanges | ChatChart | SyncOffer;
 
 export interface ChatMessage {
   id: string;
@@ -125,7 +196,7 @@ export interface ChatMessage {
   kind?: "ask-clinician" | "offer-strength";
   /** An agent message from the backend: what kind of reply it was. Kept on record, not shown. */
   reply?: ChatReply;
-  /** An agent message from the backend: what came with it for the app to act on (changes to confirm) */
+  /** An agent message from the backend: what came with it (changes to confirm, a chart, an offer to sync) */
   attached?: ChatAttached;
 }
 

@@ -6,7 +6,7 @@ import { describe, expect, it } from "vitest";
 import { CATEGORIES } from "../lib/categories";
 import { initialState, personaProfile, reducer } from "../state/store";
 import type { AppState, ChatMessage, ConfirmChanges } from "../state/types";
-import { changeActions, openConfirmation, readAttached, typedAnswer } from "./chatChanges";
+import { changeActions, openConfirmation, readConfirmChanges as readAttached, typedAnswer } from "./chatChanges";
 import { memoryChanges, toMemory } from "./toMemory";
 
 const SUNDAY = "2026-11-22";
@@ -117,7 +117,7 @@ describe("a typed answer", () => {
     expect(typedAnswer(text, attached)).toBe("no");
   });
 
-  it.each(["Yes, and also cycling", "no, I meant cycling", "What does that change?", "yes but make it 12", "save 12", ""])(
+  it.each(["Yes, and also cycling", "no, I meant cycling", "What does that change?", "yes but make it 12", "save 12", "sync", "同步", ""])(
     "leaves \"%s\" to the agent",
     (text) => {
       expect(typedAnswer(text, attached)).toBeNull();

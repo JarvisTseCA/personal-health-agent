@@ -55,18 +55,27 @@ describe("the request for a Chat reply from the backend", () => {
     expect(request).toEqual({
       user_id: USER_ID,
       date: DATE,
-      messages: [{ role: "user", content: "How am I doing this week?" }],
+      messages: [{ role: "user", content: "How am I doing this week?", id: "u-How am I doing this week?" }],
       clinician_notes: [],
     });
   });
 
-  it("sends the conversation oldest first, with the agent's messages as the assistant's", () => {
+  it("sends the conversation oldest first, with the agent's messages as the assistant's, each with its id", () => {
     const { messages } = buildMemoryChatRequest([user("What's a MET?"), reply("A MET is…"), user("And a MET-hour?")], withNotes(), DATE);
     expect(messages).toEqual([
-      { role: "user", content: "What's a MET?" },
-      { role: "assistant", content: "A MET is…" },
-      { role: "user", content: "And a MET-hour?" },
+      { role: "user", content: "What's a MET?", id: "u-What's a MET?" },
+      { role: "assistant", content: "A MET is…", id: "a-A MET is…" },
+      { role: "user", content: "And a MET-hour?", id: "u-And a MET-hour?" },
     ]);
+  });
+
+  it("sends a message's words and id and nothing else the app keeps with it: no chart, no changes", () => {
+    const shown: ChatMessage = {
+      id: "a7", role: "agent", text: "You did 4.8 last week.", reply: "model", suggestions: ["And this week?"],
+      attached: { kind: "chart", chart: "vo2_max", day: null, readings: [{ month: "2026-11", label: "Nov", ml_kg_min: 99 }] },
+    };
+    const { messages } = buildMemoryChatRequest([user("How were my weeks?"), shown, user("Why?")], withNotes(), DATE);
+    expect(messages[1]).toEqual({ role: "assistant", content: "You did 4.8 last week.", id: "a7" });
   });
 
   it(`sends only the latest ${RECENT_MESSAGES} messages, starting with one the user wrote`, () => {
@@ -74,8 +83,8 @@ describe("the request for a Chat reply from the backend", () => {
     const { messages } = buildMemoryChatRequest(long, withNotes(), DATE);
     // The latest 20 are "answer 11" … "question 30"; the answer at the front has no question with it, so it goes.
     expect(messages).toHaveLength(RECENT_MESSAGES - 1);
-    expect(messages[0]).toEqual({ role: "user", content: "question 12" });
-    expect(messages.at(-1)).toEqual({ role: "user", content: "question 30" });
+    expect(messages[0]).toMatchObject({ role: "user", content: "question 12" });
+    expect(messages.at(-1)).toMatchObject({ role: "user", content: "question 30" });
   });
 
   it("leaves out a message with no words in it", () => {
@@ -85,9 +94,9 @@ describe("the request for a Chat reply from the backend", () => {
 
   it("leaves out the line shown when the agent couldn't be reached: the agent never said it", () => {
     const { messages } = buildMemoryChatRequest([user("Is walking enough?"), reply(NO_REPLY), user("Is walking enough?")], withNotes(), DATE);
-    expect(messages).toEqual([
-      { role: "user", content: "Is walking enough?" },
-      { role: "user", content: "Is walking enough?" },
+    expect(messages.map((m) => [m.role, m.content])).toEqual([
+      ["user", "Is walking enough?"],
+      ["user", "Is walking enough?"],
     ]);
   });
 
@@ -116,7 +125,7 @@ describe("MemoryAgent", () => {
     expect(answer.suggestions).toBeUndefined(); // no quick replies under a reply from the backend
   });
 
-  it.each(["model", "urgent", "medical_advice", "off_topic", "settings"] as const)("says a reply was %s once it has arrived", async (kind) => {
+  it.each(["model", "urgent", "medical_advice", "off_topic", "settings", "data"] as const)("says a reply was %s once it has arrived", async (kind) => {
     stubChat(["Some reply."], kind);
     const answer = new MemoryAgent(session).reply([user("Hello")], ctxOf(withNotes()));
     expect(answer.kind?.()).toBeUndefined(); // not known before the backend has answered
@@ -215,6 +224,38 @@ describe("MemoryAgent: a reply with changes to confirm", () => {
   it("fails when the reply ends before its first line does", async () => {
     stubChat([JSON.stringify(CHANGES)], "settings", 200, "confirm_changes");
     await expect(read(ask().stream)).rejects.toThrow(/ended before/);
+  });
+});
+
+describe("MemoryAgent: a reply that shows the user's data", () => {
+  const CHART = {
+    kind: "chart", chart: "past_weeks", day: null,
+    weeks: [{ week_start: "2026-11-15", label: "Nov 15", done_met_hours: 4.8, goal_met_hours: 6, trophy: false }],
+  };
+  const OFFER = { kind: "offer_sync", yes: "Yes, sync", no: "No thanks", declined: "I don't have any data for that day yet." };
+  const ask = () => new MemoryAgent(session).reply([user("How were my last weeks?")], ctxOf(withNotes()));
+
+  it("gives the chart beside the text, which still arrives piece by piece", async () => {
+    stubChat([`${JSON.stringify(CHART)}\nYou did `, "4.8 MET-hours ", "last week."], "model", 200, "chart");
+    const answer = ask();
+
+    expect(await read(answer.stream)).toEqual(["You did ", "4.8 MET-hours ", "last week."]);
+    expect(answer.kind?.()).toBe("model");
+    expect(answer.attached?.()).toEqual(CHART);
+  });
+
+  it("gives the offer to sync with its two buttons", async () => {
+    stubChat([`${JSON.stringify(OFFER)}\nI don't have any workouts for that day yet. Want me to get the latest from your Fitbit?`], "data", 200, "offer_sync");
+    const answer = ask();
+
+    expect((await read(answer.stream)).join("")).toMatch(/^I don't have any workouts/);
+    expect(answer.kind?.()).toBe("data");
+    expect(answer.attached?.()).toEqual(OFFER);
+  });
+
+  it("fails, and shows nothing, when the chart is not one the app draws", async () => {
+    stubChat([`${JSON.stringify({ ...CHART, chart: "streak" })}\nHere it is.`], "model", 200, "chart");
+    await expect(read(ask().stream)).rejects.toThrow(/can't act on/);
   });
 });
 

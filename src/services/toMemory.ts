@@ -175,7 +175,8 @@ export function toMemory(state: AppState, sunday: string): Memory {
       vo2_max: vo2.map((value, i) => ({ month: addMonths(month, i - (vo2.length - 1)), ml_kg_min: value, source: "fitbit" })),
       heart_rates: sessions.filter((s) => s.avgHeartRate !== undefined).map((s) => ({ workout_id: s.id, avg_bpm: s.avgHeartRate! })),
     },
-    chat: state.chat.map(chatMessage),
+    // A reply with no words yet is still being written: it is saved once it is finished.
+    chat: state.chat.filter((m) => m.role !== "agent" || m.text !== "").map(chatMessage),
     other: other as Record<string, unknown>,
   };
 }

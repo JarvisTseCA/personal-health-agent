@@ -206,6 +206,17 @@ describe("toMemory: chat", () => {
     const s: AppState = { ...onboarded(), chat: [{ id: "a1", role: "agent", text: "I can save this for you: … Save it?", reply: "settings", attached }] };
     expect(toMemory(s, SUNDAY).chat[0]).toMatchObject({ reply: "settings", app: { attached } });
   });
+
+  it("leaves out a reply that has no words yet: it is saved once it is written", () => {
+    const s: AppState = {
+      ...onboarded(),
+      chat: [
+        { id: "u1", role: "user", text: "Yes, sync", at },
+        { id: "a1", role: "agent", text: "" },
+      ],
+    };
+    expect(toMemory(s, SUNDAY).chat.map((m) => m.id)).toEqual(["u1"]);
+  });
 });
 
 describe("toMemory: other", () => {

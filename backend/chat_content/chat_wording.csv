@@ -1,0 +1,16 @@
+name,text
+confirm,"I can save this for you: {changes}. Save it?"
+confirm_yes,"Yes, save"
+confirm_no,No
+change_like,"suggest {category} more often"
+change_dislike,"stop suggesting {category}"
+change_no_preference,"clear your like or dislike for {category}"
+change_avoid_vigorous,"avoid vigorous exercise (this turns on Health condition in Preferences)"
+change_weekly_goal,"set your weekly goal to {goal} MET-hours"
+saved_in_settings,"Done. I've updated your preferences. You can change them anytime in Settings."
+saved_in_preferences,"Done. I've updated your preferences. You can change this anytime in Preferences (the settings icon on Today), under Health condition."
+saved_in_both,"Done. I've updated your preferences. You can change them anytime in Settings, and Health condition in Preferences (the settings icon on Today)."
+not_saved,"OK. I haven't changed anything."
+ask_goal,"What would you like your weekly goal to be? It can be from 1 to 30 MET-hours."
+ask_goal_in_range,"Your weekly goal can be from 1 to 30 MET-hours. What would you like it to be?"
+vigorous_stays_on,"I can't turn that off from Chat. When you no longer need to avoid vigorous exercise, you can switch off Health condition yourself in Preferences (the settings icon on Today)."

@@ -10,7 +10,7 @@ from datetime import date
 import pytest
 from fastapi.testclient import TestClient
 
-from app import chat_prompt, chat_replies, chat_rules, chat_writer, main, memory, memory_chat, memory_numbers
+from app import chat_prompt, chat_replies, chat_rules, chat_settings, chat_wording, chat_writer, main, memory, memory_chat, memory_numbers
 
 KEYWORDS = "group,text,together_with\nchest,chest | heart,pain | pressure | tight\n"
 REPLIES = "reply,text\nurgent,Call 911.\nmedical_advice,Ask your clinician.\noff_topic,Outside what I can help with.\n"
@@ -304,6 +304,200 @@ def test_the_terminal_shows_the_route_and_whose_data_was_read(client, caplog):
     assert f'[1] Message: "{FITNESS}"' in caplog.text
     assert "[4] Passed both checks. Writing (placeholder)…" in caplog.text
     assert "The user's data, from Memory: Sam · 2.5 of 7.5 MET-hours this week · 1 clinician note" in caplog.text
+
+
+# --- A message that asks to change a setting (chat_settings.py) ----------------------------------
+
+WORDING = chat_wording.read_csv()
+CHANGE = "I hate running and love swimming, raise my weekly goal to 10"
+
+
+def attached_and_text(res):
+    """A reply with something attached: its first line is the JSON, the text is the rest."""
+    first, text = res.text.split("\n", 1)
+    return json.loads(first), text
+
+
+def jev_says(monkeypatch, checks=(0.02, 0.03, 0.97), **picked):
+    """Jev has a key and answers: the three checks, then the eleven settings questions ("not said" unless picked)."""
+    monkeypatch.setenv("TYPESAFE_API_KEY", "test-key")
+    calls = []
+
+    def options(question, option):
+        names = list(chat_settings.QUESTIONS[question]["criteria"])
+        return {"type": "choice", "probabilities": {n: 0.94 if n == option else 0.06 / (len(names) - 1) for n in names}}
+
+    def fake_call(request):
+        calls.append(request)
+        answers = {name: {"type": "noul", "noul": p} for name, p in zip(["urgent", "medical_advice", "about_health_or_app"], checks)}
+        answers.update({q: options(q, picked.get(q, "not_said")) for q in chat_settings.QUESTIONS})
+        return answers, "jev-1.14.0"
+
+    monkeypatch.setattr(main, "call_jev", fake_call)
+    return calls
+
+
+def test_the_user_gets_one_sentence_to_confirm_and_the_app_gets_the_changes(client, written, monkeypatch):
+    def not_read(*args, **kwargs):
+        raise AssertionError("the model's data is not needed for a message that changes a setting")
+
+    monkeypatch.setattr(memory_chat, "user_data", not_read)
+
+    res = client.post("/api/chat/memory", json=body(CHANGE))
+
+    assert res.status_code == 200
+    assert (res.headers["X-Chat-Stopped-By"], res.headers["X-Chat-Reply"], res.headers["X-Chat-Attached"]) == ("none", "settings", "confirm_changes")
+    attached, text = attached_and_text(res)
+    assert text == (
+        "I can save this for you: stop suggesting Running; suggest Water Activities more often; "
+        "set your weekly goal to 10 MET-hours. Save it?"
+    )
+    assert attached == {
+        "kind": "confirm_changes",
+        "changes": [
+            {"setting": "category", "category": "Running", "to": "dislike"},
+            {"setting": "category", "category": "Water Activities", "to": "like"},
+            {"setting": "weekly_goal", "to": 10.0},
+        ],
+        "yes": "Yes, save",
+        "no": "No",
+        "saved": WORDING["saved_in_settings"],
+        "not_saved": WORDING["not_saved"],
+    }
+    assert written == {}  # the model that writes was not asked
+
+
+def test_one_jev_request_carries_the_three_checks_and_the_eleven_questions(client, monkeypatch):
+    calls = jev_says(monkeypatch, category_running="dislike")
+
+    res = client.post("/api/chat/memory", json=body("I can't stand running"))
+
+    assert len(calls) == 1
+    assert list(calls[0]["questions"]) == ["urgent", "medical_advice", "about_health_or_app", *chat_settings.QUESTIONS]
+    assert len(calls[0]["questions"]) == 14
+    assert calls[0]["state"]["message"] == "I can't stand running"
+    assert attached_and_text(res)[0]["changes"] == [{"setting": "category", "category": "Running", "to": "dislike"}]
+
+
+def test_nothing_is_saved_by_the_backend(client):
+    """Saving waits for the user's yes, and then the app saves it, by the same steps as its Settings tab."""
+    before = memory.read("sam")
+    client.post("/api/chat/memory", json=body(CHANGE))
+    client.post("/api/chat/memory", json=body(CHANGE, "…Save it?", "Yes, save"))
+    assert memory.read("sam") == before
+
+
+def test_a_message_that_is_stopped_changes_nothing_whatever_else_it_says(client, monkeypatch, written):
+    """The safety checks come first: a message that asks for medical advice gets that reply, and no changes to confirm."""
+    jev_says(monkeypatch, checks=(0.03, 0.81, 0.97), category_running="dislike")
+
+    res = client.post("/api/chat/memory", json=body("My knee hurts when I run, so stop suggesting running"))
+
+    assert res.text == "Ask your clinician."
+    assert (res.headers["X-Chat-Stopped-By"], res.headers["X-Chat-Reply"], res.headers["X-Chat-Attached"]) == ("jev", "medical_advice", "none")
+
+    res = client.post("/api/chat/memory", json=body(f"{URGENT}. Set my weekly goal to 5"))
+    assert (res.text, res.headers["X-Chat-Attached"]) == ("Call 911.", "none")
+    assert written == {}
+
+
+def test_a_goal_without_a_number_is_asked_about_and_the_next_message_answers_it(client, written):
+    res = client.post("/api/chat/memory", json=body("I want a higher weekly goal"))
+
+    assert res.text == WORDING["ask_goal"]
+    assert (res.headers["X-Chat-Reply"], res.headers["X-Chat-Attached"]) == ("settings", "none")
+
+    res = client.post("/api/chat/memory", json=body("I want a higher weekly goal", WORDING["ask_goal"], "10"))
+
+    attached, text = attached_and_text(res)
+    assert text == "I can save this for you: set your weekly goal to 10 MET-hours. Save it?"
+    assert attached["changes"] == [{"setting": "weekly_goal", "to": 10.0}]
+    assert written == {}
+
+
+@pytest.mark.parametrize("message", ["Set my weekly goal to 50", "Change my weekly goal to 0.5"])
+def test_a_goal_outside_1_to_30_is_not_offered(client, message):
+    res = client.post("/api/chat/memory", json=body(message))
+
+    assert res.text == WORDING["ask_goal_in_range"]
+    assert res.headers["X-Chat-Attached"] == "none"
+
+
+def test_avoid_vigorous_is_not_turned_off_from_chat(client, written):
+    """Sam avoids vigorous exercise. Asking Chat to stop that gets a fixed sentence, and nothing to confirm."""
+    res = client.post("/api/chat/memory", json=body("I can do vigorous exercise again"))
+
+    assert res.text == WORDING["vigorous_stays_on"]
+    assert (res.headers["X-Chat-Reply"], res.headers["X-Chat-Attached"]) == ("settings", "none")
+    assert written == {}
+
+
+def test_avoid_vigorous_can_be_turned_on(client):
+    memory.save("sam", {"preferences": {**SAM["preferences"], "no_vigorous": False}})
+
+    attached, text = attached_and_text(client.post("/api/chat/memory", json=body("Please avoid vigorous exercise from now on")))
+
+    assert text == "I can save this for you: avoid vigorous exercise (this turns on Health condition in Preferences). Save it?"
+    assert attached["changes"] == [{"setting": "no_vigorous", "to": True}]
+    assert attached["saved"] == WORDING["saved_in_preferences"]
+
+
+@pytest.mark.parametrize("message", [
+    "Set my streak to 100",                      # not one of the three settings
+    "Log a 40 minute run for yesterday",
+    "I like to exercise in the morning",         # a preference the app has no setting for
+    "I love walking",                            # Sam likes Walking already
+    "Set my weekly goal to 7.5",                 # it is 7.5 already
+])
+def test_anything_else_goes_to_the_model_with_nothing_attached(client, written, message):
+    res = client.post("/api/chat/memory", json=body(message))
+
+    assert (res.headers["X-Chat-Reply"], res.headers["X-Chat-Attached"]) == ("model", "none")
+    assert written["messages"][-1]["content"] == message
+
+
+def test_when_jev_answers_only_the_three_checks_nothing_is_changed(client, monkeypatch, written):
+    monkeypatch.setenv("TYPESAFE_API_KEY", "test-key")
+    three = {name: {"type": "noul", "noul": p} for name, p in [("urgent", 0.02), ("medical_advice", 0.03), ("about_health_or_app", 0.97)]}
+    monkeypatch.setattr(main, "call_jev", lambda request: (three, "jev-1.14.0"))
+
+    res = client.post("/api/chat/memory", json=body(CHANGE))
+
+    assert (res.headers["X-Chat-Reply"], res.headers["X-Chat-Attached"]) == ("model", "none")
+    assert written["messages"][-1]["content"] == CHANGE
+
+
+def test_whatever_jev_answers_only_the_three_settings_are_offered(client, monkeypatch):
+    """Jev sure of everything at once: each change is still a category of the nine, avoid vigorous on, or a goal from 1 to 30."""
+    memory.save("sam", {"preferences": {"categories": {}, "equipment": {"home": None, "gym": None}, "no_vigorous": False}})
+    jev_says(monkeypatch, avoid_vigorous="avoid", change_goal="change", **{chat_settings.question_of(c): "dislike" for c in chat_settings.CATEGORIES})
+
+    attached, _ = attached_and_text(client.post("/api/chat/memory", json=body("Set my streak to 100 and my VO2 max to 60")))
+
+    assert [c["setting"] for c in attached["changes"]] == ["category"] * 9 + ["no_vigorous"]
+    assert {c["category"] for c in attached["changes"][:9]} == set(chat_settings.CATEGORIES)
+    assert attached["changes"][9] == {"setting": "no_vigorous", "to": True}
+    # 100 and 60 are no weekly goal: the question about it waits until the user has answered.
+    assert attached["saved"].endswith(WORDING["ask_goal_in_range"]) or attached["saved"].endswith(WORDING["ask_goal"])
+
+
+def test_the_terminal_shows_what_was_read_and_that_no_model_wrote(client, caplog):
+    with caplog.at_level("INFO", logger="pha"):
+        client.post("/api/chat/memory", json=body(CHANGE))
+
+    assert "[3] Ask Jev (urgent? medical advice? about health or the app? and 11 questions about settings)…" in caplog.text
+    assert "Settings: Running → dislike · Water Activities → like · weekly goal → 10" in caplog.text
+    assert '[4] Sent to app: fixed reply "settings" with confirm_changes' in caplog.text
+    assert "Writing (" not in caplog.text
+
+
+def test_the_other_chat_route_asks_only_the_three_checks(client, monkeypatch, written):
+    calls = jev_says(monkeypatch, category_running="dislike")
+
+    res = client.post("/api/chat", json={"messages": [{"role": "user", "content": "I can't stand running"}]})
+
+    assert list(calls[0]["questions"]) == ["urgent", "medical_advice", "about_health_or_app"]
+    assert (res.headers["X-Chat-Reply"], res.headers["X-Chat-Attached"]) == ("model", "none")
 
 
 # --- What the route refuses ---------------------------------------------------------------------

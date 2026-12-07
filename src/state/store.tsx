@@ -2,6 +2,7 @@ import { withPref, type CategoryPref } from "../lib/categories";
 import { createContext, useCallback, useContext, useEffect, useMemo, useReducer, useRef, useState, type ReactNode } from "react";
 import { PERSONAS } from "../data/mockFitbit";
 import { importFitbit, syncSince, type FitbitImport } from "../lib/fitbit";
+import { syncDue } from "../lib/fitbitSync";
 import { fmt, type Session } from "../lib/met";
 import { ALL_FROM_PLAN, applyCalendarEdit, migratePlan, migrateSources, shorterSlot, SLOT_MINUTES, type DaySlot, type WeekPlan } from "../lib/plan";
 import { migratePlace, type Access, type DeclineReason, type Energy, type Place, type Suggestion } from "../lib/suggest";
@@ -132,7 +133,7 @@ export type Action =
   | { type: "forgetNote"; id: string }
   | { type: "wantMore" }
   | { type: "sync" }
-  | { type: "fitbitSync"; data: FitbitImport }
+  | { type: "fitbitSync"; data: FitbitImport; syncedAt: string }
   | { type: "confirm"; answer: Today.ConfirmAnswer }
   | { type: "keepGoing"; yes: boolean }
   | { type: "restartDay" }
@@ -280,7 +281,7 @@ function reduce(state: AppState, action: Action): AppState {
     case "forgetNote": return { ...state, notes: state.notes.filter((n) => n.id !== action.id) };
     case "wantMore": return Today.wantMore(state);
     case "sync": return Today.sync(state);
-    case "fitbitSync": return Today.syncFitbit(state, action.data);
+    case "fitbitSync": return { ...Today.syncFitbit(state, action.data), fitbitSyncedAt: action.syncedAt };
     case "confirm": return Today.confirm(state, action.answer);
     case "keepGoing": return Today.keepGoing(state, action.yes);
     case "restartDay":
@@ -386,6 +387,8 @@ let opening: ReturnType<typeof openMemorySession> | null = null;
 export function StoreProvider({ children }: { children: ReactNode }) {
   const [state, apply] = useReducer(reducer, undefined, () => initialState());
   const hydrated = useRef(false);
+  /** Like `hydrated`, but as state, so effects that wait for the saved state run once it's in. */
+  const [loaded, setLoaded] = useState(false);
   /** Set when the app runs with the backend: Memory remembers the user and the backend works out the numbers. */
   const memory = useRef<MemorySession | null>(null);
   /** With the backend a step is told to the backend first (memorySession.ts); without it, it goes straight to the reducer. */
@@ -406,6 +409,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
           memory.current = opened.session;
           apply({ type: "hydrate", state: opened.state });
           hydrated.current = true;
+          setLoaded(true);
           return;
         } catch (e) {
           console.warn("The backend answers, but Memory couldn't be opened. Running without it.", e);
@@ -416,6 +420,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       const saved = migrateSaved(await repository.load());
       if (saved) apply({ type: "hydrate", state: saved });
       hydrated.current = true;
+      setLoaded(true);
     })();
   }, []);
 
@@ -462,22 +467,50 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     if (text) dispatch({ type: "weekRecap", dayKey: t.dayKey, text });
   }, [state, dispatch]);
 
+  // A real Fitbit syncs when the app opens and when its tab comes back into view, at most every
+  // 15 minutes. The demo's simulated sync never runs on its own: it would add made-up workouts.
+  const live = loaded && !!state.profile.fitbitLive;
+  const syncedAt = useRef(state.fitbitSyncedAt);
+  syncedAt.current = state.fitbitSyncedAt;
+  useEffect(() => {
+    if (!live) return;
+    const pullIfDue = () => {
+      if (syncDue(syncedAt.current, new Date())) void pullFitbit(dispatch);
+    };
+    const onVisible = () => {
+      if (document.visibilityState === "visible") pullIfDue();
+    };
+    pullIfDue();
+    document.addEventListener("visibilitychange", onVisible);
+    return () => document.removeEventListener("visibilitychange", onVisible);
+  }, [live, dispatch]);
+
   const ctx = useMemo(() => buildAgentContext(state), [state]);
   // `memory.current` is set just before the state read from Memory is shown, so it is in step with `state`.
   const value = useMemo(() => ({ state, dispatch, ctx, session: memory.current }), [state, dispatch, ctx]);
   return <StoreContext.Provider value={value}>{children}</StoreContext.Provider>;
 }
 
+/** The sync under way, if any, so opening the app and tapping "Sync" at once pull only once. */
+let pulling: Promise<void> | null = null;
+
 /**
  * Pulls the user's real Fitbit data and hands it to the reducer. When the
  * backend's sign-in has expired, the connection is turned off so the app
- * offers to connect again.
+ * offers to connect again. A call while a pull is under way joins that pull.
  */
-export async function pullFitbit(dispatch: React.Dispatch<Action>): Promise<void> {
+export function pullFitbit(dispatch: React.Dispatch<Action>): Promise<void> {
+  pulling ??= pullOnce(dispatch).finally(() => {
+    pulling = null;
+  });
+  return pulling;
+}
+
+async function pullOnce(dispatch: React.Dispatch<Action>): Promise<void> {
   const now = new Date();
   try {
     const data = await fetchFitbitData(syncSince(now));
-    dispatch({ type: "fitbitSync", data: importFitbit(data, now) });
+    dispatch({ type: "fitbitSync", data: importFitbit(data, now), syncedAt: now.toISOString() });
   } catch (e) {
     console.warn("Fitbit sync failed.", e);
     // The backend's reply stays in the console; the user gets a plain sentence.

@@ -227,6 +227,8 @@ export interface AppState {
   syncCount: number;
   /** Sunday of the real week, "2026-11-16", once a real Fitbit has synced */
   fitbitWeek?: string;
+  /** When a real Fitbit last synced, as an ISO time, so the app knows when to sync again */
+  fitbitSyncedAt?: string;
   /** Fitbit workouts the user said weren't exercise, so a later sync doesn't bring them back */
   removedFitbitIds?: string[];
   /** Where Today's suggestions come from; missing means the build setting (VITE_SUGGEST_SOURCE) */

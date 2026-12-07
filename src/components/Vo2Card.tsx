@@ -7,7 +7,7 @@ import type { Vo2 } from "../services/context";
  * MET is 3.5 of those, so the same number also reads as peak METs, which
  * ties it to the MET-hours the app counts every week.
  */
-export function Vo2Card({ vo2 }: { vo2: Vo2 | null }) {
+export function Vo2Card({ vo2, live = false }: { vo2: Vo2 | null; live?: boolean }) {
   if (!vo2) {
     return (
       <section className="vo2-card" aria-label="VO2 max">
@@ -45,7 +45,7 @@ export function Vo2Card({ vo2 }: { vo2: Vo2 | null }) {
         </svg>
       </div>
       <p className="xs muted vo2-note">
-        About {fmt(vo2.peakMets)} METs at your peak (1 MET = 3.5 mL/kg/min). It rises over weeks to months of regular activity: your weekly MET-hours are that training. Fitbit's estimate, one reading a month; simulated in this demo.
+        About {fmt(vo2.peakMets)} METs at your peak (1 MET = 3.5 mL/kg/min). It rises over weeks to months of regular activity: your weekly MET-hours are that training. {live ? "From your Fitbit, one reading a month." : "Fitbit's estimate, one reading a month. Simulated in this demo."}
       </p>
     </section>
   );

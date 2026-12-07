@@ -130,6 +130,7 @@ export function toMemory(state: AppState, sunday: string): Memory {
     syncCount: state.syncCount,
     painReports: state.painReports,
     fitbitWeek: state.fitbitWeek,
+    fitbitSyncedAt: state.fitbitSyncedAt,
     removedFitbitIds: state.removedFitbitIds,
     suggestSource: state.suggestSource,
     tableActivities: state.tableActivities,

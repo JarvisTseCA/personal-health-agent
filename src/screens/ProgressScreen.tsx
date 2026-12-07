@@ -22,6 +22,7 @@ import { numbersFor, periodsFromNumbers } from "../services/numbers";
 import { weekStart } from "../services/context";
 import { LogWorkoutSheet } from "./LogWorkoutSheet";
 import { goalNote } from "../lib/goalNote";
+import { sessionMeta } from "../lib/sessionMeta";
 
 export function ProgressScreen() {
   return (
@@ -42,8 +43,8 @@ export function ProgressScreen() {
 }
 
 function Vo2() {
-  const { ctx } = useStore();
-  return <Vo2Card vo2={ctx.vo2} />;
+  const { ctx, state } = useStore();
+  return <Vo2Card vo2={ctx.vo2} live={!!state.profile.fitbitLive} />;
 }
 
 /** A day in the list: a check if there was activity, otherwise a quiet circle. Never a mark for a miss. */
@@ -185,10 +186,7 @@ function ThisWeek() {
                         <span className="dot" style={{ background: family.color }} />
                         <div className="what">
                           <b>{s.customName ?? family.name}</b> {s.durationMin} min
-                          <div className="meta">
-                            {s.confirmed ? `${variant.label}, ${variant.met} MET` : `Unconfirmed, counted at ${s.met} MET`}
-                            {s.source === "fitbit" ? ", from Fitbit" : ", logged by you"}
-                          </div>
+                          <div className="meta">{sessionMeta(s, variant.label, variant.met)}</div>
                         </div>
                         <span className="credit">{s.credit > 0 ? `+${fmt(s.credit)}` : "light"}</span>
                       </div>

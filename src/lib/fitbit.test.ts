@@ -125,13 +125,37 @@ describe("Fitbit sync in the Today flow", () => {
     const lead = s0.today.accepted!;
     const s = T.syncFitbit(s0, importFitbit({ workouts: [workout(1, "2026-11-18T07:00:00", LEAD_TYPE[lead.familyId])], vo2: [] }, NOW));
     expect(s.sessions.find((x) => x.id.endsWith("/1"))).toMatchObject({ variantId: lead.variantId, confirmed: true, dayIndex: 3 });
+    expect(s.today.entries.some((e) => e.text === "Fitbit synced: 30 min at 7:00 am, average heart rate 140, matching your plan, so I logged it.")).toBe(true);
+  });
+
+  it("a matching workout without a heart rate is logged with the plain message", () => {
+    const s0 = accepted();
+    const plain = { ...workout(1, "2026-11-18T07:00:00", LEAD_TYPE[s0.today.accepted!.familyId]), avg_heart_rate: null };
+    const s = T.syncFitbit(s0, importFitbit({ workouts: [plain], vo2: [] }, NOW));
     expect(s.today.entries.some((e) => e.text === "Fitbit synced: 30 min at 7:00 am, matching your plan, so I logged it.")).toBe(true);
   });
 
-  it("today's workout that isn't the plan is asked about", () => {
+  it("today's workout that isn't the plan is asked about with its average heart rate", () => {
     const s = T.syncFitbit(accepted(), importFitbit({ workouts: [workout(1, "2026-11-18T07:00:00", "TENNIS")], vo2: [] }, NOW));
     expect(s.today.step).toBe("confirm");
+    expect(s.today.entries.at(-1)!.text).toBe("Looks like 30 min of Tennis at 7:00 am, average heart rate 140. Right?");
+  });
+
+  it("the average heart rate is rounded to a whole number", () => {
+    const hr = { ...workout(1, "2026-11-18T07:00:00", "TENNIS"), avg_heart_rate: 117.6 };
+    const s = T.syncFitbit(accepted(), importFitbit({ workouts: [hr], vo2: [] }, NOW));
+    expect(s.today.entries.at(-1)!.text).toBe("Looks like 30 min of Tennis at 7:00 am, average heart rate 118. Right?");
+  });
+
+  it("a workout without a heart rate is asked about without one", () => {
+    const plain = { ...workout(1, "2026-11-18T07:00:00", "TENNIS"), avg_heart_rate: null };
+    const s = T.syncFitbit(accepted(), importFitbit({ workouts: [plain], vo2: [] }, NOW));
     expect(s.today.entries.at(-1)!.text).toBe("Looks like 30 min of Tennis at 7:00 am. Right?");
+  });
+
+  it("the demo sync asks about its simulated bout with the bout's average heart rate", () => {
+    const s = T.sync({ ...onboarded(), syncCount: 0 });
+    expect(s.today.entries.at(-1)!.text).toBe("Looks like 32 min of cycling at 6:10 pm, average heart rate 138. Right?");
   });
 
   it("syncing again keeps the user's confirmation and adds nothing twice", () => {

@@ -213,6 +213,12 @@ def test_a_user_with_no_goal_yet_is_told_about_without_numbers():
     assert "this_week" not in data
 
 
+def test_a_name_left_empty_is_no_name():
+    """The name is optional: the app saves "" when the user skipped it, and the model is told there is none."""
+    memory.save("quiet", {"who": {"name": "  "}})
+    assert memory_chat.user_data("quiet", WEDNESDAY)["user"]["name"] is None
+
+
 def test_the_terminal_line_says_who_and_how_far():
     assert memory_chat.summary(memory_chat.user_data("sam", WEDNESDAY, NOTES)) == "Sam · 2.5 of 7.5 MET-hours this week · 1 clinician note"
     assert memory_chat.summary(memory_chat.user_data("nobody", WEDNESDAY)) == "no name · no weekly goal yet"

@@ -3,6 +3,7 @@ import { AiNotice } from "../components/AiNotice";
 import { SendIcon } from "../components/Icons";
 import { UserMessage } from "../components/UserMessage";
 import { fmt, fmtGoal } from "../lib/met";
+import { hi } from "../lib/userName";
 import { agentFor, NO_REPLY } from "../services/agent";
 import { starterSuggestions } from "../services/mockResponses";
 import { newId, useStore } from "../state/store";
@@ -25,7 +26,7 @@ export function ChatScreen() {
   const greeting: ChatMessage = {
     id: "greeting",
     role: "agent",
-    text: `Hi ${state.profile.name}. You're at ${fmt(ctx.week.done)} of ${fmtGoal(ctx.goal)} MET-hours this week${ctx.vo2 ? `, and your VO2 max is ${ctx.vo2.latest}` : ""}. Ask me anything: what counts, what VO2 max is, or how trophies work.${state.clinician.entries.length ? " I also have the feedback you shared from your clinician." : " After a visit, you can tell me what your clinician said."}`,
+    text: `${hi(state.profile.name)} You're at ${fmt(ctx.week.done)} of ${fmtGoal(ctx.goal)} MET-hours this week${ctx.vo2 ? `, and your VO2 max is ${ctx.vo2.latest}` : ""}. Ask me anything: what counts, what VO2 max is, or how trophies work.${state.clinician.entries.length ? " I also have the feedback you shared from your clinician." : " After a visit, you can tell me what your clinician said."}`,
     suggestions: starterSuggestions(ctx),
   };
   const messages = [greeting, ...state.chat];

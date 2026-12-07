@@ -9,7 +9,8 @@ piece of JSON. chat_prompt.py puts it after the brief.
 
 Where each part comes from:
 
-    Memory: who, preferences   the name; 👍 / 👎 categories; equipment; no vigorous exercise
+    Memory: who, preferences   the name, if the user gave one; 👍 / 👎 categories; equipment;
+                               no vigorous exercise
     Memory: daily              today's check-in; what the user turned down today, and why
     the numbers                today (target, done, still needed); this week (goal, done, left, each
                                day, the workouts); streak; trophies; the last few weeks; VO2 max
@@ -43,7 +44,8 @@ def user_data(user_id: str, today: date, clinician_notes: Sequence[Dict[str, Any
     equipment = preferences["equipment"]
     data: Dict[str, Any] = {
         "user": {
-            "name": mem["who"]["name"],
+            # None: the user gave no name (it is optional), and the brief tells the model not to use one.
+            "name": (mem["who"]["name"] or "").strip() or None,
             "categories_they_like": [c for c, pref in preferences["categories"].items() if pref == "like"],
             "categories_they_dislike": [c for c, pref in preferences["categories"].items() if pref == "dislike"],
             "equipment_at_home": equipment["home"] if equipment["home"] is not None else "not listed",

@@ -1,5 +1,6 @@
 /**
- * Settings: the two things users set by hand.
+ * Settings: what users set by hand.
+ *  - Their name: what Chat calls them. Optional; empty means no name is used.
  *  - "Tell us what you love doing": the activity table's categories, each 👍 like, 👎 dislike or
  *    no preference (the same chips as onboarding). Disliked categories are never suggested.
  *  - The weekly plan: the weekly MET-hour goal (with who set it, when and why: lib/goalNote.ts),
@@ -7,6 +8,7 @@
  */
 import { CATEGORY_HELP, CategoryChips } from "../components/CategoryChips";
 import { GoalInput } from "../components/GoalInput";
+import { NameInput } from "../components/NameInput";
 import { PlanDays } from "../components/PlanDays";
 import { goalNote } from "../lib/goalNote";
 import { useStore } from "../state/store";
@@ -18,9 +20,15 @@ export function SettingsScreen() {
       <div className="screen-head">
         <div>
           <h1>Settings</h1>
-          <p className="sub">What you like, and how much time you have each day</p>
+          <p className="sub">Your name, what you like, and how much time you have each day</p>
         </div>
       </div>
+
+      <section className="settings-section" aria-labelledby="name-h">
+        <h2 id="name-h">Your name</h2>
+        <p className="sub help muted small">What I call you in Chat. Leave it empty and I won't use a name.</p>
+        <NameInput name={state.profile.name} onChange={(name) => dispatch({ type: "updateProfile", patch: { name } })} />
+      </section>
 
       <section className="settings-section" aria-labelledby="likes-h">
         <h2 id="likes-h">Tell us what you love doing</h2>

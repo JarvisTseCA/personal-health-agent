@@ -1,6 +1,6 @@
 import { withPref, type CategoryPref } from "../lib/categories";
 import { createContext, useCallback, useContext, useEffect, useMemo, useReducer, useRef, useState, type ReactNode } from "react";
-import { PERSONAS } from "../data/mockFitbit";
+import { PERSONAS, personaUserName } from "../data/mockFitbit";
 import { importFitbit, syncSince, type FitbitImport } from "../lib/fitbit";
 import { syncDue } from "../lib/fitbitSync";
 import { fmt, type Session } from "../lib/met";
@@ -24,7 +24,8 @@ import { appDate, clampGoal } from "../lib/goalNote";
 export { newId } from "./today";
 
 export const DEFAULT_PROFILE: UserProfile = {
-  name: "Alex",
+  // Empty until the user types one in onboarding or Settings, or a demo persona brings its own.
+  name: "",
   enjoyed: [],
   access: {},
   usualTime: "1to2",
@@ -81,10 +82,10 @@ export function initialState(personaId = "alex"): AppState {
   return Today.startDay(base);
 }
 
-/** The profile a persona would have after onboarding (used by "Skip onboarding"). */
+/** The profile a persona would have after onboarding (used by "Skip onboarding"), under the persona's own name. */
 export function personaProfile(state: AppState): UserProfile {
   const p = PERSONAS.find((x) => x.id === state.personaId) ?? PERSONAS[0];
-  return { ...state.profile, enjoyed: p.enjoyed, access: p.access, fitbitConnected: true, equipment: p.equipment, pickedCodes: undefined };
+  return { ...state.profile, name: personaUserName(p), enjoyed: p.enjoyed, access: p.access, fitbitConnected: true, equipment: p.equipment, pickedCodes: undefined };
 }
 
 export type Action =

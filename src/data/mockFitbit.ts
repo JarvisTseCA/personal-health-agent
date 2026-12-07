@@ -119,6 +119,14 @@ const GYM_BASIC = ["treadmill", "stationary-bike", "elliptical", "rowing-machine
  * activity pattern, plus a new user for the first log-in. Goals, constraints and workflows in the
  * sheet are design assumptions; the workouts here are made up to show each pattern.
  */
+/**
+ * What the app calls the user while this persona is loaded: the persona's own name ("Maya").
+ * "Fresh start" stands for a new user, who hasn't given a name, so it has none.
+ */
+export function personaUserName(p: Pick<DemoPersona, "id" | "name">): string {
+  return p.id === "fresh" ? "" : p.name;
+}
+
 export const PERSONAS: DemoPersona[] = [
   {
     id: "maya",

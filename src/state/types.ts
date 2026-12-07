@@ -23,6 +23,7 @@ export type UsualTime = "under1" | "1to2" | "2to3" | "3plus";
 
 /** Everything we know about the user. Later this lives in the database. */
 export interface UserProfile {
+  /** Typed in onboarding or Settings, or a demo persona's own. Empty: not given, and nothing addresses the user by name. */
   name: string;
   /** Activity family ids the user enjoys, favorite first */
   enjoyed: string[];

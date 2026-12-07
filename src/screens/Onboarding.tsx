@@ -1,6 +1,8 @@
 /**
- * Onboarding, short: connect Fitbit, one health question, "Tell us what you love
- * doing". The weekly goal and plan come next, in the Today conversation (today.ts, "setup").
+ * Onboarding, short: the user's name, connect Fitbit, one health question, "Tell us what
+ * you love doing". The weekly goal and plan come next, in the Today conversation (today.ts, "setup").
+ *
+ * The name is optional. It is what Chat calls the user, and it can be changed in Settings.
  *
  * "Tell us what you love doing" shows the activity table's categories: one tap
  * likes a category (👍), a second dislikes it (👎), a third clears it. It's
@@ -16,11 +18,12 @@ import { BackIcon, WatchIcon } from "../components/Icons";
 import type { WeekPlan } from "../lib/plan";
 import { CATEGORY_HELP, CategoryChips } from "../components/CategoryChips";
 import { withPref, type CategoryPrefs } from "../lib/categories";
+import { cleanName, NAME_MAX } from "../lib/userName";
 import { DEFAULT_PROFILE, pullFitbit, useStore } from "../state/store";
 import { connectFitbit, fitbitStatus } from "../services/fitbit";
 
-type Step = "welcome" | "fitbit" | "health" | "likes";
-const ORDER: Step[] = ["fitbit", "health", "likes"];
+type Step = "welcome" | "name" | "fitbit" | "health" | "likes";
+const ORDER: Step[] = ["name", "fitbit", "health", "likes"];
 
 /** Every day starts at 10 min; the user changes the days that differ in Today's first conversation. */
 const START_PLAN: WeekPlan = ["10", "10", "10", "10", "10", "10", "10"];
@@ -28,6 +31,8 @@ const START_PLAN: WeekPlan = ["10", "10", "10", "10", "10", "10", "10"];
 export function Onboarding({ onDone }: { onDone: () => void }) {
   const { state, dispatch } = useStore();
   const [step, setStep] = useState<Step>("welcome");
+  /** What the user wants to be called. Empty: they skipped it. */
+  const [name, setName] = useState(state.profile.name);
   const [health, setHealth] = useState<null | "none" | "skip">(null);
   /** The large "anything we should know?" box */
   const [about, setAbout] = useState("");
@@ -81,6 +86,7 @@ export function Onboarding({ onDone }: { onDone: () => void }) {
       type: "completeOnboarding",
       profile: {
         ...DEFAULT_PROFILE, ...state.profile,
+        name: cleanName(name),
         // Nothing liked or ruled out yet: feedback on suggestions fills these in.
         enjoyed: [], access: {},
         // No equipment asked: suggestions aren't limited by equipment until the user sets it in Preferences.
@@ -123,7 +129,30 @@ export function Onboarding({ onDone }: { onDone: () => void }) {
             </p>
           </div>
           <div className="actions">
-            <button className="btn btn-primary btn-block" onClick={() => go("fitbit")}>Get started</button>
+            <button className="btn btn-primary btn-block" onClick={() => go("name")}>Get started</button>
+          </div>
+        </>
+      )}
+
+      {step === "name" && (
+        <>
+          <div className="grow">
+            <h1>What should I call you?</h1>
+            <p className="lead">I'll use your name when we chat. You can change it any time in Settings.</p>
+            <label className="sr-only" htmlFor="user-name">Your name</label>
+            <input
+              id="user-name"
+              className="name-box"
+              value={name}
+              maxLength={NAME_MAX}
+              autoComplete="given-name"
+              placeholder="Your first name or a nickname"
+              onChange={(e) => setName(e.target.value)}
+              onKeyDown={(e) => { if (e.key === "Enter") go("fitbit"); }}
+            />
+          </div>
+          <div className="actions">
+            <button className="btn btn-primary btn-block" onClick={() => go("fitbit")}>{cleanName(name) ? "Continue" : "Skip for now"}</button>
           </div>
         </>
       )}

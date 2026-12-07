@@ -871,3 +871,7 @@ input[type="range"] { width: 100%; accent-color: var(--ink); height: 32px; }
 
 /* ChatGPT's "Based on …" line under today's pick */
 .why-line { margin: 8px 4px 0; font-style: italic; }
+
+/* Today's "Fitbit synced at …" line under the date */
+.fitbit-synced { display: flex; align-items: baseline; gap: 8px; margin-top: 4px; }
+.fitbit-synced .link-btn { font-size: var(--t-xs); padding: 0; }

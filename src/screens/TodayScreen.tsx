@@ -11,6 +11,7 @@ import { Flame, Trophy } from "../components/Rewards";
 import { VideoCard } from "../components/VideoCard";
 import { getFamily, getVariant } from "../lib/activities";
 import { equipmentName } from "../lib/equipment";
+import { syncedLine } from "../lib/fitbitSync";
 import { movesFor } from "../lib/moves";
 import { countsTowardGoal, fmt, fmtGoal, intensityOf } from "../lib/met";
 import { DECLINE_LABEL, type DeclineReason, type Suggestion } from "../lib/suggest";
@@ -228,6 +229,12 @@ export function TodayScreen({ go, openPrefs }: { go: (s: Screen) => void; openPr
         <div>
           <h1>Today</h1>
           <p className="sub">{dateLabel(state.todayIndex)}</p>
+          {state.profile.fitbitLive && (
+            <p className="xs muted fitbit-synced">
+              {syncedLine(state.fitbitSyncedAt, new Date())}
+              <button className="link-btn" onClick={sync}>Sync now</button>
+            </p>
+          )}
         </div>
         <button className="icon-btn" aria-label="Preferences" onClick={openPrefs}><SettingsIcon /></button>
       </div>

@@ -86,6 +86,11 @@ describe("fromMemory: the round trip", () => {
     expect(state.declines.map((d) => [d.id, d.familyId, d.reason, d.day])).toEqual(s.declines.map((d) => [d.id, d.familyId, d.reason, d.day]));
   });
 
+  it("keeps when the real Fitbit last synced", () => {
+    const s = { ...onboarded("alex"), fitbitSyncedAt: "2026-11-18T14:41:00.000Z" };
+    expect(through(s).back.state.fitbitSyncedAt).toBe("2026-11-18T14:41:00.000Z");
+  });
+
   it("gives a history week with no opens in Memory seven days not opened", () => {
     const s = onboarded("alex");
     const history: WeekRecord[] = s.history.map((w, i) => (i === s.history.length - 1 ? { ...w, signIns: undefined } : w));

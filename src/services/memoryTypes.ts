@@ -127,6 +127,8 @@ export interface AppOwn {
   syncCount: number;
   painReports: number;
   fitbitWeek?: string;
+  /** When the real Fitbit last synced (ISO), so a reload doesn't sync again within 15 minutes */
+  fitbitSyncedAt?: string;
   removedFitbitIds?: string[];
   suggestSource?: SuggestSource;
   tableActivities?: Record<string, TableActivity>;

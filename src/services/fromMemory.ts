@@ -190,6 +190,7 @@ export function fromMemory(memory: Memory, numbers: Numbers, base: AppState): Fr
     chat,
     syncCount: own.syncCount,
     fitbitWeek: own.fitbitWeek,
+    fitbitSyncedAt: own.fitbitSyncedAt,
     removedFitbitIds: own.removedFitbitIds,
     suggestSource: own.suggestSource,
     tableActivities: Object.keys(tableActivities).length ? tableActivities : undefined,

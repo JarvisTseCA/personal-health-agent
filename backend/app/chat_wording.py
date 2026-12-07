@@ -2,9 +2,11 @@
 The fixed sentences of the Chat tab that code puts together, as opposed to the three
 fixed replies a stopped message gets (chat_replies.py) and the text a model writes.
 
-They are used when the user changes a setting from Chat (chat_settings.py): the sentence
-that lists the changes and asks the user to confirm, the two buttons under it, what Chat
-says once they are saved, and the question about the weekly goal.
+They are used in two places. When the user changes a setting from Chat (chat_settings.py):
+the sentence that lists the changes and asks the user to confirm, the two buttons under it,
+what Chat says once they are saved, and the question about the weekly goal. And when the
+user asks about a day Memory has no workouts for (chat_show.py): the offer to get the latest
+from their Fitbit, its two buttons, and the sentence that says there is no data.
 
 The wording is in one CSV in the repo:
 
@@ -45,6 +47,11 @@ NAMES: Dict[str, Tuple[str, ...]] = {
     "ask_goal": (),                   # the user wants another weekly goal and gave no number
     "ask_goal_in_range": (),          # the number they gave is under 1 or over 30
     "vigorous_stays_on": (),          # the user asked to turn "avoid vigorous exercise" off: not from Chat
+    # A day without data (chat_show.py)
+    "offer_sync": (),                 # no workouts that day and a Fitbit is connected: get the latest?
+    "sync_yes": (),                   # the two buttons under it
+    "sync_no": (),
+    "no_data": (),                    # no Fitbit, the user said no, or still nothing after the sync
 }
 
 _MARK = re.compile(r"\{(\w*)\}")

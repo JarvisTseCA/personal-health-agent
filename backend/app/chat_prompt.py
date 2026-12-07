@@ -1,7 +1,7 @@
 """
 The system prompt for the model that writes the Chat reply.
 
-It has three parts, in this order:
+It has four parts, in this order:
 
   1. The brief: who the model is in the Chat tab, what it helps with, the
      three kinds of message it doesn't answer, and how to answer the rest.
@@ -15,7 +15,13 @@ It has three parts, in this order:
      from fixed_replies.csv (chat_replies.py), so when the model turns a
      message down it uses the same words as the two checks before it.
 
-  3. What the model is told about the user. One of two, by the route:
+  3. For POST /api/chat/memory only: what the model can show with its reply (a chart or
+     a table of the user's data) and the two lines every reply starts with to say so.
+     Another text file (chat_show.py):
+
+         backend/chat_content/chat_charts.txt
+
+  4. What the model is told about the user. One of two, by the route:
 
      POST /api/chat/memory   the user's data as the backend read it from
                              Memory and worked it out (memory_chat.py), as JSON.
@@ -71,15 +77,18 @@ def read_brief(path: Optional[Union[str, Path]] = None) -> str:
 
 
 def build_system(
-    brief: str, replies: Dict[str, str], app_system: str = "", user_data: Optional[Dict[str, Any]] = None,
+    brief: str, replies: Dict[str, str], app_system: str = "", user_data: Optional[Dict[str, Any]] = None, show: str = "",
 ) -> str:
-    """The whole system prompt: the brief with the fixed replies in it, then what the model is told about the user.
+    """The whole system prompt: the brief with the fixed replies in it, what the model can show, then what it is told about the user.
 
     `user_data` is what memory_chat.user_data() read from Memory; `app_system` is what a caller of POST /api/chat sent.
+    `show` is chat_show.read_instructions(), for the route whose replies the backend reads the two lines from.
     """
     system = brief
     for name, marker in MARKERS.items():
         system = system.replace(marker, replies[name])
+    if show.strip():
+        system += f"\n\n{show.strip()}"
     if user_data is not None:
         system += f"\n\n{USER_DATA}\n\n{json.dumps(user_data, indent=2, ensure_ascii=False)}"
     app_system = (app_system or "").strip()

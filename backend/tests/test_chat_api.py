@@ -2,7 +2,7 @@
 import pytest
 from fastapi.testclient import TestClient
 
-from app import chat_gate, chat_prompt, chat_replies, chat_rules, chat_wording, chat_writer, main
+from app import chat_gate, chat_prompt, chat_replies, chat_rules, chat_show, chat_wording, chat_writer, main
 
 # A short keyword list, three short replies and a short brief, so these tests don't depend on what the files in the repo say.
 KEYWORDS = "\n".join([
@@ -318,7 +318,7 @@ def test_the_two_files_are_read_when_the_backend_starts(caplog):
 
     assert (
         "Chat: 2 urgent keywords from urgent_keywords.csv, 3 fixed replies from fixed_replies.csv, "
-        f"brief from chat_brief.txt, {len(chat_wording.NAMES)} sentences from chat_wording.csv (writer: placeholder)"
+        f"brief from chat_brief.txt and chat_charts.txt, {len(chat_wording.NAMES)} sentences from chat_wording.csv (writer: placeholder)"
     ) in caplog.text
     assert res.text == "Call 911."
 
@@ -350,6 +350,19 @@ def test_a_wording_file_that_cannot_be_read_stops_the_backend_too(tmp_path, monk
                 pass
 
     assert "✗ Chat: chat_wording.csv line 2: the text of 'confirm' should have {changes}" in caplog.text
+
+
+def test_a_file_about_what_chat_can_show_that_cannot_be_read_stops_the_backend_too(tmp_path, monkeypatch, caplog):
+    broken = tmp_path / "chat_charts.txt"
+    broken.write_text("Start with SHOW: this_week or none.\n", encoding="utf-8")
+    monkeypatch.setattr(chat_show, "SHOW_PATH", broken)
+
+    with caplog.at_level("INFO", logger="pha"):
+        with pytest.raises(chat_show.ShowFileError):
+            with TestClient(main.app):
+                pass
+
+    assert "✗ Chat: chat_charts.txt: no mention of: DAY:, past_weeks, vo2_max, workouts" in caplog.text
 
 
 def test_the_files_in_the_repo_work_with_the_route(monkeypatch):

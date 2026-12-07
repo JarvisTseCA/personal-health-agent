@@ -14,9 +14,16 @@ Where each part comes from:
     Memory: daily              today's check-in; what the user turned down today, and why
     the numbers                today (target, done, still needed); this week (goal, done, left, each
                                day, the workouts); streak; trophies; the last few weeks; VO2 max
+    Memory: daily, health      recent_workouts: each workout of the last two weeks, with its average
+                               heart rate and where it came from (Fitbit, or logged by the user)
+    Memory: chat               charts_shown_earlier: the charts the app showed with earlier replies
+                               of this conversation, as they were then (chat_show.py)
     sent with the request      clinician_notes: what the user saved in Chat as their clinician's
                                feedback. The app keeps those itself (Memory's "other", which the
                                backend doesn't read), so it sends them along.
+
+The numbers are the ones chat_data.py puts on the charts Chat can show: both come from one
+read (chat_data.read), so what the model says and what the chart shows agree.
 
 MET-hours are given the way the screens write them (fmt and fmtGoal in src/lib/met.ts): what is
 done to one decimal, a goal as it is, with no ".0" on a whole one. So a number the model repeats
@@ -25,20 +32,24 @@ reads the same as the one on screen: "1.0 of 7.5", not "0.95 of 7.5"; "3.1 of 10
 Before a weekly goal and plan are saved there are no numbers to give. The model is then
 told who the user is and which day it is, and that their progress isn't known yet.
 """
-import math
 from datetime import date
 from typing import Any, Dict, List, Optional, Sequence
 
-from . import memory, memory_numbers
-from .memory_suggest import NotEnoughMemory
+from . import chat_data, memory
+from .chat_data import DAYS, PAST_WEEKS, VO2_READINGS  # the same weeks and readings the charts show
 
-DAYS = ("Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat")
-PAST_WEEKS = 4      # how many past weeks the model is told about
-VO2_READINGS = 6    # how many monthly VO2 max readings, ending with the latest
+SOURCES = {"fitbit": "Fitbit", "manual": "logged by the user"}
 
 
-def user_data(user_id: str, today: date, clinician_notes: Sequence[Dict[str, Any]] = ()) -> Dict[str, Any]:
-    """What the model that writes is told about this user on this day."""
+def user_data(
+    user_id: str, today: date, clinician_notes: Sequence[Dict[str, Any]] = (),
+    shown: Optional[Dict[str, Any]] = None, charts_shown_earlier: Sequence[Dict[str, Any]] = (),
+) -> Dict[str, Any]:
+    """What the model that writes is told about this user on this day.
+
+    `shown` is chat_data.read() for the same user and day, when the route has read it already.
+    """
+    shown = shown if shown is not None else chat_data.read(user_id, today)
     mem = memory.read(user_id, ["who", "preferences", "daily"])
     preferences = mem["preferences"]
     equipment = preferences["equipment"]
@@ -54,10 +65,7 @@ def user_data(user_id: str, today: date, clinician_notes: Sequence[Dict[str, Any
         },
     }
     day = today.isoformat()
-    try:
-        numbers: Optional[Dict[str, Any]] = memory_numbers.for_user(user_id, today)
-    except NotEnoughMemory:
-        numbers = None
+    numbers: Optional[Dict[str, Any]] = shown["numbers"]
 
     if numbers is None:
         data["today"] = {"date": day, "day": today.strftime("%A")}
@@ -108,6 +116,11 @@ def user_data(user_id: str, today: date, clinician_notes: Sequence[Dict[str, Any
             "monthly": [f'{r["month"]} {r["ml_kg_min"]}' for r in vo2["series"][-VO2_READINGS:]],
         } if vo2 else None
 
+    # Each workout of the last two weeks, newest first: the rows of the "workouts" table.
+    data["recent_workouts"] = [_workout(row) for row in chat_data.workout_rows(shown)]
+    if charts_shown_earlier:
+        data["charts_shown_earlier"] = list(charts_shown_earlier)
+
     notes = [{"text": n["text"].strip()} for n in clinician_notes if (n.get("text") or "").strip()]
     data["clinician_notes"] = notes or None
     return data
@@ -124,17 +137,21 @@ def summary(data: Dict[str, Any]) -> str:
     return " · ".join(parts)
 
 
+def _workout(row: Dict[str, Any]) -> Dict[str, Any]:
+    """One row of chat_data.workout_rows() as the model reads it."""
+    told = {
+        "date": row["date"], "day": row["day"], "activity": row["activity"], "minutes": row["minutes"],
+        "met_hours": row["met_hours"], "avg_heart_rate": row["avg_heart_rate"], "source": SOURCES.get(row["source"], row["source"]),
+    }
+    if row["unconfirmed"]:
+        told["unconfirmed"] = f'counted at {row["counted_met"]} MET until the user confirms it on the Today tab'
+    return told
+
+
 def _planned(slot: str) -> str:
     """A day of the weekly plan in words: "off", or the minutes planned for it."""
     return "off" if slot == "off" else f"{slot} min"
 
 
-def _goal(value: float) -> float:
-    """A weekly goal as the screens write it: up to two decimals, and a whole one without ".0" (fmtGoal in src/lib/met.ts)."""
-    rounded = math.floor(value * 100 + 0.5) / 100
-    return int(rounded) if rounded == int(rounded) else rounded
-
-
-def _shown(value: float) -> float:
-    """A number to one decimal, halves rounded up, as the screens write MET-hours (fmt in src/lib/met.ts)."""
-    return math.floor(value * 10 + 0.5) / 10
+_goal = chat_data.goal_shown  # a weekly goal as the screens write it
+_shown = chat_data.shown      # a number to one decimal, as the screens write MET-hours

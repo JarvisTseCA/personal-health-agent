@@ -43,6 +43,7 @@ keyword list, fixed replies, brief and wording are read from backend/chat_conten
 chat_replies.py, chat_prompt.py, chat_wording.py).
 """
 import html
+import itertools
 import json
 import logging
 import os
@@ -66,7 +67,7 @@ from fastapi.middleware.cors import CORSMiddleware  # noqa: E402
 from fastapi.responses import HTMLResponse, PlainTextResponse, RedirectResponse, StreamingResponse  # noqa: E402
 
 from . import (  # noqa: E402
-    activities, calculator, chat_gate, chat_prompt, chat_replies, chat_rules, chat_settings, chat_wording, chat_writer, db,
+    activities, calculator, chat_gate, chat_prompt, chat_replies, chat_rules, chat_data, chat_settings, chat_show, chat_wording, chat_writer, db,
     memory, memory_chat, memory_numbers, memory_suggest, today_read,
 )
 from . import google_health as gh  # noqa: E402
@@ -117,10 +118,17 @@ def _chat_wording() -> Dict[str, str]:
     return _chat["wording"]
 
 
+def _chat_show() -> str:
+    """What the model is told it can show with a reply (chat_show.py), from the fifth file in backend/chat_content/."""
+    if "show" not in _chat:
+        _chat["show"] = chat_show.read_instructions()
+    return _chat["show"]
+
+
 @asynccontextmanager
 async def lifespan(_: FastAPI):
     """When the backend starts: replace the `activities` table with the CSV, so the two always match,
-    and read the Chat keyword list, fixed replies, brief and wording, so a file that can't be read stops the backend here."""
+    and read the Chat keyword list, fixed replies, brief, wording and what Chat can show, so a file that can't be read stops the backend here."""
     try:
         total = activities.load()
     except activities.ActivityTableError as e:
@@ -134,13 +142,17 @@ async def lifespan(_: FastAPI):
         _chat.clear()
         keywords, replies, _ = _chat_content()
         wording = _chat_wording()
-    except (chat_rules.KeywordFileError, chat_replies.ReplyFileError, chat_prompt.BriefFileError, chat_wording.WordingFileError) as e:
+        _chat_show()
+    except (
+        chat_rules.KeywordFileError, chat_replies.ReplyFileError, chat_prompt.BriefFileError, chat_wording.WordingFileError,
+        chat_show.ShowFileError,
+    ) as e:
         log.error("✗ Chat: %s", e)
         raise
     log.info(
-        "Chat: %d urgent keywords from %s, %d fixed replies from %s, brief from %s, %d sentences from %s (writer: %s)",
+        "Chat: %d urgent keywords from %s, %d fixed replies from %s, brief from %s and %s, %d sentences from %s (writer: %s)",
         len(keywords), chat_rules.CSV_PATH.name, len(replies), chat_replies.CSV_PATH.name,
-        chat_prompt.BRIEF_PATH.name, len(wording), chat_wording.CSV_PATH.name, chat_writer.name(),
+        chat_prompt.BRIEF_PATH.name, chat_show.SHOW_PATH.name, len(wording), chat_wording.CSV_PATH.name, chat_writer.name(),
     )
     yield
 
@@ -567,6 +579,74 @@ def _settings_reply(user_id: str, today: date, messages: List[Dict[str, str]], a
     return _said_by_code(text, "settings", attached, step=4)
 
 
+def _written_and_shown(
+    reply: Iterator[str], shown: Dict[str, Any], messages: List[Dict[str, Any]], wording: Dict[str, str],
+) -> PlainTextResponse:
+    """The model's reply for the route that reads Memory: its two lines are read, then its text goes to the app.
+
+    The reply starts with what the model chose to show and the one day the user asked about
+    (chat_show.py). Those two lines never reach the app. What follows from them:
+
+      - a day Memory has no workout on: a fixed sentence (the offer to sync, or "no data"),
+        and what the model wrote isn't used
+      - one of the four contents: its data is attached, worked out here (chat_data.py), and the
+        text is sent piece by piece as it comes
+      - none: the text alone
+    """
+    t = time.perf_counter()
+    read = ""
+    parsed: Optional[Tuple[chat_show.Choice, str]] = None
+    # Wait until the two lines and the first words are in: what is attached has to be known before
+    # the reply starts, and a wrong key or model is an error, not an empty reply.
+    try:
+        for piece in reply:
+            read += piece
+            parsed = chat_show.split(read)
+            if parsed:
+                break
+        else:
+            parsed = chat_show.split(read, final=True)
+    except chat_writer.WriterError as e:
+        log.warning("    ✗ Failed: %s", e)
+        raise HTTPException(502, str(e)) from e
+    choice, first = parsed or (chat_show.Choice(), "")
+    if not first.strip():
+        log.warning("    ✗ Failed: the chat model sent no text")
+        raise HTTPException(502, "The chat model sent no text")
+    log.info("    The model chose: show %s · day %s", choice.show or "none", choice.day or "none")
+
+    if choice.day and not chat_data.has_workouts_on(shown, choice.day):
+        close = getattr(reply, "close", None)
+        if close:
+            close()  # the rest of what the model wrote isn't needed
+        text, attached = chat_show.no_data_reply(shown, choice.day, messages, wording)
+        log.info("    No workout in Memory on %s (Fitbit %s)", choice.day, "connected" if shown["fitbit_connected"] else "not connected")
+        return _said_by_code(text, "data", attached, step=5)
+
+    attached = chat_data.chart(choice.show, shown, choice.day) if choice.show else None
+    if attached:
+        log.info("    Chart: %s", chat_data.summary(attached))
+    head = json.dumps(attached, ensure_ascii=False) + "\n" if attached else ""
+
+    def pieces() -> Iterator[str]:
+        sent = len(first)
+        yield head + first
+        try:
+            for piece in reply:
+                sent += len(piece)
+                yield piece
+        except chat_writer.WriterError as e:
+            # Too late for an error status: the first words are already on the user's screen.
+            log.warning("    ✗ Failed after %d characters: %s", sent, e)
+            return
+        log.info("[5] Sent to app: %d characters in %.1fs%s", sent, time.perf_counter() - t, f" with chart {attached['chart']}" if attached else "")
+
+    return StreamingResponse(
+        pieces(), media_type="text/plain; charset=utf-8",
+        headers={CHAT_STOPPED_BY: "none", CHAT_REPLY: "model", CHAT_ATTACHED: "chart" if attached else "none"},
+    )
+
+
 @app.post("/api/chat/memory")
 def chat_from_memory(req: MemoryChatRequest):
     """A Chat message answered with what Memory holds about the user: the two checks, then a fixed reply or the model.
@@ -580,15 +660,21 @@ def chat_from_memory(req: MemoryChatRequest):
         that writes isn't asked, and has no way to change anything.
       - Anything else: the backend reads the user from Memory and works their numbers out
         (memory_chat.py): the same numbers the screens show. The model's system prompt is the Chat
-        brief, then that data. Feedback from the user's clinician is the one thing the app sends
-        along itself (`clinician_notes`): it keeps those in its own part of Memory, which the
-        backend doesn't read.
+        brief, what it can show, then that data. Feedback from the user's clinician is the one
+        thing the app sends along itself (`clinician_notes`): it keeps those in its own part of
+        Memory, which the backend doesn't read.
+        In its one call the model writes the text and picks what to show with it: one of four
+        fixed charts of the user's data, or none (chat_show.py). The chart's numbers are worked
+        out here (chat_data.py). When the user asked about one day and Memory has no workout on
+        it, the reply is a fixed sentence instead: the offer to get the latest from their
+        Fitbit, or that there is no data.
 
     The reply is text. Three response headers say what happened: X-Chat-Stopped-By, X-Chat-Reply
     and X-Chat-Attached; with something attached, the reply's first line is its JSON.
 
-    This route stores nothing. The conversation is kept in Memory's "chat" group and a confirmed
-    change in its "preferences" and "goals": the app saves both, through POST /api/memory.
+    This route stores nothing. The conversation is kept in Memory's "chat" group, each chart
+    with its message, and a confirmed change in its "preferences" and "goals": the app saves
+    them, through POST /api/memory.
     """
     today = _day(req.date)  # a date that can't be read stops the request before any check runs
     messages = [m.model_dump() for m in req.messages]
@@ -602,10 +688,21 @@ def chat_from_memory(req: MemoryChatRequest):
         return settings
 
     _, replies, brief = _chat_content()
+    wording = _chat_wording()
     log.info("[4] Passed both checks. Writing (%s)…", chat_writer.name())
-    data = memory_chat.user_data(req.user_id, today, notes)
+    shown = chat_data.read(req.user_id, today)
+    # The model reads its earlier replies with their two lines, and is told which charts they came with.
+    kept = {entry["id"]: entry for entry in memory.read(req.user_id, ["chat"])["chat"]}
+    for_model, earlier = chat_show.conversation(messages, kept)
+    data = memory_chat.user_data(req.user_id, today, notes, shown, earlier)
     log.info("    The user's data, from Memory: %s", memory_chat.summary(data))
-    return _written(messages, chat_prompt.build_system(brief, replies, user_data=data))
+    system = chat_prompt.build_system(brief, replies, user_data=data, show=_chat_show())
+    log.debug("    System prompt: %s", system)
+    reply = chat_writer.write(system, for_model)
+    if not chat_writer.has_api_key():
+        # No chat model: the placeholder text, with the two lines picked from a few words of the question.
+        reply = itertools.chain([chat_show.mock_header(messages, today, wording)], reply)
+    return _written_and_shown(reply, shown, messages, wording)
 
 
 # --- Jev reads typed answers on the Today tab (today_read.py). ChatGPT isn't used on Today. ----

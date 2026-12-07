@@ -14,3 +14,7 @@ not_saved,"OK. I haven't changed anything."
 ask_goal,"What would you like your weekly goal to be? It can be from 1 to 30 MET-hours."
 ask_goal_in_range,"Your weekly goal can be from 1 to 30 MET-hours. What would you like it to be?"
 vigorous_stays_on,"I can't turn that off from Chat. When you no longer need to avoid vigorous exercise, you can switch off Health condition yourself in Preferences (the settings icon on Today)."
+offer_sync,"I don't have any workouts for that day yet. Want me to get the latest from your Fitbit?"
+sync_yes,"Yes, sync"
+sync_no,No thanks
+no_data,"I don't have any data for that day yet."

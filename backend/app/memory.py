@@ -106,8 +106,8 @@ SLOTS = ("off", "0", "5", "10", "30", "45")  # minutes planned for a day; DaySlo
 EQUIPMENT_PLACES = ("home", "gym")
 CHAT_ROLES = ("user", "agent")  # who said it; ChatMessage in src/state/types.ts
 # What kind of reply the backend's Chat route gave (X-Chat-Reply in main.py): the model wrote it, or one of the fixed replies.
-# What kind of reply the backend's Chat route gave (X-Chat-Reply in main.py). "settings": a fixed sentence about changing a setting.
-CHAT_REPLIES = ("model", "urgent", "medical_advice", "off_topic", "settings")
+# "settings": a fixed sentence about changing a setting. "data": a fixed sentence about a day there is no data for.
+CHAT_REPLIES = ("model", "urgent", "medical_advice", "off_topic", "settings", "data")
 
 SCHEMA = """
 -- who
@@ -215,7 +215,7 @@ CREATE TABLE IF NOT EXISTS memory_chat_messages (
     role    TEXT NOT NULL CHECK (role IN ('user', 'agent')),
     text    TEXT NOT NULL,
     at      TEXT,                                      -- when it was sent, "2026-11-23T14:03:20Z"
-    reply   TEXT,                                      -- model | urgent | medical_advice | off_topic | settings; empty: the app wrote it
+    reply   TEXT,                                      -- model | urgent | medical_advice | off_topic | settings | data; empty: the app wrote it
     app     TEXT,                                      -- what the app keeps with the message, as JSON
     PRIMARY KEY (user_id, id)
 );

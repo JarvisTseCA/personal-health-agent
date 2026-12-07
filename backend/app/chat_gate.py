@@ -170,6 +170,10 @@ _MOCK_ON_TOPIC = {
     "yoga", "strength", "cardio", "hiit", "met", "mets", "vo2", "goal", "progress", "week", "today", "streak",
     "trophy", "sleep", "heart", "fit", "fitness", "train", "training", "activity", "active", "sore", "tired",
     "stretch", "count", "counts", "minutes", "health", "clinician", "doctor",
+    # Asking to see one's own data, or to change a setting, in Chat
+    "weeks", "month", "months", "yesterday", "monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday",
+    "workouts", "lately", "recently", "data", "chart", "history", "fitbit", "sync", "swimming", "dancing", "sports",
+    "bicycling", "vigorous", "preferences", "settings",
 }
 
 

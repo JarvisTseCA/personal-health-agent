@@ -646,6 +646,11 @@ function afterCredit(before: AppState, after: AppState, s: Session): AppState {
   return setToday(push(st, agent(wrap)), { step: "wrap", accepted: undefined });
 }
 
+/** ", average heart rate 118" when Fitbit measured one, so every sync message words it the same way. */
+function heartRateNote(s: Pick<Session, "avgHeartRate">): string {
+  return s.avgHeartRate === undefined ? "" : `, average heart rate ${Math.round(s.avgHeartRate)}`;
+}
+
 /** "Sync Fitbit" in the demo: either the planned workout, or a bout the coach has to ask about. */
 export function sync(state: AppState): AppState {
   // Nothing is logged on a day off.
@@ -664,7 +669,7 @@ export function sync(state: AppState): AppState {
   };
   const { family } = getVariant(bout.guessVariantId);
   let st = { ...state, syncCount: state.syncCount + 1, sessions: [...state.sessions, s] };
-  st = push(st, agent(`Looks like ${bout.durationMin} min of ${family.noun} at ${bout.startTime}. Right?`));
+  st = push(st, agent(`Looks like ${bout.durationMin} min of ${family.noun} at ${bout.startTime}${heartRateNote(s)}. Right?`));
   return setToday(st, { step: "confirm", pendingSessionId: s.id });
 }
 
@@ -727,10 +732,10 @@ export function syncFitbit(state: AppState, imp: FitbitImport): AppState {
   const acc = base.today.step === "accepted" ? base.today.accepted : undefined;
   if (acc && acc.familyId === family.id) {
     const s: Session = { ...newest, variantId: acc.variantId, confirmed: true };
-    const st = push({ ...base, sessions: [...base.sessions, s] }, agent(`Fitbit synced: ${s.durationMin} min at ${s.startTime}, matching your plan, so I logged it.`));
+    const st = push({ ...base, sessions: [...base.sessions, s] }, agent(`Fitbit synced: ${s.durationMin} min at ${s.startTime}${heartRateNote(s)}, matching your plan, so I logged it.`));
     return afterCredit(base, st, s);
   }
-  const st = push({ ...base, sessions: [...base.sessions, newest] }, agent(`Looks like ${newest.durationMin} min of ${newest.customName ?? family.noun} at ${newest.startTime}. Right?`));
+  const st = push({ ...base, sessions: [...base.sessions, newest] }, agent(`Looks like ${newest.durationMin} min of ${newest.customName ?? family.noun} at ${newest.startTime}${heartRateNote(newest)}. Right?`));
   return setToday(st, { step: "confirm", pendingSessionId: newest.id });
 }
 

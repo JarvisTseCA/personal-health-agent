@@ -95,7 +95,11 @@ p { margin: 0; }
   border: 10px solid var(--ink);
   box-shadow: 0 30px 60px -20px rgba(31, 27, 58, 0.45);
   position: relative;
+  /* The frame itself never scrolls; only .screen and an open sheet do. `clip` also refuses a
+     scroll from script: focusing a sheet while it slides up used to move the whole frame up,
+     and it stayed there (`hidden` is for browsers without `clip`). */
   overflow: hidden;
+  overflow: clip;
   display: flex;
   flex-direction: column;
 }

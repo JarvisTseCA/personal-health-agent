@@ -9,8 +9,12 @@ interface Props {
 /** Bottom sheet that slides up inside the phone frame. */
 export function Sheet({ title, onClose, children }: Props) {
   const ref = useRef<HTMLDivElement>(null);
+  // Focus moves to the sheet once, when it opens. Without a scroll: the sheet is still sliding up
+  // from below the frame, and bringing it "into view" would scroll the phone frame itself.
   useEffect(() => {
-    ref.current?.focus();
+    ref.current?.focus({ preventScroll: true });
+  }, []);
+  useEffect(() => {
     const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);

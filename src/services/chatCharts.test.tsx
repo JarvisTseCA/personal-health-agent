@@ -9,7 +9,7 @@ import { ChatChartView } from "../components/ChatChart";
 import { sessionMeta } from "../lib/sessionMeta";
 import { initialState, personaProfile, reducer } from "../state/store";
 import type { AppState, ChatChart, ChatMessage, PastWeeksChart, SyncOffer, ThisWeekChart, Vo2MaxChart, WorkoutsChart } from "../state/types";
-import { closeOpenQuestions, readAttached } from "./chatAttached";
+import { readAttached } from "./chatAttached";
 import { openConfirmation, typedAnswer } from "./chatChanges";
 import { answerToOffer, openSyncOffer, readChart, readSyncOffer, shortDay, sourceLabel, unconfirmedLabel } from "./chatCharts";
 
@@ -251,7 +251,7 @@ describe("switching the demo to another persona", () => {
     yes: "Yes, save", no: "No", saved: "Done.", not_saved: "OK.",
   };
 
-  it("closes a question that was still waiting, so it can't be answered for the other person", () => {
+  it("leaves a question that was still waiting with the person it was asked, so it can't be answered for another", () => {
     const s = initialState("alex");
     const asked: AppState = {
       ...s, onboarded: true, profile: personaProfile(s),
@@ -261,24 +261,9 @@ describe("switching the demo to another persona", () => {
 
     const maya = reducer(asked, { type: "loadPersona", personaId: "maya" });
 
-    expect(openConfirmation(maya.chat)).toBeUndefined();
+    expect(maya.chat).toEqual([]);
     const after = reducer(maya, { type: "answerChatChanges", id: "a1", answer: "yes", text: "Yes, save", at: 1 });
     expect(after).toBe(maya);
     expect(after.goal).toBe(maya.goal);
-  });
-
-  it("closes an open offer to sync too, and leaves answered questions and charts as they are", () => {
-    const offer = readSyncOffer(OFFER)!;
-    const chat: ChatMessage[] = [
-      { id: "a1", role: "agent", text: "Save it?", attached: { ...save, answer: "yes" } },
-      { id: "a2", role: "agent", text: "Here is your week.", attached: readChart(THIS_WEEK)! },
-      { id: "a3", role: "agent", text: "Want me to get the latest from your Fitbit?", attached: offer },
-    ];
-
-    const closed = closeOpenQuestions(chat);
-
-    expect(closed.slice(0, 2)).toEqual(chat.slice(0, 2));
-    expect(closed[2].attached).toEqual({ ...offer, answer: "no" });
-    expect(openSyncOffer(closed)).toBeUndefined();
   });
 });

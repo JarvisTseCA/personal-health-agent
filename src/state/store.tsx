@@ -14,7 +14,6 @@ import { fetchFitbitData, FitbitDisconnected } from "../services/fitbit";
 import { repository } from "../services/store";
 import { changeActions, openConfirmation } from "../services/chatChanges";
 import { openSyncOffer } from "../services/chatCharts";
-import { closeOpenQuestions } from "../services/chatAttached";
 import { applyClinicianTurn } from "../services/clinicianChat";
 import { showNumbers } from "../services/numbers";
 import { openMemorySession, type MemorySession } from "./memorySession";
@@ -86,7 +85,7 @@ export function initialState(personaId = "fresh"): AppState {
   return Today.startDay(base);
 }
 
-/** The profile a persona would have after onboarding (used by "Skip onboarding"), under the persona's own name. */
+/** The profile a persona has once past onboarding (picked in Scenario, or "Skip onboarding"), under the persona's own name. */
 export function personaProfile(state: AppState): UserProfile {
   const p = PERSONAS.find((x) => x.id === state.personaId) ?? PERSONAS[0];
   return { ...state.profile, name: personaUserName(p), enjoyed: p.enjoyed, access: p.access, fitbitConnected: true, equipment: p.equipment, pickedCodes: undefined };
@@ -257,14 +256,18 @@ function reduce(state: AppState, action: Action): AppState {
     case "firstLogin": {
       // A new user (the "Fresh start" persona: no history, nothing this week), past onboarding, whose
       // first Today conversation sets the week's goal and plan before the day's check-in.
-      const next = { ...state, ...personaState("fresh"), syncCount: 0, painReports: 0, clinician: DEFAULT_CLINICIAN, recapHandled: false, chat: [] };
+      // A user of their own, like every demo user: nothing of the one on screen before comes along.
+      const next = { ...initialState("fresh"), todayIndex: state.todayIndex, suggestSource: state.suggestSource };
       return Today.startDay({ ...next, onboarded: true, profile: personaProfile(next), weekSetup: true, weekPlanned: undefined });
     }
     case "loadPersona": {
       // "Fresh start" is a new user every time it is picked: back to onboarding's welcome page.
       if (action.personaId === "fresh") return { ...initialState("fresh"), suggestSource: state.suggestSource };
-      const next = { ...state, ...personaState(action.personaId), syncCount: 0, painReports: 0, clinician: DEFAULT_CLINICIAN, recapHandled: false, weekSetup: undefined, weekPlanned: undefined, chat: closeOpenQuestions(state.chat) };
       // Every other demo user is past onboarding already, under their own name: straight to Today.
+      // Each is a user of their own, so nothing of the one before comes along: not their settings, not
+      // their Chat conversation. Only the demo's own choices stay (the pretend day, where suggestions come from).
+      // With the backend this is what a demo user starts from; after that Memory keeps theirs (memorySession.ts).
+      const next = { ...initialState(action.personaId), todayIndex: state.todayIndex, suggestSource: state.suggestSource };
       return Today.startDay({ ...next, onboarded: true, profile: personaProfile(next) });
     }
     case "confirmTime": return Today.confirmTime(state, action.keep);
@@ -451,7 +454,6 @@ export function StoreProvider({ children }: { children: ReactNode }) {
             reduce: reducer,
             show: (s) => apply({ type: "commit", state: s }),
             initial: () => initialState(),
-            saved: async () => migrateSaved(await repository.load()),
           });
           const opened = await opening;
           memory.current = opened.session;

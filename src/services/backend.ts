@@ -19,7 +19,7 @@ import { creditFor, DAY_NAMES_LONG, metHours } from "../lib/met";
 import { candidates, type Suggestion } from "../lib/suggest";
 import type { AppState } from "../state/types";
 import { buildAgentContext, buildSuggestInput } from "./context";
-import { USER_ID, userQuery } from "./userId";
+import { memoryUser, USER_ID, userQuery } from "./userId";
 
 // An empty VITE_API_BASE (the GitHub variable not set) means the same as none.
 export const BASE = import.meta.env.VITE_API_BASE || "/api";
@@ -277,7 +277,7 @@ export function buildMemoryRequest(state: AppState, date: string) {
   const c = state.today.checkIn;
   const mood = c.mood ?? "surprise";
   return {
-    user_id: USER_ID,
+    user_id: memoryUser(),
     date,
     check_in: {
       minutes: c.minutes ?? 30, place: c.place ?? "indoors_private", energy: c.energy ?? "normal", mood,

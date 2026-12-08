@@ -1,6 +1,7 @@
 /**
  * The calls the app makes when it runs with the backend: read Memory, tell it what changed,
- * and get the numbers back (backend/app/main.py: /api/memory and /api/numbers).
+ * and get the numbers back (backend/app/main.py: /api/memory and /api/numbers). Memory is the
+ * one of the demo user on screen; the last part of this file switches between them.
  *
  * Every call that changes Memory can say which day it is in the app (`date`); the reply then
  * carries the numbers as they are after the change, so the app never has to work one out.
@@ -9,11 +10,12 @@
 import { BASE } from "./backend";
 import type { Memory, MemoryPart, Numbers } from "./memoryTypes";
 import type { MemoryChanges } from "./toMemory";
-import { USER_ID } from "./userId";
+import { memoryUser, memoryUserOf, setDemoUser, USER_ID } from "./userId";
 
-function url(path: string, date?: string): string {
+/** Memory is the demo user's on screen (userId.ts), unless a call names another `user`. */
+function url(path: string, date?: string, user: string = memoryUser()): string {
   const day = date ? `&date=${date}` : "";
-  return `${BASE}${path}?user_id=${encodeURIComponent(USER_ID)}${day}`;
+  return `${BASE}${path}?user_id=${encodeURIComponent(user)}${day}`;
 }
 
 async function call(path: string, method: string, date?: string, body?: unknown): Promise<{ memory?: Memory; numbers?: Numbers | null }> {
@@ -72,4 +74,45 @@ export async function sendChanges(changes: MemoryChanges, date?: string): Promis
 export async function replaceMemory(memory: Memory, date: string): Promise<Numbers | null> {
   await call("/memory", "DELETE");
   return saveMemory(memory, date);
+}
+
+// --- The demo users ------------------------------------------------------------------------------
+// Each demo user has a Memory of their own (memoryUserOf in userId.ts). Which one the app is
+// showing is kept in Memory too, under the browser's own id, so opening the app again carries on
+// with the same demo user.
+
+/** The name, in Memory's "other" group, that keeps which demo user the app is showing. */
+const DEMO_USER = "demo_user";
+
+/** Memory is this demo user's from now on, without a word to the backend: the app already knows it showed them last. */
+export function useDemoUser(personaId: string): void {
+  setDemoUser(personaId);
+}
+
+/** The demo user the app was showing when it was last open. null: it hasn't shown one yet. */
+export async function readDemoUser(): Promise<string | null> {
+  const res = await fetch(`${url("/memory", undefined, USER_ID)}&group=other`);
+  if (!res.ok) throw new Error(`GET /api/memory failed: ${res.status} ${await res.text()}`);
+  const kept = ((await res.json()) as { memory?: { other?: Record<string, unknown> } }).memory?.other?.[DEMO_USER];
+  const id = (kept as { personaId?: unknown } | undefined)?.personaId;
+  return typeof id === "string" && id ? id : null;
+}
+
+/** From now on Memory is this demo user's, and the next time the app opens it shows them again. */
+export async function showDemoUser(personaId: string): Promise<void> {
+  setDemoUser(personaId);
+  const res = await fetch(url("/memory", undefined, USER_ID), {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ other: { [DEMO_USER]: { personaId } } }),
+  });
+  if (!res.ok) throw new Error(`POST /api/memory failed: ${res.status} ${await res.text()}`);
+}
+
+/** Reset: forget everything Memory holds about these demo users. Each starts from their own content when next shown. */
+export async function forgetDemoUsers(personaIds: string[]): Promise<void> {
+  for (const id of personaIds) {
+    const res = await fetch(url("/memory", undefined, memoryUserOf(id)), { method: "DELETE" });
+    if (!res.ok) throw new Error(`DELETE /api/memory failed: ${res.status} ${await res.text()}`);
+  }
 }

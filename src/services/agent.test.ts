@@ -9,7 +9,7 @@ import type { AppState, ChatMessage } from "../state/types";
 import { agent, agentFor, buildMemoryChatRequest, MemoryAgent, MockAgent, NO_REPLY, RECENT_MESSAGES } from "./agent";
 import { BASE } from "./backend";
 import type { AgentContext } from "./context";
-import { USER_ID } from "./userId";
+import { memoryUser } from "./userId";
 
 afterEach(() => vi.unstubAllGlobals());
 
@@ -53,7 +53,7 @@ describe("the request for a Chat reply from the backend", () => {
     const request = buildMemoryChatRequest([user("How am I doing this week?")], withNotes(), DATE);
     expect(Object.keys(request).sort()).toEqual(["clinician_notes", "date", "messages", "user_id"]);
     expect(request).toEqual({
-      user_id: USER_ID,
+      user_id: memoryUser(), // the demo user on screen: each has a Memory of their own
       date: DATE,
       messages: [{ role: "user", content: "How am I doing this week?", id: "u-How am I doing this week?" }],
       clinician_notes: [],

@@ -145,15 +145,33 @@ describe("the 'Based on' line", () => {
     return { ...s, today: { ...s.today, current: { ...c, source: "jev", lead: { ...c.lead, reasons: ["You like Bicycling", "Easy on a low-energy day", "Fits in 30 min"] } } } };
   }
 
-  it("is a fixed format filled in by code from the pick's reasons and the check-in", () => {
-    expect(T.basedOnLine(picked())).toBe("Based on your liking for Bicycling and a low-energy day.");
+  it("is a fixed format filled in by code: the free time, the pick's reasons and what its minutes earn", () => {
+    expect(T.basedOnLine(picked())).toBe(
+      "Based on your 30 free minutes, your liking for Bicycling and a low-energy day, 15 min earns 1.2 MET-hours, covering today's 1.0.",
+    );
+  });
+
+  it("gives the pick's share of today's target when it doesn't cover it", () => {
+    const s = picked();
+    const c = s.today.current!;
+    const part = { ...s, today: { ...s.today, current: { ...c, lead: { ...c.lead, credit: 0.6 } } } };
+    expect(T.basedOnLine(part)).toBe(
+      "Based on your 30 free minutes, your liking for Bicycling and a low-energy day, 15 min earns 0.6 of today's 1.0 MET-hours.",
+    );
+  });
+
+  it("counts toward the week when today's target is already 0", () => {
+    const s = { ...picked(), goal: 0.01 };
+    expect(T.basedOnLine(s)).toMatch(/, 15 min earns 1\.2 MET-hours toward this week's goal\.$/);
   });
 
   it("leads with a change from the week or something new when the pick says so", () => {
     const s = picked();
     const c = s.today.current!;
     const moved = { ...s, today: { ...s.today, current: { ...c, lead: { ...c.lead, reasons: ["A change from this week's Running", ...c.lead.reasons] } } } };
-    expect(T.basedOnLine(moved)).toBe("Based on a change from this week's Running and your liking for Bicycling.");
+    expect(T.basedOnLine(moved)).toBe(
+      "Based on your 30 free minutes, a change from this week's Running and your liking for Bicycling, 15 min earns 1.2 MET-hours, covering today's 1.0.",
+    );
   });
 
   it("isn't shown for the app's own pick", () => {

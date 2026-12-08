@@ -11,6 +11,7 @@ export const LIKED = "Dancing";
 const changeSetting: FlowScript = {
   id: "settings-change",
   page: "settings",
+  group: "changes",
   title: "Change a setting, get a different suggestion",
   user: "priya",
   day: 1,

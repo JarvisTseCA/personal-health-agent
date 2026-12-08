@@ -4,10 +4,12 @@
  * pause; the finger glides to what it taps, then presses; a question is typed letter by letter.
  *
  * An image stays as long as its beats take, and two seconds when nothing comes in it; a tap is
- * the finger's glide and press. (On 2026-12-08 a fixed two seconds a step was tried and dropped:
- * it squeezed the rhythm.) The flow's images take their times from here (demo/reel.ts), and the
- * screens play to the same clock (demo/reveal.ts, demo/DemoFinger.tsx). Should an image ever be
- * shorter than its beats, they play faster in the same proportions.
+ * the finger's glide and press; going through a list one by one, each one a second and a half; a
+ * part of the page filling in, long enough for it and a pause. (On 2026-12-08 a fixed two
+ * seconds a step was tried and dropped: it squeezed the rhythm.) The flow's images take their
+ * times from here (demo/reel.ts), and the screens play to the same clock (demo/reveal.ts,
+ * demo/DemoFinger.tsx). Should an image ever be shorter than its beats, they play faster in the
+ * same proportions.
  */
 export const STEP_MS = 2000;
 
@@ -31,6 +33,23 @@ export const RHYTHM = {
   typed: 500,
   /** The last message of an image is in at least this long before the image moves on */
   hold: 300,
+  /**
+   * A list gone through one by one (the days of the week): the page moves to the next one and it
+   * stays marked about a second (Kate, 2026-12-07)
+   */
+  mark: 1500,
+  /** The same, when a week is set again at its start: a little quicker, a second a day (Kate, 2026-12-08) */
+  markAgain: 1000,
+  /**
+   * A part of the page filling in, in a flow that only shows (the VO2 max line drawing, a month's
+   * calendar): about a second and a half for it, and the pause after
+   */
+  fill: 3200,
+  /**
+   * A part of the page the image points at flashes twice (a moment's wait, then 1.6 s), and the
+   * pause after (styles.css, .demo-focus)
+   */
+  flash: 3100,
 } as const;
 
 /** A tap: the finger's glide and its press. */

@@ -3,11 +3,13 @@
  * does, a calendar change, a new week and a day off. Each is the app's own steps from a demo
  * user's week (demo/reel.ts), so every sentence and number on the phone is the app's.
  */
-import { START_PLAN } from "../../lib/plan";
+import { DAY_NAMES_LONG } from "../../lib/met";
+import { SLOT_LABEL, START_PLAN, type DaySlot } from "../../lib/plan";
 import { DEFAULT_PROFILE, reducer } from "../../state/store";
 import { keepTimeLabel, recapText, SETUP_PLAN_DONE, setupGoalOptions } from "../../state/today";
 import type { UserProfile } from "../../state/types";
 import { ENERGY_LABEL, opened, PLACE_LABEL, Reel, tapped, type FlowScript } from "../reel";
+import { RHYTHM } from "../rhythm";
 
 /** The new user of the demo flows, as onboarding leaves them: a name, a Fitbit, and two kinds of activity they like. */
 export const NEW_USER: UserProfile = {
@@ -17,9 +19,31 @@ export const NEW_USER: UserProfile = {
   categoryPrefs: { Bicycling: "like", Dancing: "like" },
 };
 
+/** A day's row in the week's plan (components/PlanDays.tsx), for going through the week one day at a time. */
+const dayRow = (day: number) => `.plan-grid [data-day="${DAY_NAMES_LONG[day]}"]`;
+
+/**
+ * The week's plan, one day at a time, Sunday to Saturday (Kate, 2026-12-07): the page moves to the
+ * day, and it stays marked `ms`. A day the user changes is tapped in its own row and stays marked
+ * as long again after the tap; the other days keep their time. Then "Looks good", at the bottom.
+ */
+function walkTheWeek(r: Reel, changes: Partial<Record<number, DaySlot>>, ms: number): Reel {
+  for (let day = 0; day < 7; day++) {
+    r.shot({ ms }, { mark: dayRow(day) });
+    const slot = changes[day];
+    if (!slot) continue;
+    r.tap(SLOT_LABEL[slot], { within: dayRow(day) });
+    r.act({ type: "setSlot", day, slot });
+    r.shot({ ms }, { mark: dayRow(day) });
+  }
+  r.tap(SETUP_PLAN_DONE);
+  return r.act({ type: "setupPlanDone", label: SETUP_PLAN_DONE });
+}
+
 const firstDay: FlowScript = {
   id: "today-first-day",
   page: "today",
+  group: "checkin",
   title: "A new user's first day",
   user: "fresh",
   day: 3,
@@ -28,11 +52,8 @@ const firstDay: FlowScript = {
     const [goal, to] = setupGoalOptions(r.state)[0];
     r.step("Set a weekly goal").tap(goal);
     r.act({ type: "setupGoal", label: goal, to });
-    r.step("Set the time for each day");
-    // Friday and Saturday: the two days in view when the question comes up.
-    r.act({ type: "setSlot", day: 5, slot: "off" }, { type: "setSlot", day: 6, slot: "45" });
-    r.shot().tap(SETUP_PLAN_DONE);
-    r.act({ type: "setupPlanDone", label: SETUP_PLAN_DONE });
+    // The user takes Friday off and gives Saturday more time; the other days keep their 10 min.
+    walkTheWeek(r.step("Set the time for each day"), { 5: "off", 6: "45" }, RHYTHM.mark);
     r.step("Today's check-in begins");
     return r;
   },
@@ -41,6 +62,7 @@ const firstDay: FlowScript = {
 const checkIn: FlowScript = {
   id: "today-check-in",
   page: "today",
+  group: "checkin",
   title: "Check-in and suggestion",
   user: "priya",
   day: 1,
@@ -79,6 +101,7 @@ const checkIn: FlowScript = {
 const syncPlanned: FlowScript = {
   id: "today-sync-planned",
   page: "today",
+  group: "sync",
   title: "Sync Fitbit after a workout",
   user: "priya",
   day: 6,
@@ -98,6 +121,7 @@ const syncPlanned: FlowScript = {
 const syncUnplanned: FlowScript = {
   id: "today-sync-unplanned",
   page: "today",
+  group: "sync",
   title: "An unplanned workout from Fitbit",
   user: "alex",
   day: 3,
@@ -116,9 +140,11 @@ const syncUnplanned: FlowScript = {
         },
       },
     ).tap("Yes");
+    // The sync already counts the workout at a careful guess; confirming it counts it in full
+    // (Kate, 2026-12-07: say the numbers update after confirming, briefly).
     r.act({ type: "confirm", answer: "yes" });
-    r.step("Confirmed: it's counted");
-    r.step("This week's numbers update", { focus: "top" });
+    r.step("Confirmed: it was cycling");
+    r.step("After confirming, the week's numbers update", { focus: "top" });
     return r;
   },
 };
@@ -126,6 +152,7 @@ const syncUnplanned: FlowScript = {
 const calendar: FlowScript = {
   id: "today-calendar",
   page: "today",
+  group: "checkin",
   title: "The calendar block changed",
   user: "sam",
   day: 6,
@@ -145,6 +172,7 @@ const calendar: FlowScript = {
 const newWeek: FlowScript = {
   id: "today-new-week",
   page: "today",
+  group: "checkin",
   title: "A new week begins",
   user: "sam",
   day: 0,
@@ -156,11 +184,8 @@ const newWeek: FlowScript = {
     r.step("Last week's recap", { focus: "text:Last week" });
     r.step("Keep this week's goal?").tap(keep);
     r.act({ type: "setupGoal", label: keep, to });
-    r.step("Set each day's time again");
-    // Friday: one of the days in view when the question comes up.
-    r.act({ type: "setSlot", day: 5, slot: "off" });
-    r.shot().tap(SETUP_PLAN_DONE);
-    r.act({ type: "setupPlanDone", label: SETUP_PLAN_DONE });
+    // Day by day as on the first day, a little quicker (Kate, 2026-12-08); Sam takes Friday off.
+    walkTheWeek(r.step("Set each day's time again"), { 5: "off" }, RHYTHM.markAgain);
     r.step("Today's check-in begins");
     return r;
   },
@@ -169,6 +194,7 @@ const newWeek: FlowScript = {
 const dayOff: FlowScript = {
   id: "today-day-off",
   page: "today",
+  group: "checkin",
   title: "A day off",
   user: "priya",
   day: 3,

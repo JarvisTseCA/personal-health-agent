@@ -184,7 +184,8 @@ export function ChatScreen() {
                     : m.text}
                 </div>
               )}
-              {m.attached?.kind === "chart" && <ChatChartView chart={m.attached} />}
+              {/* A chart that comes with a reply draws itself in; one already there when Chat opens stands still. */}
+              {m.attached?.kind === "chart" && <ChatChartView chart={m.attached} drawIn={arrived(m.id) || reveal.coming.has(m.id)} />}
               {toConfirm?.id === m.id && (
                 <ConfirmQuestion
                   attached={toConfirm.attached}
@@ -215,7 +216,7 @@ export function ChatScreen() {
       </div>
       <form className={`composer${demoTyping.typing ? " demo-typing" : ""}`} onSubmit={(e) => { e.preventDefault(); send(input); }}>
         <label className="sr-only" htmlFor="chat-input">Message the agent</label>
-        <input id="chat-input" placeholder="Ask about your week or an activity" value={input} onChange={(e) => setInput(e.target.value)} autoComplete="off" />
+        <MessageBox value={input} onChange={setInput} />
         {demoTyping.typing && <DemoCaret text={input} />}
         <button type="submit" aria-label="Send" disabled={!input.trim() || busy}><SendIcon /></button>
       </form>
@@ -224,21 +225,66 @@ export function ChatScreen() {
 }
 
 /**
- * A demo's blinking cursor in the message box, just after what is typed so far. The box itself is
- * never focused in a demo (the page around the phone keeps the keyboard).
+ * The message box. A long message wraps onto more lines and the box grows with it, up to four
+ * lines, and scrolls after that, so all of what is typed can be read (Kate, 2026-12-08: a long
+ * question ran past the box's edge). Enter sends; Shift+Enter starts a new line.
+ */
+function MessageBox({ value, onChange }: { value: string; onChange: (text: string) => void }) {
+  const box = useRef<HTMLTextAreaElement>(null);
+  useLayoutEffect(() => {
+    const el = box.current;
+    if (!el) return;
+    // As tall as its lines; the CSS max-height stops it at four.
+    el.style.height = "auto";
+    el.style.height = `${el.scrollHeight + el.offsetHeight - el.clientHeight}px`;
+  }, [value]);
+  return (
+    <textarea
+      ref={box}
+      id="chat-input"
+      rows={1}
+      placeholder="Ask about your week or an activity"
+      value={value}
+      onChange={(e) => onChange(e.target.value)}
+      onKeyDown={(e) => {
+        if (e.key !== "Enter" || e.shiftKey || e.nativeEvent.isComposing) return;
+        e.preventDefault();
+        e.currentTarget.form?.requestSubmit();
+      }}
+      autoComplete="off"
+    />
+  );
+}
+
+/**
+ * A demo's blinking cursor in the message box, just after what is typed so far, on whichever line
+ * that is: a copy of the box's lines, drawn over it with the letters hidden, ends in the cursor.
+ * The box itself is never focused in a demo (the page around the phone keeps the keyboard); it
+ * keeps its last line in view.
  */
 function DemoCaret({ text }: { text: string }) {
-  const caret = useRef<HTMLSpanElement>(null);
+  const lines = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
-    const el = caret.current;
-    const box = el?.parentElement?.querySelector("input");
-    if (!el || !box) return;
+    const copy = lines.current;
+    const box = copy?.parentElement?.querySelector("textarea");
+    if (!copy || !box) return;
     const style = getComputedStyle(box);
-    const ctx = document.createElement("canvas").getContext("2d");
-    if (!ctx) return;
-    ctx.font = `${style.fontWeight} ${style.fontSize} ${style.fontFamily}`;
-    const width = Math.min(ctx.measureText(text).width, box.clientWidth - parseFloat(style.paddingLeft) - 4);
-    el.style.left = `${box.offsetLeft + parseFloat(style.paddingLeft) + parseFloat(style.borderLeftWidth) + width + 1}px`;
+    Object.assign(copy.style, {
+      left: `${box.offsetLeft}px`,
+      top: `${box.offsetTop}px`,
+      width: `${box.offsetWidth}px`,
+      height: `${box.offsetHeight}px`,
+      padding: style.padding,
+      borderWidth: style.borderWidth,
+      font: style.font,
+      letterSpacing: style.letterSpacing,
+    });
+    box.scrollTop = box.scrollHeight;
+    copy.scrollTop = box.scrollTop;
   }, [text]);
-  return <span ref={caret} className="demo-caret" aria-hidden="true" />;
+  return (
+    <div ref={lines} className="demo-caret-lines" aria-hidden="true">
+      <span className="demo-caret-text">{text}</span><span className="demo-caret" />
+    </div>
+  );
 }

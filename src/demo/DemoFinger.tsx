@@ -1,8 +1,9 @@
 /**
  * The finger of a demo flow: a thick orange line hand (Tabler's hand-finger, MIT) with a white
  * outline, its fingertip on what it taps (Kate, 2026-12-07). In an image that taps, it glides to the
- * button (0.8 s, slowing as it gets close), then presses: finger and button give a little, and an
- * orange ripple spreads from the fingertip. In an image that taps nothing it fades where it is,
+ * button (0.8 s, slowing as it gets close), then presses: finger and button give a little, the
+ * finger toward its own fingertip so the tip stays on the button (2026-12-08: it used to jump up
+ * toward the top of the phone), and an orange ripple spreads from the fingertip. In an image that taps nothing it fades where it is,
  * and after pressing a box to type in it fades too, so the typing can be read.
  *
  * Under reduced motion it stands on the button at once, with no glide and no ripple.
@@ -35,6 +36,7 @@ export function DemoFinger({ layer, target, frameKey, pressed }: {
   pressed: (el: HTMLElement) => () => void;
 }) {
   const hand = useRef<HTMLDivElement>(null);
+  const drawing = useRef<SVGSVGElement>(null);
   const ripple = useRef<HTMLSpanElement>(null);
   /** Where the fingertip is, in the layer's own coordinates; null before the first tap of a flow */
   const at = useRef<{ x: number; y: number } | null>(null);
@@ -69,7 +71,9 @@ export function DemoFinger({ layer, target, frameKey, pressed }: {
       // A box to type in: once pressed, the finger steps aside so the letters can be read.
       if (el.matches("input, textarea")) timers.push(setTimeout(() => { finger.style.opacity = "0"; }, RHYTHM.press));
       if (reducedMotion()) return;
-      finger.animate([{ scale: "1" }, { scale: ".86" }, { scale: "1" }], { duration: RHYTHM.press, easing: "ease-out" });
+      // The drawing gives, not the box that carries it across the phone: scaling that box would scale
+      // its way across too, and the finger would jump toward the phone's top left corner.
+      drawing.current?.animate([{ transform: "scale(1)" }, { transform: "scale(.86)" }, { transform: "scale(1)" }], { duration: RHYTHM.press, easing: "ease-out" });
       const dot = ripple.current;
       const p = at.current;
       if (dot && p) {
@@ -112,7 +116,7 @@ export function DemoFinger({ layer, target, frameKey, pressed }: {
     <>
       <span ref={ripple} className="demo-ripple" aria-hidden="true" />
       <div ref={hand} className="demo-finger" aria-hidden="true" style={{ opacity: 0 }}>
-        <svg viewBox="0 0 24 24" width={SIZE} height={SIZE} fill="none" strokeLinecap="round" strokeLinejoin="round">
+        <svg ref={drawing} viewBox="0 0 24 24" width={SIZE} height={SIZE} fill="none" strokeLinecap="round" strokeLinejoin="round" style={{ display: "block", transformOrigin: `${TIP.x}px ${TIP.y}px` }}>
           {HAND.map((d) => <path key={`o${d}`} d={d} stroke="#fff" strokeWidth={4.6} />)}
           {HAND.map((d) => <path key={d} d={d} stroke="var(--flame)" strokeWidth={2.4} />)}
         </svg>

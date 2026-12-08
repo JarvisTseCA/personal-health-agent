@@ -3,7 +3,7 @@
  * demo there is none, and the screens show the user's own state (useStore in state/store.tsx).
  */
 import { createContext, useContext } from "react";
-import type { DemoFrame, DemoView } from "./types";
+import type { DemoFrame, DemoView, ProgressView } from "./types";
 
 export const DemoFrameContext = createContext<DemoFrame | null>(null);
 
@@ -15,6 +15,12 @@ export function useDemoFrame(): DemoFrame | null {
 /** What the image shows beyond the app's state; null outside a demo. */
 export function useDemoView(): DemoView | null {
   return useContext(DemoFrameContext)?.view ?? null;
+}
+
+/** What the image shows of Progress's own (its view, week, tapped day, sheet); null outside a demo, where Progress keeps its own. */
+export function useProgressImage(): ProgressView | null {
+  const view = useDemoView();
+  return view ? view.progress ?? {} : null;
 }
 
 /** True while a demo flow is on the phone (demo/DemoProvider.tsx sets it), for everything around the phone too. */

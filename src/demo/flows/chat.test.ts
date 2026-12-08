@@ -49,15 +49,15 @@ describe("Chat's demo flows", () => {
       expect(sent.view).toEqual({ chat: { input: questions[i] }, tap: "Send" });
       const html = phone(typed);
       expect(html).toContain(GREETING);
-      expect(html).toMatch(/<input id="chat-input"[^>]*value="[^"]+"/);
-      expect(html).toContain(`value="${questions[i]}"`);
+      expect(html).toMatch(/<textarea id="chat-input"[^>]*>[^<]+<\/textarea>/);
+      expect(html).toContain(`>${questions[i]}</textarea>`);
       // With something typed the Send button can be pressed.
       expect(html).toMatch(/<button type="submit" aria-label="Send">/);
       // Once sent, the question is the user's message and the box is empty again.
       const answered = first(f.id, 1);
       expect(chat(answered)[0]).toBe(`user: ${questions[i]}`);
       expect(answered.view.chat?.input).toBeUndefined();
-      expect(phone(answered)).toMatch(/<input id="chat-input"[^>]*value=""/);
+      expect(phone(answered)).toMatch(/<textarea id="chat-input"[^>]*><\/textarea>/);
     });
   });
 

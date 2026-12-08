@@ -6,6 +6,7 @@ import { getVariant } from "../../lib/activities";
 import { fmt, intensityOf } from "../../lib/met";
 import { buildAgentContext } from "../../services/context";
 import { flowsFor } from "../flows";
+import { RHYTHM } from "../rhythm";
 import { buttons, flow as build, phone, said } from "../testkit";
 import type { DemoFlow } from "../types";
 
@@ -46,6 +47,32 @@ describe("Today's demo flows", () => {
     expect(said(done)).toContain("Your week is set: 7.5 MET-hours over 6 days. Now, today.");
     expect(done.state.today.step).toBe("time-confirm");
     expect(said(done).at(-1)).toContain("Taylor");
+  });
+
+  it("a new user's first day goes through the week one day at a time, taps Friday's Off and Saturday's 45+ min, then Looks good", () => {
+    const id = "today-first-day";
+    const [question, ...rest] = flow(id).steps[1].frames;
+    // The question first, then each day marked in turn, Sunday to Saturday.
+    expect(question.view.arrive?.length).toBeGreaterThan(0);
+    const row = (day: string) => `.plan-grid [data-day="${day}"]`;
+    expect(rest.map((f) => [f.view.mark, f.view.tap, f.view.within])).toEqual([
+      [row("Sunday"), undefined, undefined],
+      [row("Monday"), undefined, undefined],
+      [row("Tuesday"), undefined, undefined],
+      [row("Wednesday"), undefined, undefined],
+      [row("Thursday"), undefined, undefined],
+      [row("Friday"), undefined, undefined],
+      [row("Friday"), "Off", row("Friday")],
+      [row("Friday"), undefined, undefined],
+      [row("Saturday"), undefined, undefined],
+      [row("Saturday"), "45+ min", row("Saturday")],
+      [row("Saturday"), undefined, undefined],
+      [undefined, "Looks good", undefined],
+    ]);
+    // Each tap shows in the next image, which stays on that day a moment.
+    expect(rest[7].state.plan[5]).toBe("off");
+    expect(rest[10].state.plan[6]).toBe("45");
+    expect(rest[5].state.plan[5]).toBe("10");
   });
 
   it("check-in and suggestion: time, place, energy, one suggestion, accepted", () => {
@@ -95,9 +122,9 @@ describe("Today's demo flows", () => {
     expect(phone(first(id, 3))).toContain("this week's trophy");
   });
 
-  it("an unplanned workout: the agent asks what it was, the user confirms, the numbers update", () => {
+  it("an unplanned workout: the agent asks what it was, the user confirms, the numbers update after confirming", () => {
     const id = "today-sync-unplanned";
-    expect(labels(id)).toEqual(["Nothing is planned yet", "Fitbit syncs: is this the workout?", "Confirmed: it's counted", "This week's numbers update"]);
+    expect(labels(id)).toEqual(["Nothing is planned yet", "Fitbit syncs: is this the workout?", "Confirmed: it was cycling", "After confirming, the week's numbers update"]);
     const asked = first(id, 1);
     expect(said(asked).at(-1)).toBe("Looks like 32 min of cycling at 6:10 pm, average heart rate 138. Right?");
     expect(asked.state.today.step).toBe("confirm");
@@ -148,6 +175,28 @@ describe("Today's demo flows", () => {
     expect(last(id, 2).state.plan[5]).toBe("off");
     expect(said(first(id, 3))).toContain("Your week is set: 7.5 MET-hours over 6 days. Now, today.");
     expect(first(id, 3).state.today.step).toBe("time-confirm");
+  });
+
+  it("a new week goes through the days one at a time too, a second each, taps Friday's Off, then Looks good", () => {
+    const [question, ...rest] = flow("today-new-week").steps[2].frames;
+    expect(question.view.mark).toBeUndefined();
+    const row = (day: string) => `.plan-grid [data-day="${day}"]`;
+    expect(rest.map((f) => [f.view.mark, f.view.tap, f.view.within])).toEqual([
+      [row("Sunday"), undefined, undefined],
+      [row("Monday"), undefined, undefined],
+      [row("Tuesday"), undefined, undefined],
+      [row("Wednesday"), undefined, undefined],
+      [row("Thursday"), undefined, undefined],
+      [row("Friday"), undefined, undefined],
+      [row("Friday"), "Off", row("Friday")],
+      [row("Friday"), undefined, undefined],
+      [row("Saturday"), undefined, undefined],
+      [undefined, "Looks good", undefined],
+    ]);
+    expect(rest.filter((f) => f.view.mark && !f.view.tap).every((f) => f.ms === RHYTHM.markAgain)).toBe(true);
+    expect(RHYTHM.markAgain).toBeLessThan(RHYTHM.mark);
+    expect(rest[5].state.plan[5]).toBe("45");
+    expect(rest[7].state.plan[5]).toBe("off");
   });
 
   it("a day off: the plan says so, and Today asks nothing and suggests nothing", () => {

@@ -1,12 +1,23 @@
+import { useLayoutEffect, useRef } from "react";
 import type { Vo2 } from "../services/context";
+import { drawIn as drawChartIn, onTheWay, useCountIn } from "./Motion";
 
 /**
  * The mission, in one card: the user's VO2 max (Fitbit's estimate) and its
  * monthly trend. VO2 max is measured in mL of oxygen per kg per minute; one
  * MET is 3.5 of those, so the same number also reads as peak METs, which
  * ties it to the MET-hours the app counts every week.
+ *
+ * `drawIn` (a demo flow asks for it): the line draws from left to right, each month's point and
+ * value come in as it reaches them, and the number follows it from the first month to this one,
+ * the way a chart in Chat draws in when it arrives. Each time it turns on, it draws again.
  */
-export function Vo2Card({ vo2, live = false }: { vo2: Vo2 | null; live?: boolean }) {
+export function Vo2Card({ vo2, live = false, drawIn = false }: { vo2: Vo2 | null; live?: boolean; drawIn?: boolean }) {
+  const chart = useRef<SVGSVGElement>(null);
+  useLayoutEffect(() => {
+    if (drawIn && chart.current) return drawChartIn(chart.current);
+  }, [drawIn]);
+  const latest = useCountIn(vo2?.latest ?? 0, vo2?.series[0]?.value ?? 0, drawIn ? "count" : undefined);
   if (!vo2) {
     return (
       <section className="vo2-card" aria-label="VO2 max">
@@ -41,16 +52,18 @@ export function Vo2Card({ vo2, live = false }: { vo2: Vo2 | null; live?: boolean
     <section className="vo2-card" aria-label="VO2 max">
       <p className="vo2-kicker">Your VO2 max</p>
       <div className="vo2-head">
-        <p className="vo2-value"><span className="num">{vo2.latest}</span><span className="vo2-unit">mL/kg/min</span></p>
+        <p className="vo2-value"><span className="num">{onTheWay(latest, vo2.latest)}</span><span className="vo2-unit">mL/kg/min</span></p>
         <p className={`vo2-trend${change > 0 ? " up" : ""}`}>{trend}</p>
       </div>
-      <svg viewBox={`0 0 ${W} ${H}`} className="vo2-chart" role="img" aria-label={`Monthly estimates: ${vo2.series.map((p) => `${p.label} ${p.value}`).join(", ")}`}>
-        {vals.length > 1 && <path d={shade} className="vo2-shade" />}
-        {vals.length > 1 && <path d={line} className="vo2-line" />}
+      <svg ref={chart} viewBox={`0 0 ${W} ${H}`} className="vo2-chart" role="img" aria-label={`Monthly estimates: ${vo2.series.map((p) => `${p.label} ${p.value}`).join(", ")}`}>
+        {vals.length > 1 && <path d={shade} className="vo2-shade" data-draw="shade" />}
+        {vals.length > 1 && <path d={line} className="vo2-line" data-draw="line" />}
         {vals.map((v, i) => (
           <g key={i} className={i === last ? "now" : undefined}>
-            <circle cx={x(i)} cy={y(v)} r={i === last ? 4.5 : 3} className="vo2-point" />
-            <text x={x(i)} y={y(v) - 9} textAnchor="middle" className="vo2-val">{v}</text>
+            <g data-draw="point">
+              <circle cx={x(i)} cy={y(v)} r={i === last ? 4.5 : 3} className="vo2-point" />
+              <text x={x(i)} y={y(v) - 9} textAnchor="middle" className="vo2-val">{v}</text>
+            </g>
             <text x={x(i)} y={H - 4} textAnchor="middle" className="vo2-month">{vo2.series[i].label}</text>
           </g>
         ))}

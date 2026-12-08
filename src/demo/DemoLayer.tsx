@@ -3,19 +3,34 @@
  * look at only. Taps, typing and the keyboard do nothing here, and the Tab key passes the phone
  * by; scrolling still works.
  *
- * Two things an image can ask for are done here, once the screens have drawn it: a button
- * tapped by the demo's finger (demo/DemoFinger.tsx), and a part of the page brought into view,
- * with a light green background that flashes twice when it is a part of the page (DemoView in demo/types.ts).
+ * Three things an image can ask for are done here, once the screens have drawn it: a button
+ * tapped by the demo's finger (demo/DemoFinger.tsx); a part of the page brought into view, with a
+ * light green background that flashes twice when it is a part of the page; and one of a list
+ * marked while the image lasts, brought into view with the same light green held steady
+ * (DemoView in demo/types.ts).
  */
 import { useEffect, useLayoutEffect, useRef, type ReactNode, type SyntheticEvent } from "react";
 import { DemoFinger } from "./DemoFinger";
 import { DemoFrameContext } from "./frame";
 import type { DemoFrame } from "./types";
 
-/** The button an image shows as tapped: the last one on the page with that text or that accessible name. */
-function buttonNamed(root: HTMLElement, name: string): HTMLElement | undefined {
-  return Array.from(root.querySelectorAll<HTMLElement>("button")).reverse()
-    .find((b) => b.textContent?.trim() === name || b.getAttribute("aria-label") === name);
+/** A button's text as it is seen: words only there for screen readers left out (the Today tab's ring). */
+function shownText(button: HTMLElement): string | undefined {
+  if (!button.querySelector(".sr-only")) return button.textContent?.trim();
+  const copy = button.cloneNode(true) as HTMLElement;
+  copy.querySelectorAll(".sr-only").forEach((n) => n.remove());
+  return copy.textContent?.trim();
+}
+
+/**
+ * The button an image shows as tapped: the last one with that text or that accessible name, in
+ * the part of the page `within` finds when it says where (DemoView in demo/types.ts).
+ */
+function buttonNamed(root: HTMLElement, name: string, within?: string): HTMLElement | undefined {
+  const where = within ? root.querySelector<HTMLElement>(within) : root;
+  if (!where) return undefined;
+  return Array.from(where.querySelectorAll<HTMLElement>("button")).reverse()
+    .find((b) => b.textContent?.trim() === name || shownText(b) === name || b.getAttribute("aria-label") === name);
 }
 
 /** What an image wants in view: the last message with a text in it, or what a selector finds. */
@@ -42,13 +57,13 @@ function bringIntoView(page: Element, target: Element) {
 
 export function DemoLayer({ frame, children }: { frame: DemoFrame; children: ReactNode }) {
   const layer = useRef<HTMLDivElement>(null);
-  const { tap, point, focus } = frame.view;
+  const { tap, within, point, focus, mark } = frame.view;
 
   /** What the finger taps in this image: a button by its name, or what `point` finds. */
   const target = () => {
     const root = layer.current;
     if (!root) return null;
-    if (tap) return buttonNamed(root, tap) ?? null;
+    if (tap) return buttonNamed(root, tap, within) ?? null;
     if (point) return root.querySelector<HTMLElement>(point);
     return null;
   };
@@ -71,6 +86,14 @@ export function DemoLayer({ frame, children }: { frame: DemoFrame; children: Rea
     return () => el.classList.remove("demo-focus", "demo-focus-round");
   }, [frame, focus]);
 
+  // One of a list marked while the image lasts: the same light green, held steady.
+  useLayoutEffect(() => {
+    const el = mark ? layer.current?.querySelector(mark) : null;
+    if (!el) return;
+    el.classList.add("demo-mark");
+    return () => el.classList.remove("demo-mark");
+  }, [frame, mark]);
+
   // Nothing in the image can be used, so the Tab key doesn't stop on it and it isn't announced as usable.
   useLayoutEffect(() => {
     layer.current?.querySelectorAll<HTMLElement>(`${CONTROLS}, [tabindex]`).forEach((el) => {
@@ -86,23 +109,23 @@ export function DemoLayer({ frame, children }: { frame: DemoFrame; children: Rea
     const page = root.querySelector(".screen");
     if (focus === "top") {
       page?.scrollTo({ top: 0, behavior: "smooth" });
-    } else if (focus) {
-      const target = inFocus(root, focus);
-      const within = target?.closest(".screen");
-      if (target && within) bringIntoView(within, target);
+    } else if (focus || mark) {
+      const target = focus ? inFocus(root, focus) : root.querySelector(mark!);
+      const around = target?.closest(".screen");
+      if (target && around) bringIntoView(around, target);
     } else if (frame.screen === "today") {
       // Today keeps its latest message in view by itself, but only when a message comes. An image
       // that asks for nothing, after one of the same conversation that moved the page, goes back there.
       page?.scrollTo({ top: page.scrollHeight, behavior: "smooth" });
     }
-    // A button shown as tapped is never left out of view.
-    const button = tap ? buttonNamed(root, tap) : undefined;
-    const around = button?.closest(".screen");
+    // A button shown as tapped is never left out of view: in its sheet, when it is in one, or in the page.
+    const button = tap ? buttonNamed(root, tap, within) : undefined;
+    const around = button?.closest(".sheet, .screen");
     if (!button || !around) return;
     const from = around.getBoundingClientRect();
     const at = button.getBoundingClientRect();
     if (at.top < from.top || at.bottom > from.bottom) bringIntoView(around, button);
-  }, [frame, focus, tap]);
+  }, [frame, focus, mark, tap, within]);
 
   return (
     <DemoFrameContext.Provider value={frame}>

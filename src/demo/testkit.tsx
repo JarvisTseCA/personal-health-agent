@@ -49,12 +49,49 @@ export function phone(frame: DemoFrame): string {
   )).replace(/&#x27;/g, "'").replace(/&quot;/g, '"').replace(/&amp;/g, "&");
 }
 
-/** What each button on the page says or is called: its text without the markup inside it, and its accessible name. */
+/**
+ * What each button on the page says or is called: its text without the markup inside it, the
+ * same text as it is seen (without words only there for screen readers), and its accessible name.
+ */
 export function buttons(html: string): string[] {
+  const text = (inner: string) => inner.replace(/<[^>]+>/g, "").trim();
   return Array.from(html.matchAll(/<button\b([^>]*)>(.*?)<\/button>/gs)).flatMap(([, attrs, inner]) => {
     const name = attrs.match(/aria-label="([^"]*)"/)?.[1];
-    return [inner.replace(/<[^>]+>/g, "").trim(), ...(name ? [name] : [])];
+    const seen = text(inner.replace(/<span class="sr-only">.*?<\/span>/gs, ""));
+    return [text(inner), ...(seen !== text(inner) ? [seen] : []), ...(name ? [name] : [])];
   });
+}
+
+/**
+ * The markup of the element a simple selector finds: a class (".plan-grid"), an attribute
+ * ('[data-day="Friday"]'), or the two with a space between (the attribute inside the class). The
+ * first one found, from its opening tag to its own closing tag; undefined when there is none.
+ */
+export function part(html: string, selector: string): string | undefined {
+  let from = 0;
+  for (const piece of selector.trim().split(/\s+/)) {
+    const pattern = piece.startsWith(".")
+      ? new RegExp(`<([a-z]+)\\b[^>]*\\bclass="[^"]*\\b${piece.slice(1)}\\b[^"]*"[^>]*>`, "g")
+      : new RegExp(`<([a-z]+)\\b[^>]*\\b${piece.slice(1, -1).replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}[^>]*>`, "g");
+    pattern.lastIndex = from;
+    const found = pattern.exec(html);
+    if (!found) return undefined;
+    from = found.index;
+    html = html.slice(0, closing(html, from, found[1]));
+  }
+  return html.slice(from);
+}
+
+/** Where the element opening at `at`, a `tag`, closes: just after its own closing tag. */
+function closing(html: string, at: number, tag: string): number {
+  const tags = new RegExp(`<(/?)${tag}\\b[^>]*>`, "g");
+  tags.lastIndex = at;
+  let depth = 0;
+  for (let t = tags.exec(html); t; t = tags.exec(html)) {
+    depth += t[1] ? -1 : 1;
+    if (depth === 0) return t.index + t[0].length;
+  }
+  return html.length;
 }
 
 /** What the agent and the user have said on Today, in order. */

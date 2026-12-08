@@ -15,7 +15,7 @@ import { DemoFrameContext } from "./frame";
 import { FLOWS, flowsFor } from "./flows";
 import { buildFlow } from "./reel";
 import { arrivalsTime, beatsOf, RHYTHM, STEP_MS, TAP_TIME, typingTime } from "./rhythm";
-import { buttons, framesOf, phone } from "./testkit";
+import { buttons, framesOf, part, phone } from "./testkit";
 
 afterEach(() => {
   vi.unstubAllGlobals();
@@ -70,13 +70,16 @@ describe("every demo flow", () => {
     }
   });
 
-  it("plays to one rhythm: a tap is the finger's glide and press, messages take their beats, anything else two seconds", () => {
+  it("plays to one rhythm: a tap is the finger's glide and press, messages take their beats, a list one by one, a flash and its pause, anything else two seconds", () => {
     for (const f of built()) {
       for (const frame of framesOf(f)) {
-        const { tap, point, arrive, chat } = frame.view;
+        const { tap, point, arrive, chat, mark, progress, focus } = frame.view;
+        const flashes = !!focus && focus !== "top" && !focus.startsWith("text:");
         if (tap) expect(frame.ms, `${f.id}: tap ${tap}`).toBe(TAP_TIME);
         else if (point) expect(frame.ms).toBe(TAP_TIME + typingTime(chat?.input ?? "") + RHYTHM.typed);
-        else expect(frame.ms, f.id).toBe(Math.max(STEP_MS, arrivalsTime(arrive ?? [])));
+        else if (mark) expect(frame.ms, `${f.id}: ${mark}`).toBe(f.id === "today-new-week" ? RHYTHM.markAgain : RHYTHM.mark);
+        else if (progress?.drawVo2 || progress?.reveal) expect(frame.ms, f.id).toBe(RHYTHM.fill);
+        else expect(frame.ms, f.id).toBe(Math.max(flashes ? RHYTHM.flash : STEP_MS, arrivalsTime(arrive ?? [])));
       }
     }
   });
@@ -115,10 +118,11 @@ describe("every demo flow", () => {
   it("taps only buttons that are on the page, and brings into view only what is there", () => {
     for (const f of built()) {
       for (const frame of framesOf(f)) {
-        const { tap, focus } = frame.view;
-        if (!tap && !focus) continue;
+        const { tap, within, focus, mark } = frame.view;
+        if (!tap && !focus && !mark) continue;
         const html = phone(frame);
-        if (tap) expect(buttons(html), `${f.id}: "${tap}"`).toContain(tap);
+        if (tap) expect(buttons(within ? part(html, within) ?? "" : html), `${f.id}: "${tap}"${within ? ` in ${within}` : ""}`).toContain(tap);
+        if (mark) expect(part(html, mark), `${f.id}: ${mark}`).toBeDefined();
         if (focus?.startsWith("text:")) expect(html, `${f.id}: ${focus}`).toContain(focus.slice(5));
         else if (focus && focus !== "top") expect(html, `${f.id}: ${focus}`).toMatch(new RegExp(`class="[^"]*\\b${focus.replace(/^\./, "")}\\b`));
       }

@@ -8,13 +8,19 @@
  *   Month  one month at a time, the latest first; the arrows step back to earlier months.
  *          Streaks and trophies on a calendar.
  * It opens on this week every time.
+ *
+ * In a demo flow, what Progress keeps of its own (the view, the week or month, the tapped day,
+ * the sheet to log a workout) comes from the flow's image instead (demo/types.ts, ProgressView).
  */
-import { useMemo, useState } from "react";
+import { useLayoutEffect, useMemo, useRef, useState, type RefObject } from "react";
 import { TimeOptions } from "../components/TimeOptions";
 import { WeekLegend } from "../components/WeekBar";
-import { Counted } from "../components/Motion";
+import { Counted, MOTION, playEntry, reducedMotion, useArrivals, useCountIn } from "../components/Motion";
+import { useProgressImage } from "../demo/frame";
+import type { ProgressView as ProgressImage } from "../demo/types";
 import { PlusIcon } from "../components/Icons";
 import { Flame, RewardCalendar, RewardKey, Trophy } from "../components/Rewards";
+import { trophyEarned } from "../lib/rewards";
 import { Vo2Card } from "../components/Vo2Card";
 import { OtherInput } from "../components/OtherInput";
 import { getFamily, getVariant } from "../lib/activities";
@@ -23,9 +29,9 @@ import { RAISE_STEP } from "../lib/goal";
 import { DAY_NAMES_LONG, fmt, fmtGoal, type SessionWithCredit } from "../lib/met";
 import { SLOT_HINT, SLOT_LABEL, SLOT_MINUTES } from "../lib/plan";
 import { useStore } from "../state/store";
-import { groupWeeks, type WeekIn } from "../lib/periods";
+import { groupWeeks, type Period, type WeekIn } from "../lib/periods";
 import { numbersFor, periodsFromNumbers } from "../services/numbers";
-import { weekStart, type PastWeek } from "../services/context";
+import { weekStart, type AgentContext, type PastWeek } from "../services/context";
 import { LogWorkoutSheet } from "./LogWorkoutSheet";
 import { goalNote } from "../lib/goalNote";
 import { sessionMeta } from "../lib/sessionMeta";
@@ -38,8 +44,29 @@ export const PROGRESS_VIEWS: { id: ProgressView; label: string }[] = [
   { id: "month", label: "Month" },
 ];
 
+/**
+ * In a demo, a step to another week or month, or between Week and Month, comes in the way a page
+ * does (Kate, 2026-12-07): a fade, the cards rising, the bars growing one after another. The demo
+ * knows each image's period, so it plays this here first; in real use the view changes at once,
+ * as before. `period` is null outside a demo.
+ */
+function useDemoPeriodEntry(period: string | null, switcher: RefObject<HTMLElement | null>) {
+  const last = useRef(period);
+  useLayoutEffect(() => {
+    const before = last.current;
+    last.current = period;
+    if (period === null || before === null || before === period) return;
+    const page = switcher.current?.nextElementSibling;
+    if (page instanceof HTMLElement) playEntry(page, { barStep: 60 });
+  }, [period, switcher]);
+}
+
 export function ProgressScreen() {
-  const [view, setView] = useState<ProgressView>("week");
+  const [own, setView] = useState<ProgressView>("week");
+  const demo = useProgressImage();
+  const view = demo ? demo.view ?? "week" : own;
+  const switcher = useRef<HTMLDivElement>(null);
+  useDemoPeriodEntry(demo ? `${view}/${demo.back ?? 0}` : null, switcher);
   return (
     <>
       <div className="screen-head">
@@ -49,7 +76,7 @@ export function ProgressScreen() {
         </div>
       </div>
       <Vo2 />
-      <div className="pg-switch" role="group" aria-label="What to show">
+      <div className="pg-switch" role="group" aria-label="What to show" ref={switcher}>
         {PROGRESS_VIEWS.map((v) => (
           <button key={v.id} aria-pressed={view === v.id} onClick={() => setView(v.id)}>{v.label}</button>
         ))}
@@ -66,7 +93,8 @@ export function ProgressPage({ view }: { view: ProgressView }) {
 
 function Vo2() {
   const { ctx, state } = useStore();
-  return <Vo2Card vo2={ctx.vo2} live={!!state.profile.fitbitLive} />;
+  const drawIn = !!useProgressImage()?.drawVo2;
+  return <Vo2Card vo2={ctx.vo2} live={!!state.profile.fitbitLive} drawIn={drawIn} />;
 }
 
 /** "‹ This week ›": the period on show, with arrows to an earlier and a later one. */
@@ -99,7 +127,9 @@ function PeriodHead({ label, sub, earlier, later, unit }: {
 function WeekView() {
   const { ctx } = useStore();
   // 0 is this week, 1 the week before, and so on, as far back as there are weeks.
-  const [back, setBack] = useState(0);
+  const [own, setBack] = useState(0);
+  const demo = useProgressImage();
+  const back = demo ? demo.back ?? 0 : own;
   const oldest = ctx.past.length;
   const step = Math.min(back, oldest);
   const week = step > 0 ? ctx.past[ctx.past.length - step] : null;
@@ -152,7 +182,10 @@ function DayBars({ days, picked, onPick }: { days: DayBar[]; picked: number | nu
         const total = d.done + d.left + d.upcoming;
         // Done so far on past days and today; what's planned on the days to come.
         // A day off has no value above it.
-        const value = rest ? "" : fmt(d.upcoming > 0 ? d.upcoming : d.done);
+        const value = d.upcoming > 0 ? d.upcoming : d.done;
+        // Each part's share of the bar. All three are always there, so when a workout comes in the
+        // parts move to their new sizes: today's amber gives way to green instead of swapping.
+        const share = (part: number) => `${total > 0 ? (part / total) * 100 : 0}%`;
         return (
           <button
             key={i}
@@ -162,13 +195,13 @@ function DayBars({ days, picked, onPick }: { days: DayBar[]; picked: number | nu
             onClick={() => onPick(picked === i ? null : i)}
           >
             <span className="day-plot" aria-hidden="true">
-              <span className={`day-val${d.upcoming > 0 ? " muted" : ""}`}>{value}</span>
+              {rest ? <span className="day-val" /> : <Counted className={`day-val num${d.upcoming > 0 ? " muted" : ""}`} value={value} format={fmt} />}
               <span className="day-stack" style={{ height: rest ? 3 : Math.max(3, (total / top) * TALL) }}>
                 {!rest && (
                   <>
-                    {d.upcoming > 0 && <span className="wb-upcoming" style={{ height: `${(d.upcoming / total) * 100}%` }} />}
-                    {d.left > 0 && <span className="wb-left" style={{ height: `${(d.left / total) * 100}%` }} />}
-                    {d.done > 0 && <span className="wb-done" style={{ height: `${(d.done / total) * 100}%` }} />}
+                    <span className="wb-upcoming" style={{ height: share(d.upcoming) }} />
+                    <span className="wb-left" style={{ height: share(d.left) }} />
+                    <span className="wb-done" style={{ height: share(d.done) }} />
                   </>
                 )}
               </span>
@@ -181,20 +214,23 @@ function DayBars({ days, picked, onPick }: { days: DayBar[]; picked: number | nu
   );
 }
 
-/** The workouts of one day, as the list under the bars shows them. */
+/** The workouts of one day, as the list under the bars shows them. One added while the day is open floats in. */
 function Workouts({ sessions }: { sessions: SessionWithCredit[] }) {
+  const arrived = useArrivals(sessions.map((s) => s.id));
   return (
     <>
       {sessions.map((s) => {
         const { family, variant } = getVariant(s.variantId);
         return (
-          <div className="item" key={s.id}>
+          <div key={s.id} className={arrived(s.id) ? "arrive-group" : undefined} style={{ display: "contents" }}>
+          <div className="item">
             <span className="dot" style={{ background: family.color }} />
             <div className="what">
               <b>{s.customName ?? family.name}</b> {s.durationMin} min
               <div className="meta">{sessionMeta(s, variant.label, variant.met)}</div>
             </div>
             <span className="credit">{s.credit > 0 ? `+${fmt(s.credit)}` : "light"}</span>
+          </div>
           </div>
         );
       })}
@@ -219,9 +255,12 @@ function ThisWeek() {
   const { state, ctx, dispatch } = useStore();
   const t = state.todayIndex;
   const { streak } = ctx;
-  const [picked, setPicked] = useState<number | null>(null);
+  const demo = useProgressImage();
+  const [ownPicked, setPicked] = useState<number | null>(null);
+  const picked = demo ? demo.picked ?? null : ownPicked;
   const [editing, setEditing] = useState(false);
-  const [log, setLog] = useState(false);
+  const [ownLog, setLog] = useState(false);
+  const log = demo ? !!demo.log : ownLog;
   const [hint, setHint] = useState<string | null>(null);
   const reached = ctx.week.done + 1e-9 >= ctx.goal;
 
@@ -273,8 +312,12 @@ function ThisWeek() {
         <div className={`pg-reward${reached ? " won" : ""}`}>
           <Trophy size={30} earned={reached} />
           <div>
-            <b>{reached ? "This week's trophy is yours" : `${fmt(ctx.left)} MET-hours to this week's trophy`}</b>
-            <span className="xs muted">{reached ? `${ctx.trophies} ${ctx.trophies === 1 ? "trophy" : "trophies"} so far` : `${Math.round((ctx.week.done / ctx.goal) * 100)}% done · ${ctx.trophies} ${ctx.trophies === 1 ? "trophy" : "trophies"} so far`}</span>
+            {/* The numbers count to their new values; the count of trophies keeps its place, so it counts up when the trophy comes. */}
+            <b>{reached ? "This week's trophy is yours" : <><Counted className="num" value={ctx.left} format={fmt} /> MET-hours to this week's trophy</>}</b>
+            <span className="xs muted">
+              {!reached && <><Counted className="num" value={Math.round((ctx.week.done / ctx.goal) * 100)} />% done · </>}
+              <Counted className="num" value={ctx.trophies} /> {ctx.trophies === 1 ? "trophy" : "trophies"} so far
+            </span>
           </div>
         </div>
         <div className="pg-reward">
@@ -313,7 +356,7 @@ function ThisWeekDay({ day }: { day: number }) {
     ? <span className="muted">Off</span>
     : SLOT_MINUTES[slot] === 0 && ctx.targets[day] === 0 && ctx.week.doneByDay[day] === 0
       ? <span className="muted">Desk moves</span>
-      : <><span className="num">{fmt(ctx.week.doneByDay[day])}</span><span className="muted"> of {fmt(ctx.targets[day])}</span></>;
+      : <><Counted className="num" value={ctx.week.doneByDay[day]} format={fmt} /><span className="muted"> of {fmt(ctx.targets[day])}</span></>;
   const plan = state.planSource[day] === "calendar" ? `${SLOT_MINUTES[slot]} min, changed on your calendar` : SLOT_HINT[slot];
 
   return (
@@ -322,9 +365,9 @@ function ThisWeekDay({ day }: { day: number }) {
         <span className="day-name">{name}</span>
         <span className="day-target small">{amount}</span>
       </div>
-      {here.length > 0 ? <Workouts sessions={here} /> : (
-        <p className="xs muted">{day < t ? (slot === "off" ? "A day off." : "No workout this day.") : plan}</p>
-      )}
+      {/* The list is there even while empty, so a workout logged for this day floats in. */}
+      <Workouts sessions={here} />
+      {here.length === 0 && <p className="xs muted">{day < t ? (slot === "off" ? "A day off." : "No workout this day.") : plan}</p>}
     </div>
   );
 }
@@ -360,7 +403,9 @@ function PlanEditor({ onTyped, hint }: { onTyped: (text: string) => void; hint: 
 
 /** An earlier week: its total, a bar per day, and the recap. The week just before this one also has the goal offer. */
 function PastWeekView({ week, newest }: { week: PastWeek; newest: boolean }) {
-  const [picked, setPicked] = useState<number | null>(null);
+  const demo = useProgressImage();
+  const [ownPicked, setPicked] = useState<number | null>(null);
+  const picked = demo ? demo.picked ?? null : ownPicked;
   const { totals } = week;
   const days: DayBar[] = totals.doneByDay.map((done, i) => ({
     label: DAY_NAMES_LONG[i].slice(0, 2), done, left: 0, upcoming: 0, off: week.plan[i] === "off", today: false,
@@ -472,17 +517,23 @@ function GoalOffer() {
  */
 function MonthView() {
   const { ctx } = useStore();
-  const [back, setBack] = useState(0);
-  const months = useMemo(
-    () => {
-      // With the backend, the months come added up already; otherwise they are added up here.
-      const fromBackend = numbersFor(ctx.state);
-      if (fromBackend) return periodsFromNumbers(ctx.past, fromBackend);
-      return groupWeeks(ctx.past.map((w): WeekIn => ({ start: w.start, label: w.label, done: w.totals.done, goal: w.goal, active: w.totals.activeByDay, signIns: w.signIns, plan: w.plan, trophy: w.trophy })), weekStart(0));
-    },
-    [ctx.past, ctx.state],
-  );
-  if (!months.length) {
+  const [own, setBack] = useState(0);
+  const demo = useProgressImage();
+  const back = demo ? demo.back ?? 0 : own;
+  const months = useMemo(() => monthsOf(ctx), [ctx]);
+  // Newest first.
+  const step = Math.min(back, months.length - 1);
+  const p = months.length ? months[step] : null;
+
+  // In a demo the calendar can fill in (ProgressView.reveal), each number counting up with what it counts.
+  const reveal = demo?.reveal;
+  const card = useRef<HTMLDivElement>(null);
+  const pace = revealPace(p?.weeks ?? []);
+  useCalendarReveal(card, reveal, pace);
+  const best = useCountIn(p?.bestStreak ?? 0, 0, reveal === "flames" ? "count" : undefined, { ms: pace.flames.span });
+  const won = useCountIn(p?.trophies ?? 0, 0, reveal === "flames" ? "before" : reveal === "trophies" ? "count" : undefined, { ms: pace.trophies.span });
+
+  if (!p) {
     return (
       <div className="pg-page">
         <PeriodHead unit="month" label="Month by month" />
@@ -491,9 +542,6 @@ function MonthView() {
     );
   }
 
-  // Newest first.
-  const step = Math.min(back, months.length - 1);
-  const p = months[step];
   const ordered = [...p.weeks].sort((a, b) => a.start.getTime() - b.start.getTime());
 
   return (
@@ -505,14 +553,14 @@ function MonthView() {
         earlier={step < months.length - 1 ? () => setBack(step + 1) : undefined}
         later={step > 0 ? () => setBack(step - 1) : undefined}
       />
-      <div className="pg-cal-card">
+      <div className="pg-cal-card" ref={card}>
         <div className="week-list-head">
           <b>{p.label}{p.partial && <span className="muted" style={{ fontWeight: 400 }}> · so far</span>}</b>
           <span className="small"><span className="num">{fmt(p.done)}</span><span className="muted"> MET-hours</span></span>
         </div>
         <div className="month-stats">
-          <span><Trophy size={18} earned={p.trophies > 0} /><b className="num">{p.trophies}</b> {p.trophies === 1 ? "trophy" : "trophies"}</span>
-          <span><Flame size={18} />Best streak <b className="num">{p.bestStreak}</b> {p.bestStreak === 1 ? "day" : "days"}</span>
+          <span><Trophy size={18} earned={p.trophies > 0} /><b className="num">{Math.round(won)}</b> {p.trophies === 1 ? "trophy" : "trophies"}</span>
+          <span><Flame size={18} />Best streak <b className="num">{Math.round(best)}</b> {p.bestStreak === 1 ? "day" : "days"}</span>
           <span className="muted">{p.signInDays} days with the app · {p.activeDays} active</span>
         </div>
         <RewardCalendar weeks={ordered} month={{ year: p.year, month: p.month }} />
@@ -520,6 +568,67 @@ function MonthView() {
       <RewardKey />
     </div>
   );
+}
+
+/**
+ * The months Month steps through, newest first: with the backend, added up there; otherwise
+ * added up here from the past weeks.
+ */
+export function monthsOf(ctx: AgentContext): Period[] {
+  const fromBackend = numbersFor(ctx.state);
+  if (fromBackend) return periodsFromNumbers(ctx.past, fromBackend);
+  return groupWeeks(ctx.past.map((w): WeekIn => ({ start: w.start, label: w.label, done: w.totals.done, goal: w.goal, active: w.totals.activeByDay, signIns: w.signIns, plan: w.plan, trophy: w.trophy })), weekStart(0));
+}
+
+/** How a demo's month calendar fills in: each flame, then each trophy, this long after the one before, all in `span`. */
+interface RevealPace {
+  flames: { step: number; span: number };
+  trophies: { step: number; span: number };
+}
+
+/** The pace for a month's weeks: the flames together take about as long as a chart's line, the trophies a beat each. */
+function revealPace(weeks: WeekIn[]): RevealPace {
+  const flames = weeks.reduce((n, w) => n + w.signIns.filter(Boolean).length, 0);
+  const trophies = weeks.filter((w) => w.trophy ?? trophyEarned(w.done, w.goal)).length;
+  const flameStep = Math.min(60, MOTION.draw / Math.max(1, flames));
+  const trophyStep = 350;
+  return {
+    flames: { step: flameStep, span: Math.max(1, flames) * flameStep },
+    trophies: { step: trophyStep, span: Math.max(0, trophies - 1) * trophyStep + POP_MS },
+  };
+}
+
+/** A trophy pops in: the app's own pop (styles.css, pop-in). */
+const POP_MS = 460;
+const POP_EASE = "cubic-bezier(.2,1.4,.4,1)";
+
+/**
+ * A demo's month calendar filling in (Kate, 2026-12-07): "flames", the flame of each day the app
+ * was opened comes in one after another while the trophies wait; "trophies", the trophy at the end
+ * of each week that reached its goal pops in, one after another. Nothing moves outside a demo or
+ * with reduced motion.
+ */
+function useCalendarReveal(card: RefObject<HTMLElement | null>, reveal: ProgressImage["reveal"], pace: RevealPace) {
+  useLayoutEffect(() => {
+    const el = card.current;
+    if (!reveal || !el || reducedMotion() || typeof el.animate !== "function") return;
+    const running: Animation[] = [];
+    const trophies = el.querySelectorAll<SVGElement>(".rcal-total .trophy");
+    if (reveal === "flames") {
+      el.querySelectorAll<SVGElement>(".rcal-day .flame").forEach((f, i) => {
+        running.push(f.animate([{ opacity: 0, transform: "scale(.5)" }, { opacity: 1, transform: "none" }], { duration: 280, delay: MOTION.drawAfter + i * pace.flames.step, easing: "ease-out", fill: "backwards" }));
+      });
+      // The trophies wait for their own turn.
+      trophies.forEach((t) => running.push(t.animate([{ opacity: 0 }, { opacity: 0 }], { duration: 60_000, fill: "both" })));
+    } else {
+      trophies.forEach((t, i) => {
+        running.push(t.animate([{ opacity: 0, transform: "scale(.4) rotate(-12deg)" }, { opacity: 1, transform: "none" }], { duration: POP_MS, delay: MOTION.drawAfter + i * pace.trophies.step, easing: POP_EASE, fill: "backwards" }));
+      });
+    }
+    return () => running.forEach((a) => a.cancel());
+    // The pace belongs to the month on show, which a reveal doesn't change.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [card, reveal]);
 }
 
 function RewardRules() {

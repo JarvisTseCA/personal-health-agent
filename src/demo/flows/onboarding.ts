@@ -29,6 +29,7 @@ const finished = (profile: UserProfile): Action => ({ type: "completeOnboarding"
 const firstVisit: FlowScript = {
   id: "onboarding-first-visit",
   page: "onboarding",
+  group: "start",
   title: "A new user's first visit",
   user: "fresh",
   day: 3,
@@ -53,6 +54,7 @@ const firstVisit: FlowScript = {
 const healthCondition: FlowScript = {
   id: "onboarding-health-condition",
   page: "onboarding",
+  group: "start",
   title: "What a health condition changes",
   user: "fresh",
   day: 3,

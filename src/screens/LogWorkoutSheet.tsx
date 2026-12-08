@@ -3,17 +3,28 @@ import { Sheet } from "../components/Sheet";
 import { getFamily, PICKABLE } from "../lib/activities";
 import { creditFor, DAY_NAMES, fmt, intensityOf } from "../lib/met";
 import { newId, useStore } from "../state/store";
+import { useProgressImage } from "../demo/frame";
 
+/**
+ * "Log a workout Fitbit missed", from Progress. In a demo flow, what is picked so far comes from
+ * the flow's image (ProgressView in demo/types.ts); anything it leaves out is as the sheet opens.
+ */
 export function LogWorkoutSheet({ onClose }: { onClose: () => void }) {
   const { state, dispatch } = useStore();
+  const shown = useProgressImage()?.log;
   const enjoyed = state.profile.enjoyed;
   const ordered = [...enjoyed.map(getFamily), ...PICKABLE.filter((f) => !enjoyed.includes(f.id))];
-  const [familyId, setFamilyId] = useState(ordered[0]?.id ?? "cycling");
+  const [ownFamily, setFamilyId] = useState(ordered[0]?.id ?? "cycling");
+  const familyId = shown?.family ?? ownFamily;
   const family = getFamily(familyId);
-  const [variantId, setVariantId] = useState(family.variants[0].id);
+  const [ownVariant, setVariantId] = useState(family.variants[0].id);
+  // A family picked in a demo comes with its first kind, as a tap on it does.
+  const variantId = shown?.family ? family.variants[0].id : ownVariant;
   const variant = family.variants.find((v) => v.id === variantId) ?? family.variants[0];
-  const [duration, setDuration] = useState(30);
-  const [day, setDay] = useState(state.todayIndex);
+  const [ownDuration, setDuration] = useState(30);
+  const duration = shown?.minutes ?? ownDuration;
+  const [ownDay, setDay] = useState(state.todayIndex);
+  const day = shown?.day ?? ownDay;
 
   const credit = creditFor(variant.met, duration);
   const intensity = intensityOf(variant.met);

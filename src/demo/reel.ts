@@ -95,6 +95,12 @@ export { ENERGY_LABEL, PLACE_LABEL };
 export interface Shot {
   focus?: string;
   ms?: number;
+  /**
+   * An earlier state of the flow, shown instead of the one now: a page as it was before the latest
+   * steps, so that in the next image its numbers count to the new ones (Kate, 2026-12-07: back on
+   * Progress after a sync, the numbers are the old ones first). Nothing arrives in such an image.
+   */
+  was?: AppState;
 }
 
 /** The same state with every message sent at the one fixed moment. One copy per state, so images of one state share it. */
@@ -141,9 +147,17 @@ export class Reel {
 
   /** A new step of the chart, with the phone as it is now as its first image. */
   step(label: string, shot: Shot = {}, view: DemoView = {}): this {
+    return this.begin(label).shot(shot, view);
+  }
+
+  /**
+   * A new step of the chart whose first image is the next one made: a tap, when the step opens
+   * with the finger on its way to another page's tab.
+   */
+  begin(label: string): this {
     this.frames = [];
     this.steps.push({ label, frames: this.frames });
-    return this.shot(shot, view);
+    return this;
   }
 
   /** The messages that come in an image of the page on screen now; they count as seen from then on. */
@@ -163,19 +177,32 @@ export class Reel {
     return [];
   }
 
-  /** One more image of the phone as it is now. */
-  shot({ focus, ms }: Shot = {}, view: DemoView = {}): this {
+  /**
+   * One more image of the phone as it is now. It stays for its messages' beats, or two seconds
+   * (when a part of the page flashes, for the flash and a pause); an image that marks one of a
+   * list, for its moment in the list; one where a part of the page fills in, for that and a pause.
+   */
+  shot({ focus, ms, was }: Shot = {}, view: DemoView = {}): this {
     if (!this.frames) throw new Error("An image belongs to a step: call step() first.");
     const { arrive: _unused, ...rest } = view;
-    const arrive = this.arriving();
-    this.frames.push({ screen: this.screen, state: pin(this.state), view: { ...(focus ? { focus } : {}), ...rest, ...(arrive.length ? { arrive } : {}) }, ms: ms ?? Math.max(STEP_MS, arrivalsTime(arrive)) });
+    const arrive = was ? [] : this.arriving();
+    const fills = !!(view.progress?.drawVo2 || view.progress?.reveal);
+    const flashes = !!focus && focus !== "top" && !focus.startsWith("text:");
+    const time = ms ?? (view.mark && !view.tap ? RHYTHM.mark : fills ? RHYTHM.fill : Math.max(flashes ? RHYTHM.flash : STEP_MS, arrivalsTime(arrive)));
+    this.frames.push({ screen: this.screen, state: pin(was ?? this.state), view: { ...(focus ? { focus } : {}), ...rest, ...(arrive.length ? { arrive } : {}) }, ms: time });
     return this;
   }
 
-  /** The button that leads on, tapped: the finger glides to it and presses. */
-  tap(button: string): this {
-    const { point: _point, ...before } = this.frames?.at(-1)?.view ?? {};
-    return this.shot({ ms: TAP_MS }, { ...before, tap: button });
+  /**
+   * The button that leads on, tapped: the finger glides to it and presses. The image is the one
+   * before as it was, with `also` added: where the button is (`within`), or what a page keeps of
+   * its own by now (the Progress sheet's picks so far). The part of a list marked before stays
+   * marked only when the button is in it.
+   */
+  tap(button: string, also: DemoView = {}): this {
+    const { point: _point, within: _within, mark, ...before } = this.frames?.at(-1)?.view ?? {};
+    const keep = mark && also.within === mark ? { mark } : {};
+    return this.shot({ ms: TAP_MS }, { ...before, ...keep, ...also, tap: button });
   }
 
   /**
@@ -210,8 +237,8 @@ export class Reel {
 export interface FlowScript {
   id: string;
   page: DemoPage;
-  /** The group it is listed in on a page with groups (demo/pages.ts) */
-  group?: FlowGroup;
+  /** The group it is listed in on its page (demo/pages.ts) */
+  group: FlowGroup;
   title: string;
   user: string;
   day: number;

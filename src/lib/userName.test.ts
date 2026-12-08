@@ -1,12 +1,12 @@
 /**
- * The user's name (lib/userName.ts): how a typed name is kept, how a greeting starts, and
+ * The user's name (lib/userName.ts): how a typed name is kept, and
  * where the name comes from in the store: nobody is "Alex" by default any more, a demo
  * persona brings its own name, and "Fresh start" has none.
  */
 import { describe, expect, it } from "vitest";
 import { PERSONAS, personaUserName } from "../data/mockFitbit";
 import { initialState, personaProfile, reducer } from "../state/store";
-import { cleanName, hi, NAME_MAX } from "./userName";
+import { cleanName, NAME_MAX } from "./userName";
 
 describe("a typed name", () => {
   it("is kept without the space around it, with one space between its words", () => {
@@ -18,15 +18,6 @@ describe("a typed name", () => {
 
   it("is cut at the longest name the app keeps", () => {
     expect(cleanName("x".repeat(NAME_MAX + 10))).toHaveLength(NAME_MAX);
-  });
-});
-
-describe("a greeting", () => {
-  it("uses the name when there is one, and none when there isn't", () => {
-    expect(hi("Kate")).toBe("Hi Kate.");
-    expect(hi("")).toBe("Hi.");
-    expect(hi("  ")).toBe("Hi.");
-    expect(hi(undefined)).toBe("Hi.");
   });
 });
 

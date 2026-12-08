@@ -519,9 +519,9 @@ input[type="range"] { width: 100%; accent-color: var(--ink); height: 32px; }
 .vo2-chip { flex: none; font-family: var(--font-display); font-weight: 800; font-size: 10px; letter-spacing: .02em; color: #fff; background: var(--good); border-radius: 6px; padding: 3px 4px; }
 .clin-note { border-radius: 12px; padding: 10px 12px; background: var(--wash); font-size: var(--t-sm); }
 
-/* "This agent is a machine learning model…": top of every conversation */
+/* "AI can make mistakes…": top of every conversation */
 .ai-notice { display: flex; gap: 8px; align-items: flex-start; margin: 0 0 6px; padding: 8px 10px; border-radius: 12px; background: var(--wash); font-size: var(--t-xs); color: var(--ink-2); line-height: 1.35; }
-.ai-badge { flex: none; font-family: var(--font-display); font-weight: 800; font-size: 10px; color: #fff; background: var(--ink-2); border-radius: 5px; padding: 2px 4px; margin-top: 1px; }
+.ai-badge { flex: none; display: grid; place-items: center; width: 16px; height: 16px; font-family: var(--font-display); font-weight: 800; font-size: 11px; line-height: 1; color: #fff; background: var(--ink-2); border-radius: 50%; margin-top: 1px; }
 
 .feed { display: flex; flex-direction: column; gap: 10px; margin-top: 20px; }
 .feed .msg { font-size: var(--t-sm); }

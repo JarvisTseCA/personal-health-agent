@@ -19,6 +19,7 @@ import { ALL_FROM_PLAN, SLOT_LABEL, SLOT_MINUTES, type DaySlot } from "../lib/pl
 import { afterDecline, DECLINE_LABEL, shorterMinutes, suggest, type DeclineReason, type Energy, type Place, type Suggestion } from "../lib/suggest";
 import { matchActivity, parseEnergy, parseMinutes, parsePlace, parsePlanChanges, parseReason, parseYesNo } from "../lib/freeText";
 import { appDate, clampGoal } from "../lib/goalNote";
+import { addressed, DAY_OFF_OPENER, pickIndex, TODAY_OPENERS, TROPHY_OPENER } from "../lib/greetings";
 import { SCRIPTED_REPLIES } from "../services/mockResponses";
 import type { BackendSuggestion } from "../services/backend";
 import { buildAgentContext, buildSuggestInput, creditOf, equipmentAt, ownContext } from "../services/context";
@@ -30,12 +31,29 @@ import { suggestSourceOf } from "./suggestSource";
 let seq = 0;
 /** Set while a step is run again from a mark, so it makes the ids it made the first time. */
 let replayed: number | null = null;
+/** Set while a step is run from a mark, so what it leaves to chance comes out the same each time. */
+let dice: (() => number) | null = null;
+/** 0 up to 1: what a step leaves to chance, such as which opening line to say. */
+const chance = () => (dice ? dice() : Math.random());
+
+/** Numbers that look random and follow from `seed` alone (mulberry32). */
+function seeded(seed: number): () => number {
+  let a = seed >>> 0;
+  return () => {
+    a = (a + 0x6d2b79f5) >>> 0;
+    let t = a;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
 export const newId = (prefix: string) => `${prefix}-${(replayed ?? Date.now()).toString(36)}-${(seq++).toString(36)}`;
 
 /**
  * With the backend, a step runs twice: once to see what it changes (that is what the backend
  * is told), and once more when the backend's new numbers are in. Both runs start from the
- * same mark, so the workout the backend was told about and the one the app keeps have one id.
+ * same mark, so the workout the backend was told about and the one the app keeps have one id,
+ * and the opening line picked at random is the same line in both.
  */
 export interface IdsMark {
   seq: number;
@@ -45,10 +63,12 @@ export const idsMark = (): IdsMark => ({ seq, stamp: Date.now() });
 export function withIds<T>(mark: IdsMark, run: () => T): T {
   seq = mark.seq;
   replayed = mark.stamp;
+  dice = seeded(mark.stamp + mark.seq * 7919);
   try {
     return run();
   } finally {
     replayed = null;
+    dice = null;
   }
 }
 
@@ -75,12 +95,15 @@ export function openedToday(state: Pick<AppState, "todayIndex" | "signIns">): bo
 }
 
 /**
- * A fresh check-in for the current demo day. Opening the app counts toward
- * the streak, so the coach greets the run when there is one. A new run after
- * a missed day just gets "welcome back": no mention of the old one.
+ * A fresh check-in for the current demo day. Opening the app counts toward the streak.
+ *
+ * The agent opens with one short line, by name, and the time planned for today:
+ *   "Ready to move today, Alex? Your plan has 10 min for today. Keep as is, or try something different?"
+ * The line is one of ten, picked at random, and not the one this conversation opened with before
+ * (lib/greetings.ts). The streak, the week so far and today's target are on the cards above the
+ * conversation, so the opener leaves them out. A day off, and a week whose trophy is earned, have
+ * a fixed line each.
  */
-/** What Today says on a day off. */
-export const OFF_DAY_LINE = "Today is a day off, so there's no target and nothing to log. Rest up; see you tomorrow.";
 
 export function startDay(state: AppState): AppState {
   const first = firstOpenOfWeek(state);
@@ -98,21 +121,19 @@ export function startDay(state: AppState): AppState {
   if (unstarted && (st.weekSetup || (st.onboarded && first && !st.weekPlanned))) return startSetup({ ...st, weekSetup: true }, recap);
   if (st.weekSetup) return startDay({ ...state, weekSetup: undefined });
   const off = st.plan[st.todayIndex] === "off";
-  const n = ctx.streak.current;
-  const hello = n >= 2 ? `Day ${n} in a row. ` : "Welcome back. ";
+  const name = st.profile.name;
   let opener: string;
   if (off) {
     // A day off is a day off: no suggestion and nothing to log. The plan is changed on Progress.
-    opener = ctx.trophy
-      ? `${hello}You've already earned this week's trophy, and today is a day off. Rest up; see you tomorrow.`
-      : `${hello}${OFF_DAY_LINE}`;
+    opener = addressed(DAY_OFF_OPENER, name);
+  } else if (ctx.trophy) {
+    opener = `${addressed(TROPHY_OPENER, name)} ${timeConfirmQuestion(st)}`;
   } else {
-    const status = ctx.trophy
-      ? "You've already earned this week's trophy, so anything today is a bonus."
-      : `You're at ${fmt(ctx.week.done)} of ${fmtGoal(ctx.goal)} MET-hours this week. Today's target is ${fmt(ctx.todayTarget)}.` +
-        // Each day's target stays within its planned time (dailyTargets), so a plan with too little time leaves some over.
-        (ctx.unplanned > 0.05 ? ` Your plan doesn't have time for ${fmt(ctx.unplanned)} of this week's MET-hours.` : "");
-    opener = `${hello}${status} ${timeConfirmQuestion(st)}`;
+    const lines = TODAY_OPENERS.map((line) => addressed(line, name));
+    // Not the line this conversation opened with before: starting the check-in over, or a new day, brings another.
+    const said = st.today.entries.filter((e) => e.role === "agent").map((e) => e.text);
+    const pick = pickIndex(lines.length, chance(), (i) => said.some((text) => text.startsWith(lines[i])));
+    opener = `${lines[pick]} ${timeConfirmQuestion(st)}`;
   }
   const entries = [agent(opener)];
   return {
@@ -189,18 +210,19 @@ export function plannedMinutes(state: AppState): number {
 
 /**
  * The check-in doesn't ask "how much time do you have?". It confirms the time
- * the user already gave, says where it came from, and invites more:
- *   "Your weekly plan has 30 min for today. Keep it, or do you want to exercise more or less?"
- * The two buttons say what they do: "Keep 30 min" and "Pick a different time".
+ * the user already gave, says where it came from, and asks whether to keep it:
+ *   "Your plan has 30 min for today. Keep as is, or try something different?"
+ * The two buttons answer that: "Keep 30 min" and "Pick a different time".
  */
 export function timeConfirmQuestion(state: AppState): string {
   const m = plannedMinutes(state);
   const fromCalendar = state.planSource?.[state.todayIndex] === "calendar";
-  if (m === 0) return "Your weekly plan has no exercise time today, just desk moves. Keep it, or do you want to exercise more?";
-  const has = fromCalendar
-    ? `You changed today's exercise block on your calendar to ${m} min.`
-    : `Your weekly plan has ${m} min for today.`;
-  return `${has} Keep it, or do you want to exercise more or less?`;
+  const has = m === 0
+    ? "Your plan has no exercise time today, just desk moves."
+    : fromCalendar
+      ? `You changed today's block on your calendar to ${m} min.`
+      : `Your plan has ${m} min for today.`;
+  return `${has} Keep as is, or try something different?`;
 }
 
 /** The button that keeps today's planned time: "Keep 30 min", or "Keep desk moves" on a 0-min day. */

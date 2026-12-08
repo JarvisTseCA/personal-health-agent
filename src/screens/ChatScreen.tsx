@@ -3,8 +3,7 @@ import { AiNotice } from "../components/AiNotice";
 import { ChatChartView } from "../components/ChatChart";
 import { SendIcon } from "../components/Icons";
 import { UserMessage } from "../components/UserMessage";
-import { fmt, fmtGoal } from "../lib/met";
-import { hi } from "../lib/userName";
+import { addressed, CHAT_GREETINGS, pickIndex } from "../lib/greetings";
 import { agentFor, NO_REPLY } from "../services/agent";
 import { openConfirmation, typedAnswer } from "../services/chatChanges";
 import { answerToOffer, openSyncOffer, type OpenSyncOffer } from "../services/chatCharts";
@@ -13,8 +12,12 @@ import { newId, useFitbitSync, useStore } from "../state/store";
 import { clinicianTurnKind } from "../services/clinicianChat";
 import type { ChatMessage } from "../state/types";
 
+/** The greeting Chat opened with last time, so opening it again brings another one. */
+let lastGreeting: number | null = null;
+
 /**
  * Chat: free-form questions to the same agent as Today, answered with the user's own numbers.
+ * It opens with one of ten short greetings, by name, picked when the tab opens and kept while it stays open.
  * With the backend the answer comes from there (two checks, then a model writes); without it,
  * from the app's own script (services/agent.ts).
  *
@@ -34,10 +37,14 @@ export function ChatScreen() {
   /** What the Sync Fitbit button on Today does. */
   const syncFitbit = useFitbitSync();
 
+  const [hello] = useState(() => pickIndex(CHAT_GREETINGS.length, Math.random(), (i) => i === lastGreeting));
+  useEffect(() => {
+    lastGreeting = hello;
+  }, [hello]);
   const greeting: ChatMessage = {
     id: "greeting",
     role: "agent",
-    text: `${hi(state.profile.name)} You're at ${fmt(ctx.week.done)} of ${fmtGoal(ctx.goal)} MET-hours this week${ctx.vo2 ? `, and your VO2 max is ${ctx.vo2.latest}` : ""}. Ask me anything: what counts, what VO2 max is, or how trophies work.${state.clinician.entries.length ? " I also have the feedback you shared from your clinician." : " After a visit, you can tell me what your clinician said."}`,
+    text: addressed(CHAT_GREETINGS[hello], state.profile.name),
     suggestions: starterSuggestions(ctx),
   };
   const messages = [greeting, ...state.chat];

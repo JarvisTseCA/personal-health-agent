@@ -7,6 +7,9 @@ import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { WeekBars, WeekLegend } from "../components/WeekBar";
 import { SettingsIcon } from "../components/Icons";
 import { AiNotice } from "../components/AiNotice";
+import { Counted, useArrivals } from "../components/Motion";
+import { useDemoView } from "../demo/frame";
+import { useDemoReveal } from "../demo/reveal";
 import { Flame, Trophy } from "../components/Rewards";
 import { VideoCard } from "../components/VideoCard";
 import { getFamily, getVariant } from "../lib/activities";
@@ -179,6 +182,15 @@ export function TodayScreen({ go, openPrefs }: { go: (s: Screen) => void; openPr
   const basedOn = basedOnLine(state);
   const demo = state.profile.fitbitLive ? "" : " (demo)";
   const t = state.today;
+  /** Messages that come while Today is open float in; the ones already there stay still. */
+  const arrived = useArrivals(t.entries.map((e) => e.id));
+  /** In a demo flow, the image's messages play in one by one, and what follows them waits. */
+  const reveal = useDemoReveal();
+  const demoFocus = useDemoView()?.focus;
+  useEffect(() => {
+    // Each beat keeps the latest in view, unless the image brings something else into view.
+    if (reveal.beat && !demoFocus) end.current?.scrollIntoView({ behavior: "smooth", block: "end" });
+  }, [reveal.beat, demoFocus]);
   const end = useRef<HTMLDivElement>(null);
   /** The answer whose actions row is open */
   const [selected, setSelected] = useState<string | null>(null);
@@ -248,11 +260,11 @@ export function TodayScreen({ go, openPrefs }: { go: (s: Screen) => void; openPr
         <div className="reward-strip">
           <button className="reward-stat" onClick={() => go("progress")} aria-label={`${ctx.streak.current} ${ctx.streak.current === 1 ? "day" : "days"} in a row. Open Progress`}>
             <Flame size={22} />
-            <span><b className="num">{ctx.streak.current}</b><small>{ctx.streak.current === 1 ? "day" : "days"} in a row</small></span>
+            <span><Counted as="b" className="num" value={ctx.streak.current} /><small>{ctx.streak.current === 1 ? "day" : "days"} in a row</small></span>
           </button>
           <button className="reward-stat" onClick={() => go("progress")} aria-label={ctx.trophy ? "This week's trophy earned. Open Progress" : `Trophy at ${fmtGoal(ctx.goal)} MET-hours. Open Progress`}>
             <Trophy size={22} earned={ctx.trophy} />
-            <span>{ctx.trophy ? <><b>Earned</b><small>this week's trophy</small></> : <><b className="num">{fmt(ctx.left)}</b><small>to the trophy</small></>}</span>
+            <span>{ctx.trophy ? <><b>Earned</b><small>this week's trophy</small></> : <><Counted as="b" className="num" value={ctx.left} format={fmt} /><small>to the trophy</small></>}</span>
           </button>
           <button className="reward-stat" onClick={() => go("progress")} aria-label={ctx.vo2 ? `VO2 max ${ctx.vo2.latest}. Open Progress` : "VO2 max: no estimate yet. Open Progress"}>
             <span className="vo2-chip">VO2</span>
@@ -263,20 +275,20 @@ export function TodayScreen({ go, openPrefs }: { go: (s: Screen) => void; openPr
 
       <div className="feed" aria-live="polite">
         <AiNotice />
-        {t.entries.map((e) =>
+        {t.entries.filter((e) => !reveal.hidden.has(e.id)).map((e) => (
+          <div key={e.id} className={arrived(e.id) || reveal.coming.has(e.id) ? "arrive-group" : undefined} style={{ display: "contents" }}>{
           e.role === "trophy" ? (
-            <div key={e.id} className="trophy-moment">
+            <div className="trophy-moment">
               <Trophy size={52} />
               <p>{e.text}</p>
             </div>
           ) : e.video ? (
-            <div key={e.id} className="msg agent msg-video">
+            <div className="msg agent msg-video">
               <p>{e.text}</p>
               <VideoCard video={e.video} />
             </div>
           ) : e.role === "user" ? (
             <UserMessage
-              key={e.id}
               text={e.text}
               at={e.at}
               selected={selected === e.id}
@@ -284,14 +296,18 @@ export function TodayScreen({ go, openPrefs }: { go: (s: Screen) => void; openPr
               onEdit={e.rewind ? () => editFrom(e.id, e.rewind!.entryCount, e.text) : undefined}
             />
           ) : (
-            <div key={e.id} className={`msg ${e.role}`}>{e.text}</div>
-          ),
-        )}
+            <div className={`msg ${e.role}`}>{e.text}</div>
+          )
+          }</div>
+        ))}
+        {reveal.dots && <div className="msg agent arrive"><span className="typing" aria-label="The agent is typing"><i /><i /><i /></span></div>}
 
+        {!reveal.busy && (
+        <div className={reveal.arriving ? "arrive-group" : undefined} style={{ display: "contents" }}>
         {typed.pending && (
           <>
-            <div className="msg user">{typed.pending}</div>
-            <div className="msg agent"><span className="typing" aria-label="The agent is reading your answer"><i /><i /><i /></span></div>
+            <div className="msg user arrive">{typed.pending}</div>
+            <div className="msg agent arrive"><span className="typing" aria-label="The agent is reading your answer"><i /><i /><i /></span></div>
           </>
         )}
 
@@ -462,6 +478,8 @@ export function TodayScreen({ go, openPrefs }: { go: (s: Screen) => void; openPr
             initial={editing?.text}
             onSubmit={(text) => void typed.submit(text)}
           />
+        )}
+        </div>
         )}
         <div ref={end} />
       </div>

@@ -154,7 +154,7 @@ Tests: `.venv/bin/python -m pytest` (from `backend/`). They never call Jev or Ch
 | `GET / POST / DELETE /api/memory` | Read Memory, add to it or update it, forget the user (the Memory section) |
 | `DELETE /api/memory/{kind}/{key}` | Take one entry out of Memory: a check-in, a suggestion, a workout, a chat message, or what the app keeps under one name in "other" |
 | `GET /api/numbers?date=` | Every number on the app's screens for one day, worked out from Memory |
-| `GET / PUT / DELETE /api/state` | The app state in one piece, as the app saved it before Memory. Now only read, once, to bring an earlier save over into Memory |
+| `GET / PUT / DELETE /api/state` | The app state in one piece, as the app saved it before Memory. Opening from Memory no longer reads it; the app only falls back to it when the backend answers but Memory can't be opened |
 | `GET /api/suggestions/log?limit=20` | Recent prompts and answers |
 | `GET /api/health` | Is the backend up, is Jev live or mocked, and what writes Chat replies? |
 
@@ -285,7 +285,18 @@ the next time this version opens.
 
 **Opening.** The app reads Memory (`GET /api/memory?date=…`), saves that it was opened today, and
 puts its state back together from what came back. The first time, when Memory doesn't have the
-app's content yet, the app puts what it has there once: an earlier save, or the demo persona.
+app's content yet, the app puts the demo user's own starting content there once. A state saved in one
+piece before Memory (`/api/state`) is left where it is and not brought over.
+
+**Demo users.** The demo has six users to switch between: *Fresh start* (the default, a new user
+at the welcome page) and five named ones. Each has a Memory of their own, under the user id
+followed by the demo user's id (`demo.maya`, `demo.fresh`), so no table changes. Which one is on
+screen is kept under the base user (`demo`), in "other" as `demo_user`; the Fitbit sign-in stays
+with the base user too. Switching saves that pointer and opens the other user's Memory: a named
+user comes back as they were left, *Fresh start* starts over each time it is picked. *Reset demo*
+clears every demo user's Memory and goes back to *Fresh start*. Without the backend there is one
+saved state in the browser, and switching starts the picked user anew (`src/services/userId.ts`,
+`memoryClient.ts`, `src/state/memorySession.ts`).
 
 **One step**, for example a 30-minute ride arriving from Fitbit:
 
@@ -425,12 +436,21 @@ steps of 0.5. A change takes these four steps, and there is no other way:
    value asked for is left out.
 3. **Code asks the user to confirm.** A fixed sentence that lists the changes ("I can save this for
    you: stop suggesting Running; set your weekly goal to 10 MET-hours. Save it?") with "Yes, save"
-   and "No" under it. ChatGPT is not asked for this message.
+   and "No" under it. ChatGPT is not asked for this message. What would change is shown in bold
+   (the category, the goal with its unit, "avoid vigorous exercise"): the backend sends each
+   change in words with its bold part, and the text itself stays plain.
 4. **The user confirms, and the frontend saves.** On "Yes, save" (the button, or a typed yes that
    says nothing else) the
    frontend does what the Settings tab or Preferences does for the same change, so it reaches
    Memory the same way, and Chat says the fixed "Done…" sentence. On "No" nothing changes. Only the
    confirmation that is the last message can be answered.
+5. **Or the user picks.** With two changes or more there is a third button, "Edit": the changes
+   one per row, each with a checkbox, all picked to start with. "Save selected" saves only the
+   picked ones, the same way, and needs at least one; "Cancel" goes back to the three buttons.
+   While the list is open a typed yes is "Save selected" too: it saves the picked ones, and
+   nothing when none is picked.
+   The user's side then reads "Save: …" with the picked changes, the message keeps which ones
+   were saved, and "Done…" names only the page those can be changed on.
 
 The route itself still stores nothing, and the model can't change anything: its brief tells it so,
 and nothing it writes is read as a change. A preference Chat can't save (a time of day, a place)
@@ -492,7 +512,7 @@ app's one switch: `agentFor(session)` gives `MemoryAgent` when the app opened wi
   it is now. It sends the latest 20 messages (`RECENT_MESSAGES`); Memory keeps all of them.
 - The conversation is saved in Memory's "chat" group by the app, message by message, the same way
   every other step is saved. The route itself stores nothing.
-- A reply from the backend has no quick replies under it, except the two buttons of a
+- A reply from the backend has no quick replies under it, except the buttons of a
   confirmation or of the Fitbit offer while it is the last message. The ones under the greeting and
   under the app's own scripted replies are as before.
 - What comes with a reply (the changes to confirm and their answer, a chart, the Fitbit offer) is
@@ -512,7 +532,7 @@ and names the line.
 | `fixed_replies.csv` | The three fixed replies: `reply, text` |
 | `chat_brief.txt` | The brief for the model that writes. `[urgent reply]`, `[medical_advice reply]` and `[off_topic reply]` mark where the fixed replies go |
 | `chat_charts.txt` | What the model is told about the four contents and the two lines its reply starts with |
-| `chat_wording.csv` | The fixed sentences code puts together: `name, text`. The confirmation and its buttons, "Done…", the question about the goal, the Fitbit offer, "no data". `{changes}`, `{category}` and `{goal}` mark what code fills in |
+| `chat_wording.csv` | The fixed sentences code puts together: `name, text`. The confirmation and its buttons, "Done…", the question about the goal, the Fitbit offer, "no data". `{changes}`, `{category}` and `{goal}` mark what code fills in; in a `change_…` phrase, the part between two `**` is shown in bold |
 
 **Settings**, in `backend/.env`:
 
@@ -528,11 +548,11 @@ call if Jev lets it through and it doesn't ask for a change to a setting. So wit
 Chat tab now costs a little each time. The user's data (name, progress, clinician notes; simulated
 in the demo) goes to OpenAI together with the conversation.
 
-To try the route without the app, with the backend running (`demo` is the user the app uses in
-development):
+To try the route without the app, with the backend running (`demo.alex` is the demo user Alex in
+development; pick one whose Memory the app has opened once):
 
 ```bash
-curl -s -i -X POST http://localhost:8000/api/chat/memory -H 'Content-Type: application/json' -d '{"user_id":"demo","messages":[{"role":"user","content":"How am I doing this week?"}]}'
+curl -s -i -X POST http://localhost:8000/api/chat/memory -H 'Content-Type: application/json' -d '{"user_id":"demo.alex","messages":[{"role":"user","content":"How am I doing this week?"}]}'
 ```
 
 `POST /api/chat` is the same route without Memory: the caller sends what the model is told about
@@ -667,6 +687,89 @@ other's Fitbit.
   loader, for demos with recorded data.
 - Onboarding's observed week still shows the simulated workouts.
 - Past weeks use the current goal and plan, since Fitbit doesn't know them.
+
+## Done: the left side and its demo flows
+
+On a wide screen the left side of the website (`src/components/SidePanel.tsx`) follows the page the
+phone is on: the app's name, two or three sentences on that page (`src/demo/pages.ts`), and that
+page's demo flows. There are eighteen flows (`src/demo/flows.ts`), listed in the README. They are
+frontend only and the same with or without the backend.
+
+**A flow is a film made ahead of time.** Each image of it is a whole state of the app plus which
+page is open, and the phone shows it with the app's own screens.
+
+```
+flow script (demo/flows/*.ts)                     the app's own steps, with a label where a step
+   │                                              of the chart begins
+   ▼
+buildFlow (demo/reel.ts)                          starts from a demo user's week on a fixed day and
+   │                                              runs the app's own reducer, one action per tap
+   ▼
+DemoFlow: steps → images (demo/types.ts)          image = AppState + page + what to show as tapped
+   │                                              or bring into view + how long it stays
+   ▼
+player (demo/player.ts, pure)                     which image is on: started, tick, jump, pick,
+   │   timer in demo/DemoProvider.tsx             play, stop
+   ▼
+DemoLayer inside the phone (demo/DemoLayer.tsx)   the app's screens draw the image; taps and
+                                                  typing do nothing
+```
+
+- **The images are states the app could really be in.** A script sends the same actions the screens
+  send (`confirmTime`, `place`, `energy`, `accept`, `sync`, `addMessage`, …) through
+  `reducer`, so the sentences and numbers on screen are the app's own. Three things are pinned so a
+  flow is the same every time: ids and the opening line picked at random come from one fixed mark
+  (`withIds` in `state/today.ts`), every message has the same sent time, and suggestions come from
+  the app's own 15 activities, never from the backend. The day of the week is fixed per flow; the
+  calendar dates and month names shown are the real week's, as everywhere in the app.
+- **Nothing leaves the browser and nothing is saved.** Inside `DemoLayer`, `useStore()` returns the
+  image's state and a `dispatch` that does nothing (`state/store.tsx`), so the store's own effects
+  (saving to the browser or to Memory, asking Jev) never see a demo. An image's state is marked
+  `demo`, which makes the numbers on screen the app's own calculator's even while the backend's
+  numbers for the real user are held (`services/numbers.ts`). A Fitbit connection or sync in a flow
+  is the simulated one.
+- **The app stays underneath.** The phone has two layers (`src/App.tsx`): the app itself, kept
+  as it is and out of sight while a flow is on, and the flow's image on top. *Back to the app*
+  removes the top layer, so the demo user, the page and everything typed are as they were. The demo
+  controls are dimmed meanwhile. A window made narrower than the left side's breakpoint closes the
+  flow.
+- **The app underneath starts nothing of its own meanwhile.** An open sheet doesn't close on
+  Escape (`useCovered` in `demo/frame.ts`), a real Fitbit's automatic sync waits for the next time
+  the tab comes back (`state/store.tsx`), and if the browser's Back button moved the page, *Back to
+  the app* returns to the page the flow started from. What the app had already asked for when the
+  flow started, such as a suggestion on its way from Jev, still arrives and is saved as usual.
+- **To look at only.** In the top layer clicks, typing and the keyboard do nothing, the Tab key
+  passes the phone by, and its buttons are marked as unavailable (`demo/DemoLayer.tsx`). Scrolling
+  the page inside the phone still works.
+- **What a page keeps to itself travels with the image.** Onboarding holds what is filled in on its
+  own pages, and Chat holds the text in the message box and the list *Edit* opens. An image can
+  carry these (`DemoView.onboarding`, `DemoView.chat`), and the two screens read them through
+  `useDemoView()` in place of their own.
+- **Chat's flows** put the question and the reply into the conversation as messages. The sentences
+  are fixed in `demo/flows/chat.ts`; the ones about saving settings and syncing are copied from
+  `backend/chat_content/chat_wording.csv`, and nothing keeps the two in step. The charts and the
+  table are worked out from the demo user's own week in the shape the backend sends
+  (`demo/charts.ts`), and drawn by the same components as a real reply.
+- **Choices.** A step with more than one way on lists its answers (`DemoOption`). The first is the
+  main line and has no images of its own: they are the next step's. Each other answer is a short
+  piece that plays from the step's image and stops.
+
+**Adding or changing a flow**
+
+| To change | Edit |
+|---|---|
+| A page's introduction | `src/demo/pages.ts` |
+| A flow's title, demo user, day, steps and step labels | its script in `src/demo/flows/` |
+| The fixed questions and replies in Chat's flows | `src/demo/flows/chat.ts`: the questions and the longer replies are constants, the sentence before each chart is in its flow |
+| How long a step stays | `STEP_MS` and `TAP_MS` in `src/demo/reel.ts` |
+| The order of the flows, or a new one | `src/demo/flows.ts` |
+
+**Tests** (`src/demo/*.test.ts(x)`, `src/demo/flows/*.test.ts`, `src/components/SidePanel.test.tsx`):
+the player's moves; every flow builds twice into the same images, each drawn by the real screens;
+each flow's labels, sentences and numbers; the charts pass the same reader as the backend's; and
+the left side's list, chart and buttons. The tests draw pages to text, so what needs a browser is
+checked there by hand: playing in time, the tapped button's mark, the page moving to the right
+place, taps being ignored, and no request being sent while a flow is on.
 
 ## Guardrails to keep
 

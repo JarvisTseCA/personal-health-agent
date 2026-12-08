@@ -35,6 +35,9 @@ export type WeekPlan = DaySlot[];
 
 export const DEFAULT_PLAN: WeekPlan = ["30", "off", "30", "10", "off", "45", "10"];
 
+/** The plan a new user leaves onboarding with: every day starts at 10 min, and Today's first conversation changes the days that differ. */
+export const START_PLAN: WeekPlan = ["10", "10", "10", "10", "10", "10", "10"];
+
 /**
  * Where a day's time came from. The weekly planning session sets every day
  * ("plan"), and the app puts each day's time on the user's calendar as an

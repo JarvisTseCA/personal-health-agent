@@ -1,4 +1,5 @@
 import { fmt, fmtGoal } from "../lib/met";
+import { Counted } from "./Motion";
 
 interface Props {
   /** MET-hours earned on each day of the week (Mon = 0). */
@@ -85,14 +86,14 @@ export function WeekBars({ doneByDay, todayIndex, todayTarget, todayDone, weekDo
       <div className="summary-line">
         <span className="k">This week</span>
         <WeekBar doneByDay={doneByDay} todayIndex={todayIndex} todayTarget={todayTarget} goal={goal} />
-        <span className="v num">{fmt(weekDone)}<small>/{fmtGoal(goal)}</small></span>
+        <Counted className="v num" value={weekDone} format={fmt}><small>/{fmtGoal(goal)}</small></Counted>
       </div>
       <div className="summary-line">
         <span className="k">Today</span>
         <TodayBar done={todayDone} target={todayTarget} />
         {todayOff
-          ? <span className="v num">{fmt(todayDone)}<small> off</small></span>
-          : <span className="v num">{fmt(todayDone)}<small>/{fmt(todayTarget)}</small></span>}
+          ? <Counted className="v num" value={todayDone} format={fmt}><small> off</small></Counted>
+          : <Counted className="v num" value={todayDone} format={fmt}><small>/{fmt(todayTarget)}</small></Counted>}
       </div>
     </div>
   );

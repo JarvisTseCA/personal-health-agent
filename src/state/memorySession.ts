@@ -3,10 +3,17 @@
  * numbers, and the app shows them. This is the other of the app's two ways to run; without
  * the backend (the online demo) the store works as it always has and none of this is used.
  *
- * Opening:
+ * Each demo user (Demo controls, "Scenario") is a user of their own in Memory, and which one the
+ * app is showing is kept there too. So opening the app carries on with the same demo user.
+ *
+ * Opening a demo user's Memory:
  *    read Memory ─► it has this app's content ─► put the state back together (fromMemory.ts)
- *                └► it doesn't yet ─► put the app's content there once: an earlier save, or the
- *                                     demo persona with its weeks laid out back from this one
+ *                └► it doesn't yet ─► put the app's content there once: the demo user's own,
+ *                                     with its weeks laid out back from this one
+ *
+ * Picking another demo user opens theirs the same way: the five with a name carry on where they
+ * were, Chat conversation included. "Fresh start" is a new user every time it is picked, so its
+ * Memory starts over. Reset empties every demo user's Memory and starts again as Fresh start.
  *
  * Every step after that (a tap, an answer, a sync):
  *    1  run the step once, only to see what it changes
@@ -35,9 +42,10 @@
  *    takes back whatever is there that the screen doesn't show.
  */
 import { sundayOf, type Memory, type Numbers, type OtherOfApp } from "../services/memoryTypes";
-import { readMemory, readNumbers, replaceMemory, saveMemory, sendChanges } from "../services/memoryClient";
+import { forgetDemoUsers, readDemoUser, readMemory, readNumbers, replaceMemory, saveMemory, sendChanges, showDemoUser, useDemoUser } from "../services/memoryClient";
+import { PERSONAS } from "../data/mockFitbit";
 import { fromMemory } from "../services/fromMemory";
-import { numbersAhead, numbersKey, showNumbers } from "../services/numbers";
+import { numbersAhead, numbersFor, numbersKey, showNumbers } from "../services/numbers";
 import { memoryChanges, todayOf, toMemory } from "../services/toMemory";
 import { registerTable } from "../lib/tableActivities";
 import type { Action } from "./store";
@@ -58,10 +66,8 @@ interface Opening {
   reduce(state: AppState, action: Action): AppState;
   /** Put a state on screen */
   show(state: AppState): void;
-  /** A fresh state: the demo persona */
+  /** A fresh state: the demo user a visitor starts as */
   initial(): AppState;
-  /** What the app saved before Memory was in use (the backend's old one-piece save, or this browser's), if anything */
-  saved(): Promise<AppState | null>;
 }
 
 const NOT_SAVED = "The backend didn't answer, so that last step didn't go through. Is it still running?";
@@ -78,48 +84,77 @@ function onlyTheScreenChanged(prev: AppState, next: AppState): boolean {
 /** Open the app from Memory. Throws when the backend can't be used; the store then runs without it. */
 export async function openMemorySession(o: Opening): Promise<{ state: AppState; session: MemorySession }> {
   const sunday = sundayOf(new Date());
-  const memory = await readMemory(sunday); // this week and the 26 before it; Memory keeps the rest
-  const own = (memory.other as OtherOfApp).app;
-  /** The Chat conversation is still under "other", from before it had a group of its own in Memory. */
-  const chatUnderOther = (memory.other as OtherOfApp).chat !== undefined;
 
-  let state: AppState | null = null;
-  let numbers: Numbers | null = null;
-  if (own?.version === 1) {
-    // Opening the app today counts toward the streak: tell the backend, and get today's numbers back.
-    const date = todayOf(own, sunday);
-    numbers = await saveMemory({ daily: { app_opens: [date] } }, date);
-    if (numbers) {
-      if (!memory.daily.app_opens.includes(date)) memory.daily.app_opens = [...memory.daily.app_opens, date].sort();
-      const opened = fromMemory(memory, numbers, o.initial());
-      if (opened) {
-        showNumbers(opened.state, numbers);
-        // A new week since the last visit: the Today conversation in Memory is last week's, so today starts fresh.
-        state = opened.newWeek ? Today.startDay(opened.state) : opened.state;
+  /**
+   * Open the Memory of the demo user on screen. `resume`: carry on with what it holds, if it holds
+   * this app's content. Otherwise, or when it holds none, it starts over with `seed`.
+   */
+  const openUser = async (seed: () => Promise<AppState> | AppState, resume: boolean): Promise<{ state: AppState; mem: Memory }> => {
+    let state: AppState | null = null;
+    let numbers: Numbers | null = null;
+    /** The Chat conversation is still under "other", from before it had a group of its own in Memory. */
+    let chatUnderOther = false;
+    if (resume) {
+      const memory = await readMemory(sunday); // this week and the 26 before it; Memory keeps the rest
+      const own = (memory.other as OtherOfApp).app;
+      chatUnderOther = (memory.other as OtherOfApp).chat !== undefined;
+      if (own?.version === 1) {
+        // Opening the app today counts toward the streak: tell the backend, and get today's numbers back.
+        const date = todayOf(own, sunday);
+        numbers = await saveMemory({ daily: { app_opens: [date] } }, date);
+        if (numbers) {
+          if (!memory.daily.app_opens.includes(date)) memory.daily.app_opens = [...memory.daily.app_opens, date].sort();
+          const opened = fromMemory(memory, numbers, o.initial());
+          if (opened) {
+            showNumbers(opened.state, numbers);
+            // A new week since the last visit: the Today conversation in Memory is last week's, so today starts fresh.
+            state = opened.newWeek ? Today.startDay(opened.state) : opened.state;
+          }
+        }
       }
     }
-  }
-  if (!state || !numbers) {
-    // The first time with Memory: bring over what the app has.
-    state = (await o.saved()) ?? o.initial();
-    registerTable(Object.values(state.tableActivities ?? {})); // an earlier save can hold picks from the activity table
-    numbers = await replaceMemory(toMemory(state, sunday), todayOf(state, sunday));
-    if (!numbers) throw new Error("The backend has no weekly goal and plan to work the numbers out from.");
+    if (!state || !numbers) {
+      // The first time with this Memory, or a start over: put there what the app has.
+      state = await seed();
+      numbers = await replaceMemory(toMemory(state, sunday), todayOf(state, sunday));
+      if (!numbers) throw new Error("The backend has no weekly goal and plan to work the numbers out from.");
+      showNumbers(state, numbers);
+      // The greeting was written before the backend's numbers were in: write it again with them.
+      if (state.today.entries.length <= 1) state = Today.startDay(state);
+      chatUnderOther = false;
+    }
+    registerTable(Object.values(state.tableActivities ?? {})); // picks from the activity table, known again before anything renders
+    // With the backend, suggestions come from the activity table, through Memory.
+    state = { ...state, suggestSource: "table" };
     showNumbers(state, numbers);
-    // The greeting was written before the backend's numbers were in: write it again with them.
-    if (state.today.entries.length <= 1) state = Today.startDay(state);
-  }
-  // With the backend, suggestions come from the activity table, through Memory.
-  state = { ...state, suggestSource: "table" };
-  showNumbers(state, numbers);
 
-  let current = state;
+    const mem = toMemory(state, sunday);
+    // The app's own part as it is now (a fresh greeting, this week's Sunday). A conversation still under
+    // "other" moves to Memory's chat group here: saved there first, then taken out of "other".
+    await saveMemory(chatUnderOther ? { chat: mem.chat, other: mem.other } : { other: mem.other });
+    if (chatUnderOther) await sendChanges({ save: null, remove: [{ kind: "other", key: "chat" }] });
+    return { state, mem };
+  };
+
+  /** What a demo user starts from when Memory holds nothing of theirs yet. */
+  const startOf = (personaId: string): AppState => {
+    const fresh = o.initial();
+    return personaId === fresh.personaId ? fresh : o.reduce(fresh, { type: "loadPersona", personaId });
+  };
+
+  // Which demo user the app was showing. None yet: the one a visitor starts as. (What was saved
+  // before each demo user had a Memory of their own is left where it is, and not brought over.)
+  const known = new Set(PERSONAS.map((p) => p.id));
+  const kept = await readDemoUser();
+  const shown = kept && known.has(kept) ? kept : null;
+  const first = shown ? null : o.initial();
+  if (first) await showDemoUser(first.personaId);
+  else useDemoUser(shown!);
+  const opened = await openUser(() => first ?? startOf(shown!), true);
+
+  let current = opened.state;
   /** What Memory holds, as far as the app knows. null: a step failed part-way, so it has to be read again. */
-  let mem: Memory | null = toMemory(state, sunday);
-  // The app's own part as it is now (a fresh greeting, this week's Sunday). A conversation still under
-  // "other" moves to Memory's chat group here: saved there first, then taken out of "other".
-  await saveMemory(chatUnderOther ? { chat: mem.chat, other: mem.other } : { other: mem.other });
-  if (chatUnderOther) await sendChanges({ save: null, remove: [{ kind: "other", key: "chat" }] });
+  let mem: Memory | null = opened.mem;
 
   /** What Memory holds, read again from the backend when the app can't be sure any more. */
   const held = async (): Promise<Memory> => {
@@ -142,9 +177,37 @@ export async function openMemorySession(o: Opening): Promise<{ state: AppState; 
       o.show(draft);
       return;
     }
+    // Another demo user, Reset, or "First log-in" (a new user, also when Fresh start is on screen): on to that user's own Memory.
+    if (prev.personaId !== draft.personaId || action.type === "reset" || action.type === "firstLogin") {
+      const before = numbersFor(prev);
+      try {
+        useDemoUser(draft.personaId);
+        // A demo user with a name carries on where they were. Fresh start is a new user every time,
+        // and so is what Reset and "First log-in" lead to: their Memory starts over.
+        const next = await openUser(() => draft, action.type === "loadPersona" && draft.personaId !== "fresh");
+        // Which demo user is on screen is saved last, once their Memory is open: if any of this
+        // fails, what a reload would open is still the demo user from before.
+        await showDemoUser(draft.personaId);
+        current = next.state;
+        mem = next.mem;
+        o.show(current);
+      } catch (e) {
+        // The screen still shows the demo user from before: Memory and the numbers are theirs again,
+        // and Memory is read anew before the next step.
+        useDemoUser(prev.personaId);
+        showNumbers(prev, before);
+        mem = null;
+        throw e;
+      }
+      // Reset: every other demo user's Memory is emptied too; each starts from their own content when
+      // next picked. It comes last, so the screen is never left on a demo user whose Memory is gone.
+      if (action.type === "reset") await forgetDemoUsers([...known].filter((id) => id !== draft.personaId));
+      return;
+    }
+
     const target = toMemory(draft, sunday);
-    // Another demo persona, Reset, or the first sync of a real Fitbit: Memory starts over with the new content.
-    const startOver = prev.personaId !== draft.personaId || action.type === "reset" || (!prev.fitbitWeek && !!draft.fitbitWeek);
+    // The first sync of a real Fitbit: Memory starts over with the user's own weeks.
+    const startOver = !prev.fitbitWeek && !!draft.fitbitWeek;
 
     if (!startOver && numbersKey(prev) === numbersKey(draft)) {
       current = draft;
@@ -192,5 +255,5 @@ export async function openMemorySession(o: Opening): Promise<{ state: AppState; 
     settled: () => queue,
     today: (s) => todayOf(s, sunday),
   };
-  return { state, session };
+  return { state: opened.state, session };
 }

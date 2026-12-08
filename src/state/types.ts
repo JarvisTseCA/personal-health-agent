@@ -97,6 +97,15 @@ export type ChatChange =
   /** The weekly goal on the Settings tab, in MET-hours */
   | { setting: "weekly_goal"; to: number };
 
+/** One change in words ("stop suggesting Running"); `bold` is the part of `text` shown in bold ("Running"), "" for none. */
+export interface ChangePhrase {
+  text: string;
+  bold: string;
+}
+
+/** Where the changes that were saved can be changed by hand: the Settings tab, Preferences, or some in each. */
+export type SavedWhere = "settings" | "preferences" | "both";
+
 /** Changes the backend listed for the user to confirm. Nothing is saved until the user says yes. */
 export interface ConfirmChanges {
   kind: "confirm_changes";
@@ -107,8 +116,24 @@ export interface ConfirmChanges {
   /** What the agent says after each answer */
   saved: string;
   not_saved: string;
+  /** Each change in words, in the order of `changes`. Missing on a message from before Chat showed them one by one. */
+  phrases?: ChangePhrase[];
+  /** With two changes or more: the words for picking which ones to save. Missing: it is all or nothing. */
+  edit?: {
+    /** The button between yes and no that opens the list */
+    button: string;
+    /** The two buttons under the list */
+    save: string;
+    cancel: string;
+    /** What the user's side shows after "Save selected"; "{changes}" stands for the picked ones */
+    said: string;
+    /** What the agent says after it, by where the saved changes can be changed by hand */
+    saved: Record<SavedWhere, string>;
+  };
   /** What the user answered. Missing: not answered */
   answer?: "yes" | "no";
+  /** After "Save selected": which of `changes` were saved, by position. Missing after "Yes, save": all of them. */
+  kept?: number[];
 }
 
 /**
@@ -351,4 +376,9 @@ export interface AppState {
   weekSetup?: boolean;
   /** This week's goal and plan are set, so a later log-in this week goes straight to the day. Reset each week. */
   weekPlanned?: boolean;
+  /**
+   * A state made up for a demo flow on the left side of the website (src/demo). It is only ever
+   * shown: never saved, never sent to the backend, and its numbers are worked out in the app.
+   */
+  demo?: true;
 }

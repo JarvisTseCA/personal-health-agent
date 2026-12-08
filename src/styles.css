@@ -19,7 +19,7 @@
   --dislike-bg: #FBECEF;
   --dislike-ink: #8A2F42;   /* text on --dislike-bg (7.2:1) */
   --today-left: #D99A2B;    /* what's left of today's target */
-  --off-day: #D1B806;       /* the Today ring on a day off, with 🏖️ where the check would be */
+  --off-day: #D1B806;       /* the Today ring on a day off, with a beach umbrella (--trophy-deep) where the check would be */
   --caution-bg: #FFF4DE;
   --caution-ink: #7A4B00;
   --focus: #6A5AE0;
@@ -83,9 +83,80 @@ p { margin: 0; }
   gap: 48px;
   padding: 32px;
 }
-.desk-intro h1 { font-size: var(--t-2xl); font-weight: 800; margin-bottom: 12px; }
-.desk-intro p { color: var(--ink-2); max-width: 32ch; margin-bottom: 12px; }
-.desk-intro .team { font-size: var(--t-sm); color: var(--ink-2); }
+/* The left side, as tall as the phone and level with it: the page's name at the top, the small
+   print at the bottom, so neither moves when the page or the open flow changes. The demo flows
+   in between scroll when they don't fit. */
+.desk-intro { align-self: center; height: var(--phone-h); min-width: 0; display: flex; flex-direction: column; }
+.desk-intro h1 { flex: none; font-size: var(--t-2xl); font-weight: 800; margin-bottom: 12px; }
+.desk-intro-text { flex: none; color: var(--ink-2); max-width: 32ch; }
+.desk-intro .team { flex: none; margin-top: auto; padding-top: 16px; font-size: var(--t-sm); color: var(--ink-2); }
+
+/* The demo flows of the page: tiles two to a row, light purple like the app's quiet buttons,
+   each with a dark play button. A page with groups puts each under a small title with an icon,
+   and each group starts a new row. */
+.flows { flex: 0 1 auto; min-height: 0; display: flex; flex-direction: column; margin-top: 22px; }
+.flows h2, .flow-group h3 { font-size: var(--t-sm); font-weight: 700; color: var(--ink-2); }
+.flows h2 { flex: none; margin-bottom: 8px; }
+/* The padding leaves room for a tile's focus ring inside the scrolling box. */
+.flows-list { flex: 0 1 auto; min-height: 0; overflow-y: auto; scrollbar-width: thin; padding: 6px; margin: -6px -6px 0; }
+.flow-group + .flow-group { margin-top: 16px; }
+.flow-group h3 { display: flex; align-items: center; gap: 6px; margin-bottom: 8px; }
+.flow-group h3 svg { width: 16px; height: 16px; flex: none; }
+.flow-tiles { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.flow-tile {
+  display: flex; flex-direction: column; align-items: flex-start; gap: 8px; min-height: 80px;
+  padding: 10px 10px 12px; border: 1px solid var(--line-strong); border-radius: 12px;
+  background: var(--wash); color: var(--ink); text-align: left;
+  font-size: var(--t-sm); font-weight: 700; line-height: 1.25; overflow-wrap: anywhere;
+  transition: background-color .15s ease, border-color .15s ease, color .15s ease;
+}
+.flow-tile:hover { border-color: var(--ink-3); }
+.flow-tile-play {
+  flex: none; width: 24px; height: 24px; border-radius: 50%; display: grid; place-items: center;
+  background: var(--ink); color: #fff; transition: background-color .15s ease, color .15s ease;
+}
+.flow-tile-play svg { width: 14px; height: 14px; }
+/* The open flow: the tile turns dark, its button white with a pause sign. */
+.flow-tile[aria-expanded="true"] { background: var(--ink); border-color: var(--ink); color: #fff; }
+.flow-tile[aria-expanded="true"] .flow-tile-play { background: #fff; color: var(--ink); }
+/* Its chart takes the whole row under the tile's row; the tiles keep their places. */
+.flow-chart ol { list-style: none; margin: 0; padding: 0; }
+.flow-chart { grid-column: 1 / -1; padding: 10px 10px 10px 8px; background: #ffffff8c; border-radius: 12px; }
+/* The steps from top to bottom, joined by a line; the step the phone is on is filled in. */
+.flow-chart ol > li { position: relative; padding-bottom: 6px; }
+.flow-chart ol > li:not(:last-child)::before {
+  content: ""; position: absolute; left: 12px; top: 26px; bottom: -4px; width: 2px; background: var(--line-strong);
+}
+.flow-chart ol > li.past:not(:last-child)::before { background: var(--good); }
+.flow-step {
+  display: flex; align-items: flex-start; gap: 8px; width: 100%; text-align: left; background: none; border: 0;
+  border-radius: 8px; padding: 2px 4px 2px 0; font-size: var(--t-sm); line-height: 1.3; color: var(--ink-2);
+}
+.flow-step > span:last-child { padding-top: 3px; }
+.flow-step:hover > span:last-child { color: var(--ink); text-decoration: underline; }
+.flow-dot {
+  flex: none; position: relative; width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center;
+  background: var(--surface); border: 2px solid var(--line-strong); color: var(--ink-2);
+  font-family: var(--font-display); font-size: var(--t-xs); font-weight: 700;
+}
+.flow-chart li.past .flow-dot { border-color: var(--good); color: var(--good); }
+.flow-chart li.now .flow-dot { background: var(--ink); border-color: var(--ink); color: #fff; }
+.flow-chart li.now .flow-step { color: var(--ink); font-weight: 700; }
+/* The answers of a step with a choice, under it. The flow's own answer is the dark one. */
+.flow-options { display: flex; flex-wrap: wrap; gap: 6px; margin: 4px 0 4px 34px; }
+.flow-option {
+  border: 1.5px solid var(--line-strong); background: var(--surface); border-radius: 999px;
+  padding: 3px 10px; font-size: var(--t-xs); line-height: 1.4; color: var(--ink);
+}
+.flow-option.main { border-color: var(--ink); font-weight: 700; }
+.flow-option:hover { background: var(--wash); }
+.flow-option[aria-pressed="true"] { background: var(--ink); border-color: var(--ink); color: #fff; }
+.flow-controls { display: flex; flex-wrap: wrap; gap: 8px; margin: 6px 0 0 34px; }
+.flow-controls .btn { min-height: 34px; padding: 0 14px; font-size: var(--t-sm); }
+/* "Back to the app": white, with a green border and a back arrow; Play and Stop stay as they are. */
+.flow-controls .flow-back { gap: 6px; padding-left: 12px; background: var(--surface); color: var(--ink); border: 1.5px solid var(--good); }
+.flow-controls .flow-back svg { width: 16px; height: 16px; }
+.flow-controls .flow-back:hover { background: color-mix(in srgb, var(--good) 8%, var(--surface)); }
 
 .phone {
   width: var(--phone-w);
@@ -95,10 +166,53 @@ p { margin: 0; }
   border: 10px solid var(--ink);
   box-shadow: 0 30px 60px -20px rgba(31, 27, 58, 0.45);
   position: relative;
+  /* The frame itself never scrolls; only .screen and an open sheet do. `clip` also refuses a
+     scroll from script: focusing a sheet while it slides up used to move the whole frame up,
+     and it stayed there (`hidden` is for browsers without `clip`). */
   overflow: hidden;
+  overflow: clip;
   display: flex;
   flex-direction: column;
 }
+/* What is inside the frame. There are two while a demo flow is on the phone: the app itself,
+   out of sight and as it was, and the flow's image on top (demo/DemoLayer.tsx). */
+.phone-layer { position: absolute; inset: 0; display: flex; flex-direction: column; }
+.phone-layer.is-away { visibility: hidden; }
+/* A demo flow's image is for looking at: nothing in it reacts to the pointer. */
+.phone-layer.is-demo, .phone-layer.is-demo * { cursor: default !important; }
+.phone-layer.is-demo :is(input, textarea, select) { pointer-events: none; }
+/* The button a demo flow shows as tapped. */
+.phone-layer.is-demo .demo-tap { outline: 2px solid var(--flame); outline-offset: 2px; animation: demo-tap 400ms ease-out; }
+@keyframes demo-tap { 0% { transform: scale(1); } 40% { transform: scale(.94); } 100% { transform: scale(1); } }
+@media (prefers-reduced-motion: reduce) { .phone-layer.is-demo .demo-tap { animation: none; } }
+/* The demo's finger (demo/DemoFinger.tsx): orange, outlined in white, its fingertip on the button. */
+.demo-finger { position: absolute; top: 0; left: 0; z-index: 60; pointer-events: none; transition: opacity .3s ease; will-change: transform; filter: drop-shadow(0 2px 3px rgba(31, 27, 58, .25)); }
+.demo-ripple { position: absolute; z-index: 59; width: 40px; height: 40px; border-radius: 50%; background: var(--flame); opacity: 0; pointer-events: none; }
+/* What a demo image points at: a light green background, a little wider than the block, that
+   flashes twice and fades back to the block's own (no line). It waits a moment for the page to
+   scroll there. A block with square corners gets round ones, which only shape the green. Start
+   and end are left out on purpose: the block's own background and shadow are where it starts
+   and ends. */
+.phone-layer.is-demo .demo-focus { --demo-wash: color-mix(in srgb, var(--good) 13%, #fff); animation: demo-focus 1.6s ease-in-out .3s both; }
+.phone-layer.is-demo .demo-focus.demo-focus-round { border-radius: 12px; }
+@keyframes demo-focus {
+  20%, 65% { background-color: var(--demo-wash); box-shadow: 0 0 0 8px var(--demo-wash); }
+  45% { background-color: color-mix(in srgb, var(--good) 5%, #fff); box-shadow: 0 0 0 8px color-mix(in srgb, var(--good) 5%, #fff); }
+}
+/* One of a list a demo flow goes through one by one, like the days of the week on a new user's
+   first day (demo/DemoLayer.tsx, DemoView.mark): the same light green as .demo-focus, a little
+   wider than the block and with round corners, but held steady while the image lasts (Kate,
+   2026-12-07). It eases from one row to the next. */
+.phone-layer.is-demo .demo-mark {
+  --demo-wash: color-mix(in srgb, var(--good) 13%, #fff);
+  background-color: var(--demo-wash);
+  box-shadow: 0 0 0 8px var(--demo-wash);
+  border-radius: 12px;
+}
+.phone-layer.is-demo .plan-grid > li { transition: background-color .3s ease, box-shadow .3s ease, border-radius .3s ease, border-color .3s ease; }
+/* A marked day: the lines between the days give way to the green, above it and below it. */
+.phone-layer.is-demo .plan-grid > li.demo-mark,
+.phone-layer.is-demo .plan-grid > li.demo-mark + li { border-top-color: transparent; }
 .status-bar {
   height: 44px;
   flex: none;
@@ -227,9 +341,6 @@ p { margin: 0; }
 ------------------------------------------------------------------- */
 
 
-.hero-number { display: flex; align-items: baseline; gap: 8px; margin-bottom: 14px; }
-.hero-number .big { font-size: 64px; font-weight: 800; line-height: .9; letter-spacing: -0.03em; }
-.hero-number .of { font-size: var(--t-lg); color: var(--ink-2); font-family: var(--font-display); }
 
 .facts { display: grid; grid-template-columns: 1fr 1fr; gap: 1px; margin-top: 18px; background: var(--line); border: 1px solid var(--line); border-radius: 14px; overflow: hidden; }
 .fact { background: var(--surface); padding: 12px 14px; }
@@ -332,6 +443,13 @@ p { margin: 0; }
 .edit-banner .btn { min-height: 34px; padding: 0 12px; font-size: var(--t-sm); }
 .msg-suggestions { display: flex; flex-wrap: wrap; gap: 6px; align-self: flex-start; }
 .msg-suggestions .chip { min-height: 34px; font-size: var(--t-xs); }
+.msg-suggestions .chip:disabled { opacity: .45; cursor: default; }
+/* Chat's "Save it?" after Edit: the changes one per row, each with a checkbox */
+.confirm-pick { align-self: flex-start; max-width: 86%; display: flex; flex-direction: column; gap: 6px; }
+.confirm-row { display: flex; align-items: flex-start; gap: 10px; padding: 9px 12px; border-radius: 14px; background: var(--surface); border: 1px solid var(--line); font-size: var(--t-sm); cursor: pointer; }
+.confirm-row input { flex: none; width: 18px; height: 18px; margin: 1px 0 0; accent-color: var(--ink); }
+.confirm-row span::first-letter { text-transform: uppercase; }
+.confirm-pick .msg-suggestions { margin-top: 2px; }
 /* The user's own data in a Chat reply: four fixed charts (components/ChatChart.tsx) */
 .chat-chart { align-self: stretch; margin: 0; padding: 12px 14px; border-radius: 18px; background: var(--surface); border: 1px solid var(--line); }
 .chat-chart figcaption { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; margin-bottom: 6px; }
@@ -362,13 +480,22 @@ p { margin: 0; }
 .typing i:nth-child(3) { animation-delay: .3s; }
 @keyframes blink { 50% { opacity: .25; } }
 .composer {
-  flex: none; display: flex; gap: 8px; padding: 10px 16px; border-top: 1px solid var(--line); background: var(--paper);
+  flex: none; display: flex; align-items: flex-end; gap: 8px; padding: 10px 16px; border-top: 1px solid var(--line); background: var(--paper);
 }
-.composer input {
-  flex: 1; min-height: 44px; border-radius: 22px; border: 1.5px solid var(--line-strong); padding: 0 16px; background: var(--surface);
+/* One line, growing with a long message up to four, then scrolling (ChatScreen.tsx, MessageBox). */
+.composer textarea {
+  flex: 1; display: block; min-height: 44px; max-height: 108px; border-radius: 22px; border: 1.5px solid var(--line-strong); padding: 10px 16px;
+  line-height: 21px; background: var(--surface); resize: none; overflow-y: auto; overflow-wrap: break-word;
 }
 .composer button { width: 44px; height: 44px; border-radius: 50%; border: 0; background: var(--ink); color: #fff; display: grid; place-items: center; }
 .composer button:disabled { background: var(--line-strong); }
+/* A demo typing a question: the box looks focused, with a blinking cursor after the letters. */
+.composer { position: relative; }
+.composer.demo-typing textarea { border-color: var(--ink); }
+.demo-caret-lines { position: absolute; pointer-events: none; border-style: solid; border-color: transparent; line-height: 21px; white-space: pre-wrap; overflow-wrap: break-word; overflow: hidden; }
+.demo-caret-text { visibility: hidden; }
+.demo-caret { display: inline-block; width: 2px; height: 18px; margin-left: 1px; vertical-align: -3px; background: var(--ink); animation: caret-blink 1s steps(1) infinite; }
+@keyframes caret-blink { 50% { opacity: 0; } }
 .disclaimer { font-size: var(--t-xs); color: var(--ink-3); text-align: center; margin: 4px 0 12px; }
 
 /* ------------------------------------------------------------------
@@ -458,6 +585,8 @@ input[type="range"] { width: 100%; accent-color: var(--ink); height: 32px; }
    Demo panel (desktop only)
 ------------------------------------------------------------------- */
 .demo-panel { align-self: center; display: flex; flex-direction: column; gap: 18px; max-height: var(--phone-h); }
+/* A demo flow is on the phone: these controls are for the app underneath, and wait. */
+.demo-panel.is-away { opacity: .4; }
 .demo-panel h2 { font-size: var(--t-lg); font-weight: 700; }
 .demo-panel .group { display: flex; flex-direction: column; gap: 8px; }
 .demo-panel label { font-weight: 700; font-size: var(--t-sm); }
@@ -484,6 +613,9 @@ input[type="range"] { width: 100%; accent-color: var(--ink); height: 32px; }
 .trophy-moment .trophy { animation: pop-in 460ms cubic-bezier(.2,1.4,.4,1); }
 @keyframes pop-in { from { transform: scale(.4) rotate(-12deg); opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { .trophy-moment .trophy { animation: none; } }
+/* An earned trophy in the part a demo image points at pops, as a new one does on Today: the
+   trophy card turned gold on Progress, last week's recap (Kate, 2026-12-07). */
+.phone-layer.is-demo .demo-focus .trophy.earned { animation: pop-in 460ms cubic-bezier(.2,1.4,.4,1); }
 .mini-week { display: flex; align-items: center; justify-content: space-between; gap: 4px; min-height: 16px; }
 .mini-dots { display: grid; grid-template-columns: repeat(7, 1fr); gap: 2px; flex: 1; }
 .mini-dots i { height: 6px; border-radius: 3px; background: var(--gap); }
@@ -519,9 +651,9 @@ input[type="range"] { width: 100%; accent-color: var(--ink); height: 32px; }
 .vo2-chip { flex: none; font-family: var(--font-display); font-weight: 800; font-size: 10px; letter-spacing: .02em; color: #fff; background: var(--good); border-radius: 6px; padding: 3px 4px; }
 .clin-note { border-radius: 12px; padding: 10px 12px; background: var(--wash); font-size: var(--t-sm); }
 
-/* "This agent is a machine learning model…": top of every conversation */
+/* "AI can make mistakes…": top of every conversation */
 .ai-notice { display: flex; gap: 8px; align-items: flex-start; margin: 0 0 6px; padding: 8px 10px; border-radius: 12px; background: var(--wash); font-size: var(--t-xs); color: var(--ink-2); line-height: 1.35; }
-.ai-badge { flex: none; font-family: var(--font-display); font-weight: 800; font-size: 10px; color: #fff; background: var(--ink-2); border-radius: 5px; padding: 2px 4px; margin-top: 1px; }
+.ai-badge { flex: none; display: grid; place-items: center; width: 16px; height: 16px; font-family: var(--font-display); font-weight: 800; font-size: 11px; line-height: 1; color: #fff; background: var(--ink-2); border-radius: 50%; margin-top: 1px; }
 
 .feed { display: flex; flex-direction: column; gap: 10px; margin-top: 20px; }
 .feed .msg { font-size: var(--t-sm); }
@@ -706,9 +838,6 @@ input[type="range"] { width: 100%; accent-color: var(--ink); height: 32px; }
 /* Month calendar: a row per week, a flame per day the app was opened, days in a row joined into a band, a trophy per goal week */
 .pg-cal-card { margin-top: 12px; background: var(--surface); border: 1px solid var(--line); border-radius: 16px; padding: 12px 8px 10px; display: flex; flex-direction: column; gap: 6px; }
 .pg-cal-card > .week-list-head, .pg-cal-card > p { padding: 0 6px; }
-.pg-month-pick { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); gap: 10px; }
-.pg-month-pick label { display: flex; flex-direction: column; gap: 6px; }
-.pg-month-pick .cl-select { background-color: var(--surface); }
 .month-stats { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 14px; padding: 0 6px; font-size: var(--t-sm); }
 .month-stats > span { display: inline-flex; align-items: center; gap: 5px; }
 .month-stats .muted { font-size: var(--t-xs); flex-basis: 100%; }
@@ -752,17 +881,70 @@ input[type="range"] { width: 100%; accent-color: var(--ink); height: 32px; }
 .other-hint { color: var(--ink-2); padding-left: 4px; }
 .feed > .other-input { margin-top: 2px; }
 
+/* ---------- Motion (components/Motion.tsx): one steady rhythm across the frontend ---------- */
+/* A message that comes while the page is open floats in (0.3 s). */
+.arrive-group > *, .msg.arrive { animation: msg-in .3s cubic-bezier(.2,.8,.2,1) both; }
+@keyframes msg-in { from { opacity: 0; transform: translateY(8px); } }
+/* A number that changes counts up inside a green ring, which fades after. */
+.num, .v.num { border-radius: 6px; transition: box-shadow .6s ease, background-color .6s ease; }
+.num-lit { box-shadow: 0 0 0 2px var(--good); background-color: color-mix(in srgb, var(--good) 10%, transparent); }
+/* A tap gives way under the finger. */
+.btn, .chip, .tab, .icon-btn, .reward-stat, .day-col, .period-arrow, .pg-switch button, .msg-act, .composer button {
+  transition: transform .12s ease, background-color .15s ease, box-shadow .6s ease;
+}
+.btn:active:not(:disabled), .chip:active:not(:disabled), .icon-btn:active, .reward-stat:active,
+.period-arrow:active:not(:disabled), .pg-switch button:active, .msg-act:active, .composer button:active:not(:disabled) { transform: scale(.96); }
+.tab:active, .day-col:active { transform: scale(.92); }
+/* Progress's day bars move to a new height instead of jumping. */
+.day-stack > span { transition: height .5s cubic-bezier(.2,.8,.2,1); }
+
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; }
 }
 
 /* ---------- Progress tab ---------- */
-.pg-week-head { margin: 0 0 6px; }
-.pg-week-head h2 { font-size: var(--t-xl); font-weight: 800; }
-.pg-week-head + .hero-number { margin-top: 8px; }
+/* Week | Month under the VO2 max card: a small switch, quieter than the tab bar below. */
+.pg-switch { display: grid; grid-template-columns: 1fr 1fr; gap: 3px; padding: 3px; margin: 16px 0 14px; border-radius: 12px; background: var(--wash); }
+.pg-switch button { border: 0; border-radius: 9px; background: transparent; min-height: 34px; font-size: var(--t-xs); font-weight: 700; color: var(--ink-2); }
+.pg-switch button[aria-pressed="true"] { background: var(--surface); color: var(--ink); box-shadow: 0 1px 2px rgba(31,27,58,.08); }
+.pg-page > .section:first-child { margin-top: 0; }
+/* "‹ This week ›": the period on show, with arrows to an earlier and a later one. */
+.period-head { display: grid; grid-template-columns: 40px 1fr 40px; align-items: center; gap: 4px; margin-bottom: 10px; }
+.period-label { text-align: center; }
+.period-label h2 { font-size: var(--t-lg); font-weight: 800; }
+.period-arrow { width: 40px; height: 40px; border: 0; border-radius: 50%; background: transparent; color: var(--ink); display: grid; place-items: center; }
+.period-arrow:hover:not(:disabled) { background: var(--wash); }
+.period-arrow:disabled { color: var(--line-strong); cursor: default; }
+.period-arrow svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+.pg-bars-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; }
+/* A bar for each day: done (green), left for today (amber), a coming day's target (gray). */
+.day-bars { display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px; }
+.day-col { border: 0; background: none; padding: 0; display: flex; flex-direction: column; align-items: center; gap: 6px; color: var(--ink-3); }
+/* The value above each bar, then the bar, sized to the tallest day (84px). */
+.day-plot { width: 100%; height: 102px; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; gap: 3px; }
+.day-val { font-family: var(--font-display); font-size: 11px; font-weight: 700; color: var(--ink); font-variant-numeric: tabular-nums; line-height: 1; }
+.day-val.muted { color: var(--ink-3); }
+.day-stack { width: 100%; border-radius: 7px; background: var(--gap); display: flex; flex-direction: column; justify-content: flex-end; overflow: hidden; transform-origin: bottom; flex: none; transition: height .5s cubic-bezier(.2,.8,.2,1); }
+.day-stack > span { display: block; width: 100%; flex: none; }
+/* The goal's pace over the bars: a dashed line, one dash per day. */
+.week-total { font-family: var(--font-display); color: var(--ink-2); font-size: var(--t-sm); }
+.week-total .num { font-size: 26px; font-weight: 800; color: var(--ink); letter-spacing: -0.02em; padding: 0 2px; }
+.day-stack > .wb-upcoming { box-shadow: inset 0 0 0 1px var(--line-strong); border-radius: 7px; }
+.day-stack > span:first-child { border-top-left-radius: 7px; border-top-right-radius: 7px; }
+.day-col-label { font-family: var(--font-display); font-size: 11px; font-weight: 700; }
+.day-col.today .day-col-label { color: var(--ink); }
+.day-col[aria-pressed="true"] .day-stack { outline: 2px solid var(--ink); outline-offset: 2px; }
+.day-col[aria-pressed="true"] .day-col-label { color: var(--ink); }
+.day-detail { border-top: 1px solid var(--line); padding-top: 10px; display: flex; flex-direction: column; gap: 8px; }
+.pg-recap { display: flex; align-items: center; gap: 12px; margin-top: 12px; }
 .pg-rewards { display: flex; flex-direction: column; gap: 8px; margin-top: 12px; }
 .pg-reward { display: flex; align-items: center; gap: 12px; padding: 12px 14px; border-radius: 16px; background: var(--surface); border: 1px solid var(--line); }
 .pg-reward.won { background: var(--gold-wash); border-color: #EBD48E; }
+/* In a demo, the trophy card turns gold gently when the week reaches its goal (the trophy flow). */
+.phone-layer.is-demo .pg-reward { transition: background-color .4s ease, border-color .4s ease; }
+/* The card's numbers count when they change (Counted, class "num"); in the small gray line under
+   its title they keep that line's own font, as before. */
+.pg-reward .xs .num { font-family: inherit; font-variant-numeric: normal; }
 .pg-reward > div { display: flex; flex-direction: column; gap: 2px; font-size: var(--t-sm); }
 .pg-lastweek { display: flex; align-items: center; gap: 12px; }
 .active-dots { list-style: none; margin: 0; padding: 0; flex: 1; display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; }
@@ -772,14 +954,21 @@ input[type="range"] { width: 100%; accent-color: var(--ink); height: 32px; }
 
 /* VO2 max card: the mission, top of Progress */
 .vo2-card { margin: 4px 0 24px; padding: 14px 16px; border-radius: 20px; background: var(--surface); border: 2px solid var(--ink); }
-.vo2-top { display: flex; justify-content: space-between; align-items: flex-end; gap: 10px; }
+.vo2-head { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; }
 .vo2-kicker { font-size: var(--t-sm); font-weight: 700; color: var(--ink-2); }
 .vo2-value { display: flex; align-items: baseline; gap: 6px; margin-top: 2px; }
 .vo2-value .num { font-size: 48px; font-weight: 800; line-height: .95; letter-spacing: -0.03em; }
 .vo2-unit { font-size: var(--t-xs); color: var(--ink-2); }
-.vo2-trend { font-size: var(--t-sm); font-weight: 700; color: var(--ink-2); margin-top: 4px; }
+.vo2-trend { font-size: var(--t-sm); font-weight: 700; color: var(--ink-2); }
 .vo2-trend.up { color: var(--good); }
-.vo2-spark { flex: none; overflow: visible; }
+.vo2-chart { display: block; width: 100%; height: auto; margin-top: 8px; overflow: visible; }
+.vo2-shade { fill: var(--good); opacity: .16; }
+.vo2-line { fill: none; stroke: var(--good); stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }
+.vo2-point { fill: var(--surface); stroke: var(--good); stroke-width: 2; }
+.now .vo2-point { fill: var(--good); }
+.vo2-val { font-size: 10px; font-weight: 700; fill: var(--ink-2); font-variant-numeric: tabular-nums; }
+.vo2-month { font-size: 10px; fill: var(--ink-3); }
+.now .vo2-val, .now .vo2-month { fill: var(--ink); font-weight: 800; }
 .vo2-note { margin-top: 10px; }
 .pg-card { background: var(--surface); border: 1px solid var(--line); border-radius: 20px; padding: 14px 14px 12px; }
 .pg-card.is-gold { background: var(--gold-wash); border-color: #ebd48e; }
@@ -862,11 +1051,16 @@ input[type="range"] { width: 100%; accent-color: var(--ink); height: 32px; }
 .chip.chip-dislike { border-color: var(--dislike); background: var(--dislike-bg); color: var(--dislike-ink); }
 .pref-badge {
   position: absolute; top: -10px; right: -8px; width: 24px; height: 24px; border-radius: 50%;
-  display: grid; place-items: center; font-size: 13px; line-height: 1;
+  display: grid; place-items: center; line-height: 1;
   background: var(--surface); border: 1.5px solid var(--line-strong);
 }
-.chip-like .pref-badge { border-color: var(--like); }
-.chip-dislike .pref-badge { border-color: var(--dislike); }
+.pref-badge svg { width: 14px; height: 14px; }
+.chip-like .pref-badge { border-color: var(--like); color: var(--like); }
+.chip-dislike .pref-badge { border-color: var(--dislike); color: var(--dislike); }
+/* Like and dislike in the sentence above the chips, drawn as the same line icons. */
+.pref-inline { display: inline-block; width: 1.05em; height: 1.05em; vertical-align: -0.15em; }
+.pref-inline.like { color: var(--like); }
+.pref-inline.dislike { color: var(--dislike); }
 .category-hints { list-style: none; margin: 10px 0 0; padding: 0; display: grid; gap: 2px; font-size: var(--t-xs); color: var(--ink-2); }
 .settings-section + .settings-section { margin-top: 28px; padding-top: 20px; border-top: 1px solid var(--line); }
 .settings-section h2 { margin-bottom: 4px; }
@@ -882,7 +1076,7 @@ input[type="range"] { width: 100%; accent-color: var(--ink); height: 32px; }
 .today-ring-check path { fill: none; stroke: #fff; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
 .today-ring.is-off .today-ring-fill { stroke: var(--off-day); }
 .today-ring-off circle { fill: var(--surface); stroke: var(--off-day); stroke-width: 1.5; }
-.today-ring-off text { font-size: 11px; }
+.today-ring-off svg { color: var(--trophy-deep); }
 @media (prefers-reduced-motion: reduce) { .today-ring-fill { transition: none; } }
 .settings-sub { font-size: var(--t-sm, 15px); margin: 14px 0 8px; }
 .goal-input { margin-bottom: 8px; }

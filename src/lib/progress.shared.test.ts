@@ -97,7 +97,7 @@ function daysOf(f: boolean[]): number[] {
 /** The numbers as the app gets them: from its state, through buildAgentContext and buildSummary. */
 function worked(e: Example, n: number) {
   const state = {
-    ...initialState(),
+    ...initialState("alex"),
     goal: e.weekly_goal,
     plan: e.plan,
     todayIndex: e.today,

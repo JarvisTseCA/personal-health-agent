@@ -211,3 +211,31 @@ def test_memory_and_the_saved_app_state_are_separate(client):
     client.post("/api/memory?user_id=sam", json=SAM)
     client.delete("/api/state?user_id=sam")
     assert stored(client) == SAM
+
+
+# --- The demo users: one Memory each (src/services/userId.ts) ------------------------------------
+
+
+def test_each_demo_user_keeps_a_conversation_of_their_own(client):
+    """The app reads and writes Memory as "<browser>.<demo user>": two demo users share nothing."""
+    client.post("/api/memory?user_id=demo.maya", json={"who": {"name": "Maya"}, "chat": [
+        {"id": "m1", "role": "user", "text": "How am I doing this week?", "at": "2026-12-07T10:00:00Z"},
+    ]})
+    client.post("/api/memory?user_id=demo.alex", json={"who": {"name": "Alex"}})
+
+    assert stored(client, "demo.alex")["chat"] == []
+    assert [m["text"] for m in stored(client, "demo.maya")["chat"]] == ["How am I doing this week?"]
+    assert stored(client, "demo.maya")["who"]["name"] == "Maya"
+
+
+def test_which_demo_user_is_on_screen_is_kept_under_the_browsers_own_id(client):
+    client.post("/api/memory?user_id=demo", json={"other": {"demo_user": {"personaId": "maya"}}})
+    client.post("/api/memory?user_id=demo.maya", json={"who": {"name": "Maya"}})
+
+    assert stored(client, "demo", group="other")["other"]["demo_user"] == {"personaId": "maya"}
+    # Reset forgets a demo user; who is on screen, and the other demo users, are left as they are.
+    client.post("/api/memory?user_id=demo.alex", json={"who": {"name": "Alex"}})
+    assert client.delete("/api/memory?user_id=demo.maya").json() == {"ok": True}
+    assert stored(client, "demo.maya")["who"]["name"] is None
+    assert stored(client, "demo.alex")["who"]["name"] == "Alex"
+    assert stored(client, "demo", group="other")["other"]["demo_user"] == {"personaId": "maya"}

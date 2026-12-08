@@ -6,8 +6,9 @@
  *
  * When the backend is running, the app doesn't save here at all: Memory
  * remembers the user (src/state/memorySession.ts). The one-piece save the
- * backend used to keep (/api/state) is only read, once, to bring an earlier
- * save over into Memory.
+ * backend used to keep (/api/state) is not brought over into Memory; it is
+ * only what the app falls back to when the backend answers but Memory can't
+ * be opened.
  *
  * The rest of the app only talks to the `UserRepository` interface, so no
  * screen code needs to change when the storage does. Memory's tables are

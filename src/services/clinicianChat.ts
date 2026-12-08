@@ -1,9 +1,9 @@
 /**
  * The Chat turns that take in feedback from the user's clinician.
  *
- *  - "Add feedback from my clinician" (a starter chip, the Summary tab's
- *    button, or typed): the agent asks what the clinician said, and the next
- *    message is saved as a note.
+ *  - "Add feedback from my clinician" (the Summary tab's button, or typed; Chat
+ *    has no chip for it for now): the agent asks what the clinician said, and
+ *    the next message is saved as a note.
  *  - "My doctor said to keep it moderate and add strength": saved directly.
  *  - "Add strength training": after the agent offers it.
  *

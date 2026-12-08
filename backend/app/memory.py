@@ -89,7 +89,8 @@ finds the backend running it uses them for everything it remembers: it reads
 Memory when it opens and tells it what changed after every step
 (src/services/fromMemory.ts and toMemory.ts in the app). Its earlier way,
 the whole state in one piece through /api/state (the `app_state` table in
-db.py), is only read once, to bring an earlier save over.
+db.py), is only what it falls back to when Memory can't be opened; an earlier
+save there is not brought over.
 """
 import json
 import sqlite3

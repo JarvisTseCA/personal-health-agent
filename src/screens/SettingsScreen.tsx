@@ -6,7 +6,7 @@
  *  - The weekly plan: the weekly MET-hour goal (with who set it, when and why: lib/goalNote.ts),
  *    then time per day. Changing a day updates that day's target, like *Update my goals* on Progress.
  */
-import { CATEGORY_HELP, CategoryChips } from "../components/CategoryChips";
+import { CategoryChips, CategoryHelp } from "../components/CategoryChips";
 import { GoalInput } from "../components/GoalInput";
 import { NameInput } from "../components/NameInput";
 import { PlanDays } from "../components/PlanDays";
@@ -32,7 +32,7 @@ export function SettingsScreen() {
 
       <section className="settings-section" aria-labelledby="likes-h">
         <h2 id="likes-h">Tell us what you love doing</h2>
-        <p className="sub help muted small">{CATEGORY_HELP} I'll suggest more of what you like and never what you don't.</p>
+        <p className="sub help muted small"><CategoryHelp /> I'll suggest more of what you like and never what you don't.</p>
         <CategoryChips
           prefs={state.profile.categoryPrefs}
           onChange={(category, pref) => dispatch({ type: "setCategoryPref", category, pref })}

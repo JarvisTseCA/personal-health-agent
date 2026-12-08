@@ -12,9 +12,8 @@ import { registerTable } from "../lib/tableActivities";
 import { suggestSourceOf, TABLE_WAIT_MS } from "./suggestSource";
 import { fetchFitbitData, FitbitDisconnected } from "../services/fitbit";
 import { repository } from "../services/store";
-import { changeActions, openConfirmation } from "../services/chatChanges";
+import { changeActions, keptOf, openConfirmation, savedText } from "../services/chatChanges";
 import { openSyncOffer } from "../services/chatCharts";
-import { closeOpenQuestions } from "../services/chatAttached";
 import { applyClinicianTurn } from "../services/clinicianChat";
 import { showNumbers } from "../services/numbers";
 import { openMemorySession, type MemorySession } from "./memorySession";
@@ -23,6 +22,7 @@ import * as Today from "./today";
 import type { EquipmentProfile } from "../data/mockFitbit";
 import type { AppState, ChatAttached, ChatMessage, ChatReply, ClinicianNotes, Overlay, SuggestSource, UserProfile } from "./types";
 import { appDate, clampGoal } from "../lib/goalNote";
+import { DemoFrameContext, DemoOnContext } from "../demo/frame";
 
 export { newId } from "./today";
 
@@ -66,7 +66,8 @@ function personaState(personaId: string): Pick<AppState, "personaId" | "sessions
   };
 }
 
-export function initialState(personaId = "alex"): AppState {
+/** A new visitor starts as "Fresh start": a new user, at onboarding's welcome page. */
+export function initialState(personaId = "fresh"): AppState {
   const base: AppState = {
     version: 2,
     onboarded: false,
@@ -85,7 +86,7 @@ export function initialState(personaId = "alex"): AppState {
   return Today.startDay(base);
 }
 
-/** The profile a persona would have after onboarding (used by "Skip onboarding"), under the persona's own name. */
+/** The profile a persona has once past onboarding (picked in Scenario, or "Skip onboarding"), under the persona's own name. */
 export function personaProfile(state: AppState): UserProfile {
   const p = PERSONAS.find((x) => x.id === state.personaId) ?? PERSONAS[0];
   return { ...state.profile, name: personaUserName(p), enjoyed: p.enjoyed, access: p.access, fitbitConnected: true, equipment: p.equipment, pickedCodes: undefined };
@@ -158,8 +159,9 @@ export type Action =
   // for the app to act on. Both are kept with the message.
   | { type: "updateMessage"; id: string; text: string; suggestions?: string[]; reply?: ChatReply; attached?: ChatAttached; unfinished?: boolean }
   // The user's yes or no to the changes Chat listed in message `id` (services/chatChanges.ts);
-  // `text` is what they tapped or typed, `at` when.
-  | { type: "answerChatChanges"; id: string; answer: "yes" | "no"; text: string; at: number }
+  // `text` is what they tapped or typed, `at` when. `only`, with a yes: "Save selected", the
+  // positions of the changes to save; the others are left as they are.
+  | { type: "answerChatChanges"; id: string; answer: "yes" | "no"; text: string; at: number; only?: number[] }
   // The user's yes or no to the agent's offer, in message `id`, to get the latest from their Fitbit
   // (services/chatCharts.ts); `message` is what they tapped or typed. After a yes the Chat screen
   // syncs and asks the agent again.
@@ -256,12 +258,19 @@ function reduce(state: AppState, action: Action): AppState {
     case "firstLogin": {
       // A new user (the "Fresh start" persona: no history, nothing this week), past onboarding, whose
       // first Today conversation sets the week's goal and plan before the day's check-in.
-      const next = { ...state, ...personaState("fresh"), syncCount: 0, painReports: 0, clinician: DEFAULT_CLINICIAN, recapHandled: false, chat: [] };
+      // A user of their own, like every demo user: nothing of the one on screen before comes along.
+      const next = { ...initialState("fresh"), todayIndex: state.todayIndex, suggestSource: state.suggestSource };
       return Today.startDay({ ...next, onboarded: true, profile: personaProfile(next), weekSetup: true, weekPlanned: undefined });
     }
     case "loadPersona": {
-      const next = { ...state, ...personaState(action.personaId), syncCount: 0, painReports: 0, clinician: DEFAULT_CLINICIAN, recapHandled: false, weekSetup: undefined, weekPlanned: undefined, chat: closeOpenQuestions(state.chat) };
-      return Today.startDay(state.onboarded ? { ...next, profile: personaProfile(next) } : next);
+      // "Fresh start" is a new user every time it is picked: back to onboarding's welcome page.
+      if (action.personaId === "fresh") return { ...initialState("fresh"), suggestSource: state.suggestSource };
+      // Every other demo user is past onboarding already, under their own name: straight to Today.
+      // Each is a user of their own, so nothing of the one before comes along: not their settings, not
+      // their Chat conversation. Only the demo's own choices stay (the pretend day, where suggestions come from).
+      // With the backend this is what a demo user starts from; after that Memory keeps theirs (memorySession.ts).
+      const next = { ...initialState(action.personaId), todayIndex: state.todayIndex, suggestSource: state.suggestSource };
+      return Today.startDay({ ...next, onboarded: true, profile: personaProfile(next) });
     }
     case "confirmTime": return Today.confirmTime(state, action.keep);
     case "time": return Today.answerTime(state, action.label, action.minutes, action.slot);
@@ -345,14 +354,18 @@ function reduce(state: AppState, action: Action): AppState {
       if (!open || open.id !== action.id) return state;
       const { attached } = open;
       const yes = action.answer === "yes";
+      // "Save selected": only the picked changes. A pick that can't be made changes nothing, and the question stays open.
+      const kept = yes && action.only ? keptOf(attached, action.only) : undefined;
+      if (kept === null) return state;
+      const changes = kept ? kept.map((i) => attached.changes[i]) : attached.changes;
       // Yes: each change is the step its own page takes (Settings, Preferences), so it is saved and used the same way.
-      const saved = yes ? changeActions(attached.changes).reduce(reduce, state) : state;
+      const saved = yes ? changeActions(changes).reduce(reduce, state) : state;
       return {
         ...saved,
         chat: [
-          ...saved.chat.map((m) => (m.id === open.id ? { ...m, attached: { ...attached, answer: action.answer } } : m)),
+          ...saved.chat.map((m) => (m.id === open.id ? { ...m, attached: { ...attached, answer: action.answer, ...(kept ? { kept } : {}) } } : m)),
           { id: Today.newId("u"), role: "user", text: action.text, at: action.at },
-          { id: Today.newId("a"), role: "agent", text: yes ? attached.saved : attached.not_saved, reply: "settings" },
+          { id: Today.newId("a"), role: "agent", text: yes ? savedText(attached, kept) : attached.not_saved, reply: "settings" },
         ],
       };
     }
@@ -397,6 +410,8 @@ function migrateSaved(saved: unknown): AppState | null {
   // Older saves (version 1, guideline minutes) don't fit the new model; start fresh.
   if (!saved || (saved as AppState).version !== 2) return null;
   const s = saved as AppState;
+  // A save that never got past onboarding has nothing to keep: the visitor starts as "Fresh start".
+  if (!s.onboarded) return null;
   // Plans saved as Short/Medium/Long become 10/30/45 min.
   const plans = { plan: migratePlan(s.plan), history: (s.history ?? []).map((w) => ({ ...w, plan: migratePlan(w.plan) })) };
   // Saves from before VO2 max and clinician notes: fill those in from the persona.
@@ -412,7 +427,7 @@ function migrateSaved(saved: unknown): AppState | null {
   // Saves from before the three places: Home → Indoors, private; Gym and Office → Indoors, with others.
   const checkIn = { ...s.today?.checkIn, place: migratePlace(s.today?.checkIn?.place) };
   const today = { ...s.today, checkIn, entries: (s.today?.entries ?? []).filter((e) => (e.role as string) !== "medal") };
-  let loaded: AppState = { ...initialState(), ...s, ...plans, ...extra, today, overlay: null, toast: null };
+  let loaded: AppState = { ...initialState(s.personaId ?? "alex"), ...s, ...plans, ...extra, today, overlay: null, toast: null };
   // Opening the app puts today on record as opened: the streak counts only the days on record.
   loaded = { ...loaded, signIns: Today.openedToday(loaded) };
   // A save still sitting on the old opener ("How much time do you have today?") on a planned day:
@@ -445,7 +460,6 @@ export function StoreProvider({ children }: { children: ReactNode }) {
             reduce: reducer,
             show: (s) => apply({ type: "commit", state: s }),
             initial: () => initialState(),
-            saved: async () => migrateSaved(await repository.load()),
           });
           const opened = await opening;
           memory.current = opened.session;
@@ -511,13 +525,17 @@ export function StoreProvider({ children }: { children: ReactNode }) {
 
   // A real Fitbit syncs when the app opens and when its tab comes back into view, at most every
   // 15 minutes. The demo's simulated sync never runs on its own: it would add made-up workouts.
+  // While a demo flow covers the app (src/demo) the sync waits for the next time the tab comes
+  // back: "Back to the app" should find the app as it was left.
   const live = loaded && !!state.profile.fitbitLive;
   const syncedAt = useRef(state.fitbitSyncedAt);
   syncedAt.current = state.fitbitSyncedAt;
+  const covered = useRef(false);
+  covered.current = useContext(DemoOnContext);
   useEffect(() => {
     if (!live) return;
     const pullIfDue = () => {
-      if (syncDue(syncedAt.current, new Date())) void pullFitbit(dispatch);
+      if (!covered.current && syncDue(syncedAt.current, new Date())) void pullFitbit(dispatch);
     };
     const onVisible = () => {
       if (document.visibilityState === "visible") pullIfDue();
@@ -609,8 +627,21 @@ export function useTypedAnswer(): { submit: (text: string) => Promise<void>; pen
   return { submit, pending };
 }
 
+/** What a tap does inside a demo flow: nothing. The flow's images are fixed. */
+const NO_DISPATCH: React.Dispatch<Action> = () => {};
+
+/**
+ * The app's state and how to change it. Inside the phone while a demo flow is shown (src/demo),
+ * it is the flow's image instead: its own state, with numbers worked out in the app, and nothing
+ * can change it. The user's own state stays as it is underneath, and no step reaches the backend.
+ */
 export function useStore(): Store {
   const s = useContext(StoreContext);
   if (!s) throw new Error("useStore must be used inside <StoreProvider>");
-  return s;
+  const frame = useContext(DemoFrameContext);
+  const shown = useMemo<Store | null>(
+    () => frame && { state: frame.state, dispatch: NO_DISPATCH, ctx: buildAgentContext(frame.state), session: null },
+    [frame],
+  );
+  return shown ?? s;
 }

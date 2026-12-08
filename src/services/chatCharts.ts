@@ -121,7 +121,7 @@ export function answerToOffer(text: string, offer: { yes: string; no: string }):
   return null;
 }
 
-const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+export const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 
 /** "2026-11-23" as "Nov 23". */
 export function shortDay(date: string): string {

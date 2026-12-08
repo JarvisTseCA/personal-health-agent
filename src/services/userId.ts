@@ -23,3 +23,20 @@ export const USER_ID: string = import.meta.env.DEV ? "demo" : browserId();
 
 /** "?user_id=…" for the backend's per-user routes. */
 export const userQuery = (prefix: "?" | "&" = "?") => `${prefix}user_id=${encodeURIComponent(USER_ID)}`;
+
+/**
+ * Each demo user (Demo controls, "Scenario") is a user of their own in Memory, with their own
+ * workouts, settings and Chat conversation: "demo.maya", "demo.alex". Memory is read and written
+ * under the id of the one on screen; the Fitbit sign-in stays with the browser (USER_ID).
+ */
+export const memoryUserOf = (personaId: string) => `${USER_ID}.${personaId}`;
+
+let onScreen = "fresh";
+
+/** The demo user whose Memory the app reads and writes from now on. */
+export function setDemoUser(personaId: string): void {
+  onScreen = personaId;
+}
+
+/** The Memory user of the demo user on screen. */
+export const memoryUser = () => memoryUserOf(onScreen);

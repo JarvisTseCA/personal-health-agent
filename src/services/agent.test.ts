@@ -9,7 +9,8 @@ import type { AppState, ChatMessage } from "../state/types";
 import { agent, agentFor, buildMemoryChatRequest, MemoryAgent, MockAgent, NO_REPLY, RECENT_MESSAGES } from "./agent";
 import { BASE } from "./backend";
 import type { AgentContext } from "./context";
-import { USER_ID } from "./userId";
+import { SCRIPTED_REPLIES, STARTER_SUGGESTIONS } from "./mockResponses";
+import { memoryUser } from "./userId";
 
 afterEach(() => vi.unstubAllGlobals());
 
@@ -19,7 +20,7 @@ const user = (text: string): ChatMessage => ({ id: `u-${text}`, role: "user", te
 const reply = (text: string): ChatMessage => ({ id: `a-${text}`, role: "agent", text });
 
 function withNotes(...texts: string[]): AppState {
-  return { ...initialState(), clinician: { entries: texts.map((text, i) => ({ id: `cn${i}`, text, at: `2026-11-2${i}T09:30:00.000Z` })) } };
+  return { ...initialState("alex"), clinician: { entries: texts.map((text, i) => ({ id: `cn${i}`, text, at: `2026-11-2${i}T09:30:00.000Z` })) } };
 }
 
 const ctxOf = (state: AppState) => ({ state }) as AgentContext;
@@ -53,7 +54,7 @@ describe("the request for a Chat reply from the backend", () => {
     const request = buildMemoryChatRequest([user("How am I doing this week?")], withNotes(), DATE);
     expect(Object.keys(request).sort()).toEqual(["clinician_notes", "date", "messages", "user_id"]);
     expect(request).toEqual({
-      user_id: USER_ID,
+      user_id: memoryUser(), // the demo user on screen: each has a Memory of their own
       date: DATE,
       messages: [{ role: "user", content: "How am I doing this week?", id: "u-How am I doing this week?" }],
       clinician_notes: [],
@@ -267,5 +268,16 @@ describe("which agent the Chat tab uses", () => {
 
   it("is the backend's when a Memory session is open", () => {
     expect(agentFor(session)).toBeInstanceOf(MemoryAgent);
+  });
+});
+
+describe("the chips Chat offers", () => {
+  it("has four under the greeting", () => {
+    expect(STARTER_SUGGESTIONS).toEqual(["What's VO2 max?", "How am I doing this week?", "What's a MET?", "Does salsa count?"]);
+  });
+
+  it("has none about the clinician, under the greeting or under a scripted reply", () => {
+    const chips = [...STARTER_SUGGESTIONS, ...SCRIPTED_REPLIES.flatMap((r) => r.suggestions ?? [])];
+    expect(chips.filter((c) => /clinician|doctor/i.test(c))).toEqual([]);
   });
 });

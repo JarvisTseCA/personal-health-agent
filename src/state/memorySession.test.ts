@@ -18,6 +18,7 @@ import type { AppState, ChatMessage } from "./types";
 // memorySession.ts talks to the backend only through the functions of memoryClient.ts. They
 // are replaced here by a small in-memory Memory that merges what it is sent the way the backend
 // does (POST /api/memory upserts by key, DELETE takes one entry out, replace starts over).
+// It keeps one Memory per demo user, and which demo user the app was showing, as the backend does.
 //
 // The numbers: when a call carries a `date`, the fake answers with "what the backend would work
 // out" for the Memory it now holds. It does that in two moves, both with the app's own code:
@@ -69,7 +70,23 @@ function upsert<T>(list: T[], items: T[] | undefined, key: (x: T) => string): T[
 }
 
 const backend = {
-  memory: emptyMemory(),
+  /** One Memory per demo user, by persona id */
+  users: {} as Record<string, Memory>,
+  /** The demo user whose Memory is read and written now */
+  current: "",
+  /** The demo user Memory says the app was showing. null: none yet */
+  shown: null as string | null,
+  /** The next showDemoUser call fails */
+  failNextShow: false,
+  /** The next replaceMemory call fails, with nothing stored */
+  failNextReplace: false,
+  /** The Memory of the demo user on screen */
+  get memory(): Memory {
+    return (this.users[this.current] ??= emptyMemory());
+  },
+  set memory(m: Memory) {
+    this.users[this.current] = m;
+  },
   calls: [] as Call[],
   /** Every set of numbers the fake answered with, in order */
   returned: [] as Numbers[],
@@ -83,7 +100,11 @@ const backend = {
   hold: null as Promise<void> | null,
 
   reset() {
-    this.memory = emptyMemory();
+    this.users = {};
+    this.current = "";
+    this.shown = null;
+    this.failNextShow = false;
+    this.failNextReplace = false;
     this.calls = [];
     this.returned = [];
     this.doctor = (n) => n;
@@ -136,7 +157,7 @@ function workedOut(memory: Memory, date: string): Numbers | null {
   const rows = [...memory.goals].sort((a, b) => a.week_start.localeCompare(b.week_start));
   const now = rows.find((r) => r.week_start === SUNDAY);
   if (!now || !(memory.other as OtherOfApp).app) return null;
-  const template = numbersLike(initialState(), SUNDAY);
+  const template = numbersLike(initialState("alex"), SUNDAY);
   const weeks: Numbers = {
     ...template,
     today: date,
@@ -145,7 +166,7 @@ function workedOut(memory: Memory, date: string): Numbers | null {
       .filter((r) => r.week_start < SUNDAY)
       .map((r) => ({ ...template.this_week, week_start: r.week_start, goal_met_hours: r.goal_met_hours ?? 0, plan: r.plan ?? [] })),
   };
-  const rebuilt = fromMemory(memory, weeks, initialState());
+  const rebuilt = fromMemory(memory, weeks, initialState("alex"));
   if (!rebuilt) return null;
   if (addDays(SUNDAY, rebuilt.state.todayIndex) !== date) throw new Error(`numbers asked for ${date}, but Memory's today is day ${rebuilt.state.todayIndex}`);
   return numbersLike(rebuilt.state, SUNDAY);
@@ -182,8 +203,27 @@ vi.mock("../services/memoryClient", () => ({
   },
   replaceMemory: async (memory: Memory, date: string): Promise<Numbers | null> => {
     backend.calls.push({ name: "replaceMemory", memory: copy(memory), date });
+    if (backend.failNextReplace) {
+      backend.failNextReplace = false;
+      throw new Error("PUT /api/memory failed: 503");
+    }
     backend.memory = copy(memory);
     return backend.numbers(date);
+  },
+  readDemoUser: async (): Promise<string | null> => backend.shown,
+  useDemoUser: (personaId: string): void => {
+    backend.current = personaId;
+  },
+  showDemoUser: async (personaId: string): Promise<void> => {
+    if (backend.failNextShow) {
+      backend.failNextShow = false;
+      throw new Error("POST /api/memory failed: 503");
+    }
+    backend.current = personaId;
+    backend.shown = personaId;
+  },
+  forgetDemoUsers: async (personaIds: string[]): Promise<void> => {
+    for (const id of personaIds) delete backend.users[id];
   },
 }));
 
@@ -234,16 +274,21 @@ function testReduce(state: AppState, action: Action): AppState {
 
 /** A user who finished onboarding, as "Skip onboarding" leaves them. */
 function onboarded(): AppState {
-  const s = initialState();
+  const s = initialState("alex");
   return Today.startDay({ ...s, onboarded: true, profile: personaProfile(s) });
 }
 
-async function open(saved: AppState | null = null, reduce: (state: AppState, action: Action) => AppState = testReduce) {
+/** Open the app. `start`: the state a visitor starts with, when a test wants one of its own. */
+async function open(
+  start: AppState | null = null,
+  reduce: (state: AppState, action: Action) => AppState = testReduce,
+  initial: () => AppState = () => initialState("alex"),
+) {
   const shown: AppState[] = [];
   const show = vi.fn((s: AppState) => {
     shown.push(s);
   });
-  const opened = await openMemorySession({ reduce, show, initial: () => initialState(), saved: async () => saved });
+  const opened = await openMemorySession({ reduce, show, initial: () => start ?? initial() });
   const last = () => shown.at(-1) ?? opened.state;
   const step = async (action: Action) => {
     opened.session.dispatch(action);
@@ -290,14 +335,14 @@ afterEach(() => {
 // =================================================================================================
 
 describe("running the app with the backend (memorySession)", () => {
-  it("first open with nothing in Memory and no earlier save puts the demo persona into Memory once", async () => {
+  it("first open with nothing in Memory puts the demo persona into Memory once", async () => {
     const o = await open(null);
 
     const replaced = backend.calls.filter((c): c is Extract<Call, { name: "replaceMemory" }> => c.name === "replaceMemory");
     expect(replaced).toHaveLength(1);
     const seeded = replaced[0].memory;
     expect(replaced[0].date).toBe(TODAY);
-    expect(seeded.goals).toHaveLength(initialState().history.length + 1);
+    expect(seeded.goals).toHaveLength(initialState("alex").history.length + 1);
     expect(seeded.goals.at(-1)?.week_start).toBe(SUNDAY);
     expect((seeded.other as OtherOfApp).app?.personaId).toBe("alex");
 
@@ -314,9 +359,9 @@ describe("running the app with the backend (memorySession)", () => {
     expect(reads.map((r) => r.date)).toEqual(reads.map(() => SUNDAY));
   });
 
-  it("first open with an earlier save puts that save into Memory, chat included", async () => {
-    const saved: AppState = { ...onboarded(), chat: [message("Hello from before Memory")] };
-    const o = await open(saved);
+  it("first open puts what the app starts with into Memory, the Chat conversation in its own group", async () => {
+    const start: AppState = { ...onboarded(), chat: [message("Hello from before Memory")] };
+    const o = await open(start);
 
     const replaced = backend.calls.find((c): c is Extract<Call, { name: "replaceMemory" }> => c.name === "replaceMemory");
     expect(replaced).toBeDefined();
@@ -714,8 +759,8 @@ describe("running the app with the backend (memorySession)", () => {
     const start = onboarded();
     const done = ownContext(start).week.done;
     // The goal just above what this week already has: the next counted workout reaches it.
-    const saved: AppState = { ...start, goal: Math.round((done + 0.2) * 100) / 100 };
-    const o = await open(saved);
+    const withGoal: AppState = { ...start, goal: Math.round((done + 0.2) * 100) / 100 };
+    const o = await open(withGoal);
     expect(numbersFor(o.state)?.this_week.trophy).toBe(false);
     const lead = await acceptThePick(o);
     expect(lead.credit).toBeGreaterThan(0.2);
@@ -729,5 +774,254 @@ describe("running the app with the backend (memorySession)", () => {
     expect(backend.returned.at(-1)?.trophy).toBe(true);
     const inMemory = ((backend.memory.other as OtherOfApp).today?.entries ?? []).filter((e) => e.role === "trophy");
     expect(inMemory).toHaveLength(1);
+  });
+});
+
+// =================================================================================================
+// Each demo user has a Memory of their own
+// =================================================================================================
+
+describe("each demo user has a Memory of their own", () => {
+  /** The app as a visitor opens it, with the store's own reducer: Fresh start, at onboarding. */
+  const visit = () => open(null, reducer, () => initialState());
+  const say = (text: string): Action => ({ type: "addMessage", message: message(text) });
+  const pick = (personaId: string): Action => ({ type: "loadPersona", personaId });
+  const chatOf = (personaId: string) => (backend.users[personaId]?.chat ?? []).map((m) => m.text);
+
+  it("a visitor starts as Fresh start, in Fresh start's own Memory", async () => {
+    const o = await visit();
+
+    expect(o.state.personaId).toBe("fresh");
+    expect(o.state.onboarded).toBe(false);
+    expect(backend.shown).toBe("fresh");
+    expect(Object.keys(backend.users)).toEqual(["fresh"]);
+    expect((backend.users.fresh.other as OtherOfApp).app?.personaId).toBe("fresh");
+  });
+
+  it("picking Maya opens Maya's Memory, past onboarding and under her name", async () => {
+    const o = await visit();
+    await o.step(pick("maya"));
+
+    expect(o.last().personaId).toBe("maya");
+    expect(o.last().onboarded).toBe(true);
+    expect(o.last().profile.name).toBe("Maya");
+    expect(backend.shown).toBe("maya");
+    expect(backend.users.maya.who.name).toBe("Maya");
+    expect(numbersFor(o.last())).not.toBeNull();
+  });
+
+  it("what Maya said in Chat stays with Maya: Alex doesn't see it, and it is there when she is picked again", async () => {
+    const o = await visit();
+    await o.step(pick("maya"));
+    await o.step(say("How am I doing this week?"));
+    await o.step(say("Does salsa count?"));
+
+    await o.step(pick("alex"));
+    expect(o.last().personaId).toBe("alex");
+    expect(o.last().chat).toEqual([]);
+    expect(chatOf("alex")).toEqual([]);
+    expect(chatOf("maya")).toEqual(["How am I doing this week?", "Does salsa count?"]);
+
+    await o.step(say("What's a MET?"));
+    await o.step(pick("maya"));
+    expect(o.last().chat.map((m) => m.text)).toEqual(["How am I doing this week?", "Does salsa count?"]);
+    expect(chatOf("alex")).toEqual(["What's a MET?"]);
+  });
+
+  it("a demo user's settings and numbers are their own too, and still there when they are picked again", async () => {
+    const o = await visit();
+    await o.step(pick("maya"));
+    await o.step({ type: "setGoal", to: 12 });
+    await o.step({ type: "setCategoryPref", category: "Running", pref: "dislike" });
+    const mayaWeek = ownContext(o.last()).week.done;
+
+    await o.step(pick("alex"));
+    expect(o.last().goal).toBe(initialState("alex").goal);
+    expect(o.last().profile.categoryPrefs ?? {}).toEqual({});
+    expect(ownContext(o.last()).week.done).toBe(ownContext(reducer(initialState(), pick("alex"))).week.done);
+
+    await o.step(pick("maya"));
+    expect(o.last().goal).toBe(12);
+    expect(o.last().profile.categoryPrefs).toEqual({ Running: "dislike" });
+    expect(ownContext(o.last()).week.done).toBe(mayaWeek);
+    expect(numbersFor(o.last())!.this_week.goal_met_hours).toBe(12);
+  });
+
+  it("Fresh start is a new user every time it is picked: back at onboarding, with nothing kept", async () => {
+    const o = await visit();
+    const fresh = o.last();
+    await o.step({ type: "completeOnboarding", profile: { ...fresh.profile, name: "Kate" }, plan: fresh.plan, setUpWeek: true });
+    await o.step(say("Hello"));
+    expect(backend.users.fresh.who.name).toBe("Kate");
+    expect(chatOf("fresh")).toEqual(["Hello"]);
+
+    await o.step(pick("alex"));
+    await o.step(pick("fresh"));
+
+    expect(o.last().personaId).toBe("fresh");
+    expect(o.last().onboarded).toBe(false);
+    expect(o.last().profile.name).toBe("");
+    expect(o.last().chat).toEqual([]);
+    expect(backend.users.fresh.who.name).toBe("");
+    expect(chatOf("fresh")).toEqual([]);
+  });
+
+  it("opening the app again carries on with the demo user it was showing, Fresh start included", async () => {
+    const o = await visit();
+    const fresh = o.last();
+    await o.step({ type: "completeOnboarding", profile: { ...fresh.profile, name: "Kate" }, plan: fresh.plan, setUpWeek: true });
+    await o.step(say("Hello"));
+
+    const again = await visit();
+    expect(again.state.personaId).toBe("fresh");
+    expect(again.state.onboarded).toBe(true);
+    expect(again.state.profile.name).toBe("Kate");
+    expect(again.state.chat.map((m) => m.text)).toEqual(["Hello"]);
+
+    await again.step(pick("maya"));
+    await again.step(say("Hi from Maya"));
+    const third = await visit();
+    expect(third.state.personaId).toBe("maya");
+    expect(third.state.chat.map((m) => m.text)).toEqual(["Hi from Maya"]);
+  });
+
+  it("Reset empties every demo user's Memory and starts again as Fresh start", async () => {
+    const o = await visit();
+    await o.step(pick("maya"));
+    await o.step(say("Maya's question"));
+    await o.step(pick("alex"));
+    await o.step(say("Alex's question"));
+
+    await o.step({ type: "reset" });
+
+    expect(o.last().personaId).toBe("fresh");
+    expect(o.last().onboarded).toBe(false);
+    expect(backend.shown).toBe("fresh");
+    expect(Object.keys(backend.users)).toEqual(["fresh"]);
+    expect(chatOf("fresh")).toEqual([]);
+
+    await o.step(pick("maya"));
+    expect(o.last().chat).toEqual([]);
+    expect(o.last().goal).toBe(initialState("maya").goal);
+  });
+
+  it("Reset while Fresh start is on screen starts Fresh start over too", async () => {
+    const o = await visit();
+    const fresh = o.last();
+    await o.step({ type: "completeOnboarding", profile: { ...fresh.profile, name: "Kate" }, plan: fresh.plan, setUpWeek: true });
+    await o.step(say("Hello"));
+
+    await o.step({ type: "reset" });
+
+    expect(o.last().onboarded).toBe(false);
+    expect(backend.users.fresh.who.name).toBe("");
+    expect(chatOf("fresh")).toEqual([]);
+  });
+
+  it("changing the name in Settings is still the same user: the conversation and the Memory stay", async () => {
+    const o = await visit();
+    await o.step(pick("maya"));
+    await o.step(say("Before the new name"));
+
+    await o.step({ type: "updateProfile", patch: { name: "May" } });
+
+    expect(backend.current).toBe("maya");
+    expect(backend.users.maya.who.name).toBe("May");
+    expect(o.last().chat.map((m) => m.text)).toEqual(["Before the new name"]);
+    expect(Object.keys(backend.users).sort()).toEqual(["fresh", "maya"]);
+  });
+
+  it("when the backend doesn't answer while switching, the demo user on screen stays, and their Memory is still theirs", async () => {
+    const o = await visit();
+    await o.step(pick("maya"));
+    await o.step(say("Still Maya"));
+
+    backend.failNextShow = true;
+    await o.step(pick("alex"));
+
+    expect(o.last().personaId).toBe("maya");
+    expect(o.last().toast).toMatch(/didn't go through/);
+    expect(backend.current).toBe("maya");
+    await o.step(say("Maya again"));
+    expect(chatOf("maya")).toEqual(["Still Maya", "Maya again"]);
+    // Which demo user the app shows is saved last, so opening the app again is still Maya.
+    expect(backend.shown).toBe("maya");
+    const again = await visit();
+    expect(again.state.personaId).toBe("maya");
+    expect(again.state.chat.map((m) => m.text)).toEqual(["Still Maya", "Maya again"]);
+  });
+
+  it("when the other demo user's Memory can't be opened, the one on screen keeps their own numbers and Memory", async () => {
+    const o = await visit();
+    await o.step(pick("maya"));
+    await o.step(say("Still Maya"));
+    const before = numbersFor(o.last());
+
+    backend.failNextReplace = true; // Alex has nothing in Memory yet, so opening his puts his content there
+    await o.step(pick("alex"));
+
+    expect(o.last().personaId).toBe("maya");
+    expect(o.last().toast).toMatch(/didn't go through/);
+    expect(backend.current).toBe("maya");
+    expect(backend.shown).toBe("maya");
+    expect(numbersFor(o.last())).toEqual(before);
+    await o.step(say("Maya again"));
+    expect(chatOf("maya")).toEqual(["Still Maya", "Maya again"]);
+
+    // The next try goes through.
+    await o.step(pick("alex"));
+    expect(o.last().personaId).toBe("alex");
+    expect(backend.shown).toBe("alex");
+  });
+
+  it("First log-in while Fresh start is on screen is a new user too: Fresh start's Memory starts over", async () => {
+    const o = await visit();
+    const fresh = o.last();
+    await o.step({ type: "completeOnboarding", profile: { ...fresh.profile, name: "Kate" }, plan: fresh.plan, setUpWeek: true });
+    await o.step(say("Hello"));
+    expect(chatOf("fresh")).toEqual(["Hello"]);
+
+    await o.step({ type: "firstLogin" });
+
+    expect(o.last().personaId).toBe("fresh");
+    expect(o.last().onboarded).toBe(true);
+    expect(o.last().weekSetup).toBe(true);
+    expect(o.last().chat).toEqual([]);
+    expect(backend.shown).toBe("fresh");
+    expect(chatOf("fresh")).toEqual([]);
+    expect(backend.users.fresh.who.name).not.toBe("Kate");
+    expect((backend.users.fresh.other as OtherOfApp).app?.onboarded).toBe(true);
+  });
+
+  it("First log-in from a demo user with a name leaves that user's Memory as it was", async () => {
+    const o = await visit();
+    await o.step(pick("maya"));
+    await o.step(say("Maya's question"));
+
+    await o.step({ type: "firstLogin" });
+
+    expect(o.last().personaId).toBe("fresh");
+    expect(backend.shown).toBe("fresh");
+    expect(chatOf("fresh")).toEqual([]);
+    expect(chatOf("maya")).toEqual(["Maya's question"]);
+    await o.step(pick("maya"));
+    expect(o.last().chat.map((m) => m.text)).toEqual(["Maya's question"]);
+  });
+
+  it("a Reset that doesn't go through empties nobody's Memory", async () => {
+    const o = await visit();
+    await o.step(pick("maya"));
+    await o.step(say("Maya's question"));
+    await o.step(pick("alex"));
+    await o.step(say("Alex's question"));
+
+    backend.failNextReplace = true;
+    await o.step({ type: "reset" });
+
+    expect(o.last().personaId).toBe("alex");
+    expect(o.last().toast).toMatch(/didn't go through/);
+    expect(backend.shown).toBe("alex");
+    expect(chatOf("maya")).toEqual(["Maya's question"]);
+    expect(chatOf("alex")).toEqual(["Alex's question"]);
   });
 });

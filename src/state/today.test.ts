@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { buildSuggestRequest, type BackendSuggestion } from "../services/backend";
 import { buildAgentContext, equipmentAt, reachedToday, serializeContext, TYPICAL_GYM } from "../services/context";
 import { initialState, personaProfile } from "./store";
@@ -8,6 +8,7 @@ import { isHidden } from "./screens";
 import type { AppState } from "./types";
 import { getVariant, PICKABLE, settingOf } from "../lib/activities";
 import { migratePlace, type Place } from "../lib/suggest";
+import { addressed, TODAY_OPENERS } from "../lib/greetings";
 
 function onboarded(persona = "alex"): AppState {
   let s = initialState(persona);
@@ -152,11 +153,11 @@ describe("today flow", () => {
     expect(s.today.entries.filter((e) => e.role === "trophy").length).toBe(1);
   });
 
-  it("greets the streak and never mentions a missed day", () => {
+  it("opens with one short line and never mentions a missed day", () => {
     const alex = onboarded("alex");
-    expect(alex.today.entries[0].text).toMatch(/^Day 12 in a row/);
+    expect(alex.today.entries).toHaveLength(1);
+    expect(alex.today.entries[0].text).toMatch(/Alex/);
     const tough = onboarded("maya");
-    expect(tough.today.entries[0].text).toMatch(/^Welcome back\./);
     expect(tough.today.entries.map((e) => e.text).join(" ")).not.toMatch(/miss|lost|broke|why/i);
   });
 
@@ -506,10 +507,10 @@ it("a typed 'can't, my bike is broken' on a pick rules that activity out", () =>
 
 describe("confirming today's time", () => {
   // Alex's plan: Wednesday (the demo's today) is 10 min.
-  it("names the weekly plan as the source and invites more", () => {
+  it("names the plan as the source and asks whether to keep it", () => {
     const s = onboarded();
     expect(s.today.step).toBe("time-confirm");
-    expect(s.today.entries[0].text).toMatch(/Your weekly plan has 10 min for today\. Keep it, or do you want to exercise more or less\?$/);
+    expect(s.today.entries[0].text).toMatch(/ Your plan has 10 min for today\. Keep as is, or try something different\?$/);
   });
 
   it("the buttons say what they do", () => {
@@ -540,7 +541,7 @@ describe("confirming today's time", () => {
   it("names the calendar when the user edited today's block there", () => {
     const s0 = onboarded();
     const s = T.startDay({ ...s0, plan: s0.plan.map((x, i) => (i === s0.todayIndex ? "10" : x)), planSource: s0.planSource.map((x, i) => (i === s0.todayIndex ? "calendar" : x)) });
-    expect(s.today.entries[0].text).toMatch(/You changed today's exercise block on your calendar to 10 min\. Keep it/);
+    expect(s.today.entries[0].text).toMatch(/ You changed today's block on your calendar to 10 min\. Keep as is, or try something different\?$/);
     expect(T.confirmTime(s, true).today.checkIn.minutes).toBe(10);
   });
 
@@ -549,7 +550,7 @@ describe("confirming today's time", () => {
     const s = T.startDay({ ...s0, plan: s0.plan.map((x, i) => (i === s0.todayIndex ? "off" : x)) });
     expect(s.today.step).toBe("off");
     expect(s.today.current).toBeUndefined();
-    expect(s.today.entries.at(-1)!.text).toMatch(/Today is a day off, so there's no target and nothing to log\./);
+    expect(s.today.entries.at(-1)!.text).toBe("Today is a day off, Alex. Rest up; see you tomorrow.");
     // The demo's Fitbit sync logs nothing, and typed text does nothing.
     const synced = T.sync(s);
     expect(synced.sessions).toEqual(s.sessions);
@@ -563,5 +564,90 @@ describe("confirming today's time", () => {
     expect(T.freeText(s, "no").today.step).toBe("time");
     expect(T.freeText(s, "I want more today").today.step).toBe("time");
     expect(T.freeText(s, "25 min").today.checkIn.minutes).toBe(25);
+  });
+});
+
+// The opening line of the check-in (lib/greetings.ts): one of ten, by name, then the time planned for today.
+describe("the opening line of today's check-in", () => {
+  afterEach(() => vi.restoreAllMocks());
+
+  const TIME = "Your plan has 10 min for today. Keep as is, or try something different?";
+  const opener = (s: AppState) => s.today.entries[0].text;
+  /** The check-in started again with nothing said before, so no line is ruled out. */
+  const anew = (s: AppState) => T.startDay({ ...s, today: { ...s.today, entries: [] } });
+
+  it("is one of the ten lines with the user's name, then today's planned time and whether to keep it", () => {
+    const lines = TODAY_OPENERS.map((line) => `${addressed(line, "Alex")} ${TIME}`);
+    expect(lines).toContain(opener(onboarded()));
+    vi.spyOn(Math, "random").mockReturnValue(0);
+    expect(opener(anew(onboarded()))).toBe(`Ready to move today, Alex? ${TIME}`);
+  });
+
+  it("can be any of the ten", () => {
+    const s = onboarded();
+    const seen = Array.from({ length: 10 }, (_, i) => {
+      vi.spyOn(Math, "random").mockReturnValue(i / 10 + 0.05);
+      return opener(anew(s));
+    });
+    expect(seen).toEqual(TODAY_OPENERS.map((line) => `${addressed(line, "Alex")} ${TIME}`));
+  });
+
+  it("starting the check-in over brings another line than the one before", () => {
+    vi.spyOn(Math, "random").mockReturnValue(0);
+    let s = anew(onboarded());
+    for (let i = 0; i < 6; i++) {
+      const before = opener(s);
+      s = T.startDay(s);
+      expect(opener(s)).not.toBe(before);
+      expect(s.today.entries).toHaveLength(1);
+    }
+  });
+
+  it("leaves out the streak, the week so far, today's target and what the plan has no time for", () => {
+    for (const persona of ["maya", "alex", "jordan", "sam", "priya"]) {
+      expect(opener(onboarded(persona))).not.toMatch(/in a row|MET-hours|target|Welcome back|doesn't have time/);
+    }
+  });
+
+  it("leaves the name out for a user who gave none", () => {
+    vi.spyOn(Math, "random").mockReturnValue(0);
+    const s0 = onboarded();
+    const s = anew({ ...s0, profile: { ...s0.profile, name: "" } });
+    expect(opener(s)).toBe(`Ready to move today? ${TIME}`);
+  });
+
+  it("a week whose trophy is earned has its own line, and today's time still follows", () => {
+    const s0 = onboarded();
+    const s = T.startDay({ ...s0, goal: 1 });
+    expect(buildAgentContext(s).trophy).toBe(true);
+    expect(opener(s)).toBe(`You've earned this week's trophy, Alex, so anything today is a bonus. ${TIME}`);
+  });
+
+  it("a day off has its own line, also in a week whose trophy is earned", () => {
+    const s0 = onboarded();
+    const off = { ...s0, plan: s0.plan.map((x, i) => (i === s0.todayIndex ? ("off" as const) : x)) };
+    expect(opener(T.startDay(off))).toBe("Today is a day off, Alex. Rest up; see you tomorrow.");
+    expect(opener(T.startDay({ ...off, goal: 1 }))).toBe("Today is a day off, Alex. Rest up; see you tomorrow.");
+    expect(opener(T.startDay({ ...off, profile: { ...off.profile, name: "" } }))).toBe("Today is a day off. Rest up; see you tomorrow.");
+  });
+
+  it("a day with no exercise time says so, in place of 0 min", () => {
+    vi.spyOn(Math, "random").mockReturnValue(0);
+    const s0 = onboarded();
+    const s = anew({ ...s0, plan: s0.plan.map((x, i) => (i === s0.todayIndex ? ("0" as const) : x)) });
+    expect(opener(s)).toBe("Ready to move today, Alex? Your plan has no exercise time today, just desk moves. Keep as is, or try something different?");
+    expect(T.keepTimeLabel(s)).toBe("Keep desk moves");
+  });
+
+  it("is the same line both times a step is run from one mark, as it is with the backend", () => {
+    const s = onboarded();
+    for (let i = 0; i < 5; i++) {
+      const mark = T.idsMark();
+      const first = T.withIds(mark, () => anew(s));
+      const again = T.withIds(mark, () => anew(s));
+      expect(opener(again)).toBe(opener(first));
+      expect(again.today.entries[0].id).toBe(first.today.entries[0].id);
+      T.newId("x"); // the next step starts from another mark
+    }
   });
 });

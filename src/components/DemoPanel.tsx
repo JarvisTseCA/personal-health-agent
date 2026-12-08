@@ -17,8 +17,12 @@ import { isHidden } from "../state/screens";
  * Presenter controls shown beside the phone on wide screens. Not part of
  * the app itself: it lets the team set up a scenario during a demo and show
  * the backend at work (the verifier's checks, the prompt the agent gets).
+ *
+ * `away`: a demo flow is on the phone (the left side of the website plays it). The controls
+ * are about the app underneath, which is out of sight, so they are dimmed and can't be used
+ * until "Back to the app".
  */
-export function DemoPanel({ go }: { go: (s: Screen) => void }) {
+export function DemoPanel({ go, away = false }: { go: (s: Screen) => void; away?: boolean }) {
   const { state, dispatch, ctx } = useStore();
   const [show, setShow] = useState<null | "prompt" | "checks" | "jev">(null);
   const [backend, setBackend] = useState<BackendHealth | null | undefined>(undefined);
@@ -38,12 +42,16 @@ export function DemoPanel({ go }: { go: (s: Screen) => void }) {
   const checks = current ? verifySuggestion(current, buildSuggestInput(state, ctx)) : [];
 
   return (
-    <aside className="demo-panel" aria-label="Demo controls">
+    <aside className={`demo-panel${away ? " is-away" : ""}`} aria-label="Demo controls" {...(away ? { inert: "" } : {})}>
       <h2>Demo controls</h2>
 
       <div className="group">
         <label htmlFor="persona">Scenario</label>
-        <select id="persona" value={state.personaId} onChange={(e) => dispatch({ type: "loadPersona", personaId: e.target.value })}>
+        <select id="persona" value={state.personaId} onChange={(e) => {
+          dispatch({ type: "loadPersona", personaId: e.target.value });
+          // Picked from onboarding: a demo user with a name skips it and lands on Today.
+          if (!state.onboarded) go("today");
+        }}>
           {PERSONAS.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
         </select>
         <p className="hint">{PERSONAS.find((p) => p.id === state.personaId)?.blurb}</p>
@@ -65,11 +73,6 @@ export function DemoPanel({ go }: { go: (s: Screen) => void }) {
         <button className="btn btn-quiet" disabled={!state.onboarded} onClick={() => { dispatch({ type: "videoExample" }); go("today"); }}>Show the how-to video example</button>
         <button className="btn btn-quiet" disabled={!state.onboarded} onClick={() => { dispatch({ type: "overlay", overlay: null }); go("progress"); }}>Open Progress</button>
         {!isHidden("summary") && <button className="btn btn-quiet" disabled={!state.onboarded} onClick={() => { dispatch({ type: "overlay", overlay: null }); go("summary"); }}>Open Summary</button>}
-        <button className="btn btn-quiet" disabled={!state.onboarded} onClick={() => {
-          dispatch({ type: "overlay", overlay: null });
-          dispatch({ type: "clinicianChat", text: "My doctor said my blood pressure is a little high, so keep to moderate exercise for now and add two strength days a week." });
-          go("chat");
-        }}>Tell Chat what the clinician said</button>
         <button className="btn btn-quiet" onClick={() => { dispatch({ type: "reset" }); go("onboarding"); }}>Reset demo</button>
       </div>
 

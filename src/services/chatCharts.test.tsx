@@ -9,7 +9,7 @@ import { ChatChartView } from "../components/ChatChart";
 import { sessionMeta } from "../lib/sessionMeta";
 import { initialState, personaProfile, reducer } from "../state/store";
 import type { AppState, ChatChart, ChatMessage, PastWeeksChart, SyncOffer, ThisWeekChart, Vo2MaxChart, WorkoutsChart } from "../state/types";
-import { closeOpenQuestions, readAttached } from "./chatAttached";
+import { readAttached } from "./chatAttached";
 import { openConfirmation, typedAnswer } from "./chatChanges";
 import { answerToOffer, openSyncOffer, readChart, readSyncOffer, shortDay, sourceLabel, unconfirmedLabel } from "./chatCharts";
 
@@ -158,6 +158,26 @@ describe("the four contents, each drawn one fixed way", () => {
   });
 });
 
+describe("a chart drawing itself in when it arrives", () => {
+  // The drawing itself happens in a browser (components/Motion.tsx, drawIn); here, what it draws.
+  const count = (markup: string, what: string) => markup.split(`data-draw="${what}"`).length - 1;
+
+  it("marks its line and each reading's point, the bars that have something done and their values, and each row", () => {
+    expect(count(html(VO2_MAX), "line")).toBe(1);
+    expect(count(html(VO2_MAX), "point")).toBe(VO2_MAX.readings.length);
+    expect(count(html(THIS_WEEK), "bar")).toBe(THIS_WEEK.days.filter((d) => d.done_met_hours > 0).length);
+    expect(count(html(THIS_WEEK), "bar-value")).toBe(THIS_WEEK.today_index + 1);
+    expect(count(html(PAST_WEEKS), "bar")).toBe(PAST_WEEKS.weeks.length);
+    expect(count(html(WORKOUTS), "row")).toBe(WORKOUTS.rows.length);
+  });
+
+  it("shows the latest reading as it is, whether it draws in or not", () => {
+    for (const drawIn of [false, true]) {
+      expect(renderToStaticMarkup(<ChatChartView chart={VO2_MAX} drawIn={drawIn} />)).toContain("37.1<small> mL/kg/min in Nov</small>");
+    }
+  });
+});
+
 describe("the offer to get the latest from the user's Fitbit", () => {
   it("is taken with its two buttons and the sentence for a no", () => {
     expect(readSyncOffer(OFFER)).toEqual(OFFER);
@@ -251,7 +271,7 @@ describe("switching the demo to another persona", () => {
     yes: "Yes, save", no: "No", saved: "Done.", not_saved: "OK.",
   };
 
-  it("closes a question that was still waiting, so it can't be answered for the other person", () => {
+  it("leaves a question that was still waiting with the person it was asked, so it can't be answered for another", () => {
     const s = initialState("alex");
     const asked: AppState = {
       ...s, onboarded: true, profile: personaProfile(s),
@@ -261,24 +281,9 @@ describe("switching the demo to another persona", () => {
 
     const maya = reducer(asked, { type: "loadPersona", personaId: "maya" });
 
-    expect(openConfirmation(maya.chat)).toBeUndefined();
+    expect(maya.chat).toEqual([]);
     const after = reducer(maya, { type: "answerChatChanges", id: "a1", answer: "yes", text: "Yes, save", at: 1 });
     expect(after).toBe(maya);
     expect(after.goal).toBe(maya.goal);
-  });
-
-  it("closes an open offer to sync too, and leaves answered questions and charts as they are", () => {
-    const offer = readSyncOffer(OFFER)!;
-    const chat: ChatMessage[] = [
-      { id: "a1", role: "agent", text: "Save it?", attached: { ...save, answer: "yes" } },
-      { id: "a2", role: "agent", text: "Here is your week.", attached: readChart(THIS_WEEK)! },
-      { id: "a3", role: "agent", text: "Want me to get the latest from your Fitbit?", attached: offer },
-    ];
-
-    const closed = closeOpenQuestions(chat);
-
-    expect(closed.slice(0, 2)).toEqual(chat.slice(0, 2));
-    expect(closed[2].attached).toEqual({ ...offer, answer: "no" });
-    expect(openSyncOffer(closed)).toBeUndefined();
   });
 });

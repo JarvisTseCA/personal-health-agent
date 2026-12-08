@@ -2,11 +2,15 @@ name,text
 confirm,"I can save this for you: {changes}. Save it?"
 confirm_yes,"Yes, save"
 confirm_no,No
-change_like,"suggest {category} more often"
-change_dislike,"stop suggesting {category}"
-change_no_preference,"clear your like or dislike for {category}"
-change_avoid_vigorous,"avoid vigorous exercise (this turns on Health condition in Preferences)"
-change_weekly_goal,"set your weekly goal to {goal} MET-hours"
+confirm_edit,Edit
+confirm_save_selected,Save selected
+confirm_cancel,Cancel
+confirm_selected,"Save: {changes}"
+change_like,"suggest **{category}** more often"
+change_dislike,"stop suggesting **{category}**"
+change_no_preference,"clear your like or dislike for **{category}**"
+change_avoid_vigorous,"**avoid vigorous exercise** (this turns on Health condition in Preferences)"
+change_weekly_goal,"set your weekly goal to **{goal} MET-hours**"
 saved_in_settings,"Done. I've updated your preferences. You can change them anytime in Settings."
 saved_in_preferences,"Done. I've updated your preferences. You can change this anytime in Preferences (the settings icon on Today), under Health condition."
 saved_in_both,"Done. I've updated your preferences. You can change them anytime in Settings, and Health condition in Preferences (the settings icon on Today)."

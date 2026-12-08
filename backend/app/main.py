@@ -755,8 +755,8 @@ def delete_state(user_id: str = "demo") -> Dict[str, bool]:
 # --- Memory: what the backend remembers about a user, in seven groups (memory.py) --------------
 # When the app finds the backend running, these are what it uses: it reads Memory when it opens,
 # tells it what changed after every step, and shows the numbers that come back. It no longer
-# saves its state in one piece through /api/state above; that is only read once, to bring an
-# earlier save over into Memory.
+# saves its state in one piece through /api/state above; that is only what it falls back to
+# when Memory can't be opened, and an earlier save there is not brought over into Memory.
 #
 # `date` on these routes is the user's today, "2026-11-25". A request that has it gets the
 # numbers for that day in its reply as well (see _numbers below), worked out after the change.

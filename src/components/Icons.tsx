@@ -89,3 +89,85 @@ export const PencilIcon = (p: P) => (
 export const BackIcon = (p: P) => (
   <svg viewBox="0 0 24 24" {...base} {...p} aria-hidden><path d="M15 5l-7 7 7 7" /></svg>
 );
+
+// Line icons in place of emoji (paths from Tabler Icons, MIT). Colored with `color` or CSS.
+const BEACH_PATHS = (
+  <>
+    <path d="M17.553 16.75a7.5 7.5 0 0 0 -10.606 0" />
+    <path d="M18 3.804a6 6 0 0 0 -8.196 2.196l10.392 6a6 6 0 0 0 -2.196 -8.196z" />
+    <path d="M16.732 10c1.658 -2.87 2.225 -5.644 1.268 -6.196c-.957 -.552 -3.075 1.326 -4.732 4.196" />
+    <path d="M15 9l-3 5.196" />
+    <path d="M3 19.25a2.4 2.4 0 0 1 1 -.25a2.4 2.4 0 0 1 2 1a2.4 2.4 0 0 0 2 1a2.4 2.4 0 0 0 2 -1a2.4 2.4 0 0 1 2 -1a2.4 2.4 0 0 1 2 1a2.4 2.4 0 0 0 2 1a2.4 2.4 0 0 0 2 -1a2.4 2.4 0 0 1 2 -1a2.4 2.4 0 0 1 1 .25" />
+  </>
+);
+/** A beach umbrella: a day off. `x`, `y` and `size` place it inside another SVG (the Today ring). */
+export const BeachIcon = ({ x, y, size, className }: { x?: number; y?: number; size?: number; className?: string }) => (
+  <svg x={x} y={y} width={size} height={size} viewBox="0 0 24 24" {...base} strokeWidth={2.2} className={className} aria-hidden>{BEACH_PATHS}</svg>
+);
+/** Thumbs up: a category the user likes. */
+export const ThumbUpIcon = (p: P) => (
+  <svg viewBox="0 0 24 24" {...base} {...p} aria-hidden>
+    <path d="M7 11v8a1 1 0 0 1 -1 1h-2a1 1 0 0 1 -1 -1v-7a1 1 0 0 1 1 -1h3a4 4 0 0 0 4 -4v-1a2 2 0 0 1 4 0v5h3a2 2 0 0 1 2 2l-1 5a2 3 0 0 1 -2 2h-7a3 3 0 0 1 -3 -3" />
+  </svg>
+);
+/** Thumbs down: a category the user doesn't like. */
+export const ThumbDownIcon = (p: P) => (
+  <svg viewBox="0 0 24 24" {...base} {...p} aria-hidden>
+    <path d="M7 13v-8a1 1 0 0 0 -1 -1h-2a1 1 0 0 0 -1 1v7a1 1 0 0 0 1 1h3a4 4 0 0 1 4 4v1a2 2 0 0 0 4 0v-5h3a2 2 0 0 0 2 -2l-1 -5a2 3 0 0 0 -2 -2h-7a3 3 0 0 0 -3 3" />
+  </svg>
+);
+
+// The left side of the website (components/SidePanel.tsx). Paths from Tabler Icons, MIT.
+/** Pause, filled like PlayIcon: the demo flow that is open (Tabler `player-pause-filled`). */
+export const PauseIcon = (p: P) => (
+  <svg viewBox="0 0 24 24" {...p} aria-hidden fill="currentColor">
+    <path d="M9 4h-2a2 2 0 0 0 -2 2v12a2 2 0 0 0 2 2h2a2 2 0 0 0 2 -2v-12a2 2 0 0 0 -2 -2z" />
+    <path d="M17 4h-2a2 2 0 0 0 -2 2v12a2 2 0 0 0 2 2h2a2 2 0 0 0 2 -2v-12a2 2 0 0 0 -2 -2z" />
+  </svg>
+);
+/**
+ * A flag: the first steps' demo flows (Tabler `flag`). Today's check-ins use the tab bar's
+ * TodayIcon and its Fitbit syncs SyncIcon; Settings' flows the sliders of SettingsIcon.
+ */
+export const FlagIcon = (p: P) => (
+  <svg viewBox="0 0 24 24" {...base} {...p} aria-hidden>
+    <path d="M5 5a5 5 0 0 1 7 0a5 5 0 0 0 7 0v9a5 5 0 0 1 -7 0a5 5 0 0 0 -7 0v-9z" />
+    <path d="M5 21v-7" />
+  </svg>
+);
+/** A finger pointing up: demo flows that do something (Tabler `hand-finger`). */
+export const HandFingerIcon = (p: P) => (
+  <svg viewBox="0 0 24 24" {...base} {...p} aria-hidden>
+    <path d="M8 13v-8.5a1.5 1.5 0 0 1 3 0v7.5" />
+    <path d="M11 11.5v-2a1.5 1.5 0 1 1 3 0v2.5" />
+    <path d="M14 10.5a1.5 1.5 0 0 1 3 0v1.5" />
+    <path d="M17 11.5a1.5 1.5 0 0 1 3 0v4.5a6 6 0 0 1 -6 6h-2h.208a6 6 0 0 1 -5.012 -2.7a69.74 69.74 0 0 1 -.196 -.3c-.312 -.479 -1.407 -2.388 -3.286 -5.728a1.5 1.5 0 0 1 .536 -2.022a1.867 1.867 0 0 1 2.28 .28l1.47 1.47" />
+  </svg>
+);
+/** An eye: demo flows that only show something (Tabler `eye`). */
+export const EyeIcon = (p: P) => (
+  <svg viewBox="0 0 24 24" {...base} {...p} aria-hidden>
+    <path d="M10 12a2 2 0 1 0 4 0a2 2 0 0 0 -4 0" />
+    <path d="M21 12c-2.4 4 -5.4 6 -9 6c-3.6 0 -6.6 -2 -9 -6c2.4 -4 5.4 -6 9 -6c3.6 0 6.6 2 9 6" />
+  </svg>
+);
+/** A speech bubble: Chat's questions (Tabler `message-circle`). */
+export const MessageCircleIcon = (p: P) => (
+  <svg viewBox="0 0 24 24" {...base} {...p} aria-hidden>
+    <path d="M3 20l1.3 -3.9c-2.324 -3.437 -1.426 -7.872 2.1 -10.374c3.526 -2.501 8.59 -2.296 11.845 .48c3.255 2.777 3.695 7.266 1.029 10.501c-2.666 3.235 -7.615 4.215 -11.574 2.293l-4.7 1" />
+  </svg>
+);
+/** A line chart: Chat's charts (Tabler `chart-line`). */
+export const ChartLineIcon = (p: P) => (
+  <svg viewBox="0 0 24 24" {...base} {...p} aria-hidden>
+    <path d="M4 19l16 0" />
+    <path d="M4 15l4 -6l4 2l4 -5l4 4" />
+  </svg>
+);
+/** An arrow that turns back: "Back to the app" (Tabler `arrow-back-up`). */
+export const ArrowBackUpIcon = (p: P) => (
+  <svg viewBox="0 0 24 24" {...base} {...p} aria-hidden>
+    <path d="M9 14l-4 -4l4 -4" />
+    <path d="M5 10h11a4 4 0 1 1 0 8h-1" />
+  </svg>
+);

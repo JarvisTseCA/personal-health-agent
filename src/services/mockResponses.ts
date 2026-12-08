@@ -54,7 +54,7 @@ export const SCRIPTED_REPLIES: ScriptedReply[] = [
       const list = notes.map((n) => `"${quote(n.text, 140)}"`).join(" and ");
       return `You've told me your clinician said ${list}. I use this when I suggest workouts. Your goal is yours to set; if you two agreed on a change, update it on the Progress tab.`;
     },
-    suggestions: ["Add feedback from my clinician", "What should I do today?"],
+    suggestions: ["What should I do today?"],
   },
   {
     id: "vo2",
@@ -154,11 +154,5 @@ export const SCRIPTED_REPLIES: ScriptedReply[] = [
   },
 ];
 
+/** The chips under the greeting in Chat. The clinician's feedback has no chip for now: the user types it ("My doctor said…"). */
 export const STARTER_SUGGESTIONS = ["What's VO2 max?", "How am I doing this week?", "What's a MET?", "Does salsa count?"];
-
-/** Starter chips for this user: always one for adding the clinician's feedback, plus one to recall it when there is some. */
-export function starterSuggestions(ctx: AgentContext): string[] {
-  return ctx.state.clinician.entries.length
-    ? ["What did my clinician suggest?", "Add feedback from my clinician", ...STARTER_SUGGESTIONS.slice(0, 2)]
-    : ["Add feedback from my clinician", ...STARTER_SUGGESTIONS.slice(0, 3)];
-}

@@ -19,7 +19,7 @@ import { readAttached } from "./chatAttached";
 import type { AgentContext } from "./context";
 import { SCRIPTED_REPLIES } from "./mockResponses";
 import { buildSystemPrompt } from "./prompts";
-import { USER_ID } from "./userId";
+import { memoryUser } from "./userId";
 
 export interface AgentReply {
   /** Yields the reply text in chunks as it is "generated" */
@@ -81,7 +81,7 @@ export function buildMemoryChatRequest(history: ChatMessage[], state: Pick<AppSt
   // The part the model reads starts with something the user said.
   while (recent.length && recent[0].role === "agent") recent = recent.slice(1);
   return {
-    user_id: USER_ID,
+    user_id: memoryUser(),
     date,
     messages: recent.map((m) => ({ role: m.role === "agent" ? ("assistant" as const) : ("user" as const), content: m.text, id: m.id })),
     clinician_notes: state.clinician.entries.map((n) => ({ text: n.text })),

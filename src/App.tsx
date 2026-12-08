@@ -1,6 +1,11 @@
-import { useCallback, useEffect, useMemo, useState, type ComponentType } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type ComponentType } from "react";
 import { DemoPanel } from "./components/DemoPanel";
-import { ChatIcon, ProgressIcon, GearIcon, SummaryIcon, TodayIcon } from "./components/Icons";
+import { usePageEntry } from "./components/Motion";
+import { SidePanel } from "./components/SidePanel";
+import { DemoLayer } from "./demo/DemoLayer";
+import { useDemo } from "./demo/DemoProvider";
+import { pageOf } from "./demo/pages";
+import { BeachIcon, ChatIcon, ProgressIcon, GearIcon, SummaryIcon, TodayIcon } from "./components/Icons";
 import { ChatScreen } from "./screens/ChatScreen";
 import { Onboarding } from "./screens/Onboarding";
 import { PreferencesSheet } from "./screens/PreferencesSheet";
@@ -45,7 +50,7 @@ function Clock() {
 
 /**
  * The ring around the Today icon: a faint track, filled clockwise by `share` (0 to 1); closed with a
- * check when complete. On a day off it's closed in yellow (#D1B806) with 🏖️ where the check would be.
+ * check when complete. On a day off it's closed in yellow (#D1B806) with a beach umbrella where the check would be.
  */
 function TodayRing({ share, complete, off }: { share: number; complete: boolean; off: boolean }) {
   const r = 17;
@@ -60,7 +65,7 @@ function TodayRing({ share, complete, off }: { share: number; complete: boolean;
       {off ? (
         <g className="today-ring-off">
           <circle cx="34" cy="6" r="9" />
-          <text x="34" y="6.8" textAnchor="middle" dominantBaseline="middle">🏖️</text>
+          <BeachIcon x={28.5} y={0.5} size={11} />
         </g>
       ) : complete && (
         <g className="today-ring-check">
@@ -72,12 +77,98 @@ function TodayRing({ share, complete, off }: { share: number; complete: boolean;
   );
 }
 
-export default function App() {
+/** Which page the phone is on: a new user is in onboarding whatever the link says, and onboarding is over once they are through it. */
+function activeScreen(onboarded: boolean, screen: Screen): Screen {
+  return !onboarded && screen !== "showcase" ? "onboarding" : screen === "onboarding" && onboarded ? "today" : screen;
+}
+
+/**
+ * Everything inside the phone's frame: the page, the tab bar, an open sheet and a toast. The app
+ * draws it from the user's own state. A demo flow draws it once more from its image, on top,
+ * where `go` leads nowhere (demo/DemoLayer.tsx).
+ */
+export function PhoneBody({ screen, go }: { screen: Screen; go: (to: Screen) => void }) {
   const { state, dispatch } = useStore();
   // A progress ring around the Today icon: how much of today's target is done, the same numbers as
   // the "Today" bar on the Today tab. Always shown once onboarded; closed, with a check, once the
-  // target is reached; yellow with 🏖️ on a day off. Nothing red: an unfinished day just isn't full yet.
+  // target is reached; yellow with a beach umbrella on a day off. Nothing red: an unfinished day just isn't full yet.
   const ring = useMemo(() => todayRing(state), [state]);
+
+  useEffect(() => {
+    if (!state.toast) return;
+    const t = setTimeout(() => dispatch({ type: "toast", text: null }), 6000);
+    return () => clearTimeout(t);
+  }, [state.toast, dispatch]);
+
+  // Showcase works without onboarding (it's for visitors); everything else needs it.
+  const active = activeScreen(state.onboarded, screen);
+  // Each new page comes in with a short fade, its cards rising one after another.
+  const statusBar = useRef<HTMLDivElement>(null);
+  usePageEntry(active, statusBar);
+  const overlay = state.onboarded ? state.overlay : null;
+  const close = () => dispatch({ type: "overlay", overlay: null });
+
+  return (
+    <>
+      <div className="status-bar" aria-hidden ref={statusBar}>
+        <Clock />
+        <div className="island" />
+        <div className="status-icons">
+          <span style={{ width: 3, height: 6 }} /><span style={{ width: 3, height: 8 }} /><span style={{ width: 3, height: 10 }} />
+          <span style={{ width: 22, height: 11, borderRadius: 3, marginLeft: 4 }} />
+        </div>
+      </div>
+
+      {active === "chat" ? (
+        <ChatScreen />
+      ) : (
+        <main className="screen" key={active}>
+          {active === "onboarding" && <Onboarding onDone={() => go("today")} />}
+          {active === "today" && <TodayScreen go={go} openPrefs={() => dispatch({ type: "overlay", overlay: "prefs" })} />}
+          {active === "progress" && <ProgressScreen />}
+          {active === "summary" && <SummaryScreen go={go} />}
+          {active === "showcase" && <ShowcaseScreen />}
+          {active === "settings" && <SettingsScreen />}
+        </main>
+      )}
+
+      {active !== "onboarding" && (
+        <nav className="tabbar" aria-label="Main">
+          {TABS.filter((t) => !isHidden(t.id)).map(({ id, label, Icon }) => (
+            <button key={id} className="tab" aria-current={active === id ? "page" : undefined} onClick={() => go(id)}>
+              <span className="tab-icon">
+                {id === "today" && ring && <TodayRing share={ring.share} complete={ring.complete} off={ring.rest === "off"} />}
+                <Icon />
+              </span>
+              {label}
+              {id === "today" && ring && (
+                <span className="sr-only">
+                  {todayRingLabel(ring, fmt)}
+                </span>
+              )}
+            </button>
+          ))}
+        </nav>
+      )}
+
+      {overlay === "prefs" && <PreferencesSheet onClose={close} openSummary={() => { close(); go("summary"); }} openSettings={() => { close(); go("settings"); }} />}
+
+      {state.toast && (
+        <div className="toast" role="status">
+          <span>{state.toast}</span>
+          <button onClick={() => dispatch({ type: "toast", text: null })}>Dismiss</button>
+        </div>
+      )}
+    </>
+  );
+}
+
+/** In a demo flow the phone's own buttons lead nowhere. */
+const nowhere = () => {};
+
+export default function App() {
+  const { state } = useStore();
+  const { flow, frame } = useDemo();
   const [screen, setScreen] = useState<Screen>(() => readHash() ?? "today");
 
   const go = useCallback((to: Screen) => {
@@ -96,83 +187,40 @@ export default function App() {
     return () => window.removeEventListener("popstate", onPop);
   }, []);
 
+  // "Back to the app" returns to the page the app was on when the demo flow took the phone, also
+  // when the browser's own Back button moved the page underneath meanwhile.
+  const covered = frame !== null;
+  const screenNow = useRef(screen);
+  screenNow.current = screen;
+  const leftOn = useRef<Screen | null>(null);
   useEffect(() => {
-    if (!state.toast) return;
-    const t = setTimeout(() => dispatch({ type: "toast", text: null }), 6000);
-    return () => clearTimeout(t);
-  }, [state.toast, dispatch]);
-
-  // Showcase works without onboarding (it's for visitors); everything else needs it.
-  const active: Screen = !state.onboarded && screen !== "showcase" ? "onboarding" : screen === "onboarding" && state.onboarded ? "today" : screen;
-  const overlay = state.onboarded ? state.overlay : null;
-  const close = () => dispatch({ type: "overlay", overlay: null });
-
+    if (covered) {
+      leftOn.current = screenNow.current;
+      return;
+    }
+    const back = leftOn.current;
+    leftOn.current = null;
+    if (back && back !== screenNow.current) go(back);
+  }, [covered, go]);
 
   return (
     <div className="desk">
-      <section className="desk-intro">
-        <h1>VO2 Max Pal</h1>
-        <p>
-          We help you raise your VO2 max, the best single measure of cardio fitness, without having to plan a thing.
-          Each day the agent hands you one workout that fits your time, the equipment where you are, and the activities
-          you enjoy, then counts it in MET-hours toward the weekly guideline: the training that builds VO2 max.
-        </p>
-        <p className="team">Demo build. Fitbit data and VO2 max readings are simulated unless a real Fitbit is connected through the backend. The agent's replies are scripted.</p>
-      </section>
+      <SidePanel page={pageOf(activeScreen(state.onboarded, screen))} />
 
       <div className="phone">
-        <div className="status-bar" aria-hidden>
-          <Clock />
-          <div className="island" />
-          <div className="status-icons">
-            <span style={{ width: 3, height: 6 }} /><span style={{ width: 3, height: 8 }} /><span style={{ width: 3, height: 10 }} />
-            <span style={{ width: 22, height: 11, borderRadius: 3, marginLeft: 4 }} />
-          </div>
+        {/* The app itself. While a demo flow is on the phone it stays as it is underneath, out of sight, so "Back to the app" finds it unchanged. */}
+        <div className={`phone-layer${frame ? " is-away" : ""}`} aria-hidden={frame ? true : undefined}>
+          <PhoneBody screen={screen} go={go} />
         </div>
-
-        {active === "chat" ? (
-          <ChatScreen />
-        ) : (
-          <main className="screen" key={active}>
-            {active === "onboarding" && <Onboarding onDone={() => go("today")} />}
-            {active === "today" && <TodayScreen go={go} openPrefs={() => dispatch({ type: "overlay", overlay: "prefs" })} />}
-            {active === "progress" && <ProgressScreen />}
-            {active === "summary" && <SummaryScreen go={go} />}
-            {active === "showcase" && <ShowcaseScreen />}
-            {active === "settings" && <SettingsScreen />}
-          </main>
-        )}
-
-        {active !== "onboarding" && (
-          <nav className="tabbar" aria-label="Main">
-            {TABS.filter((t) => !isHidden(t.id)).map(({ id, label, Icon }) => (
-              <button key={id} className="tab" aria-current={active === id ? "page" : undefined} onClick={() => go(id)}>
-                <span className="tab-icon">
-                  {id === "today" && ring && <TodayRing share={ring.share} complete={ring.complete} off={ring.rest === "off"} />}
-                  <Icon />
-                </span>
-                {label}
-                {id === "today" && ring && (
-                  <span className="sr-only">
-                    {todayRingLabel(ring, fmt)}
-                  </span>
-                )}
-              </button>
-            ))}
-          </nav>
-        )}
-
-        {overlay === "prefs" && <PreferencesSheet onClose={close} openSummary={() => { close(); go("summary"); }} openSettings={() => { close(); go("settings"); }} />}
-
-        {state.toast && (
-          <div className="toast" role="status">
-            <span>{state.toast}</span>
-            <button onClick={() => dispatch({ type: "toast", text: null })}>Dismiss</button>
-          </div>
+        {frame && (
+          // A new flow starts on a fresh phone: nothing of the last one's numbers or messages carries over.
+          <DemoLayer key={flow?.id} frame={frame}>
+            <PhoneBody screen={frame.screen} go={nowhere} />
+          </DemoLayer>
         )}
       </div>
 
-      <DemoPanel go={go} />
+      <DemoPanel go={go} away={!!frame} />
     </div>
   );
 }

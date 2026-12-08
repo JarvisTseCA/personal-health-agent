@@ -55,7 +55,8 @@ export function numbersKey(state: AppState): string {
 
 /** The backend's numbers for this state; null when the app works its own out. */
 export function numbersFor(state: AppState): Numbers | null {
-  if (!shown) return null;
+  // A demo flow's state is not the user's: the backend knows nothing about it.
+  if (!shown || state.demo) return null;
   // Any other state a step looks at (the week without the workout being confirmed, say) is "as things were".
   return ahead && ahead.key === numbersKey(state) ? ahead.numbers : shown.numbers;
 }

@@ -69,11 +69,6 @@ export function DemoPanel({ go }: { go: (s: Screen) => void }) {
         <button className="btn btn-quiet" disabled={!state.onboarded} onClick={() => { dispatch({ type: "videoExample" }); go("today"); }}>Show the how-to video example</button>
         <button className="btn btn-quiet" disabled={!state.onboarded} onClick={() => { dispatch({ type: "overlay", overlay: null }); go("progress"); }}>Open Progress</button>
         {!isHidden("summary") && <button className="btn btn-quiet" disabled={!state.onboarded} onClick={() => { dispatch({ type: "overlay", overlay: null }); go("summary"); }}>Open Summary</button>}
-        <button className="btn btn-quiet" disabled={!state.onboarded} onClick={() => {
-          dispatch({ type: "overlay", overlay: null });
-          dispatch({ type: "clinicianChat", text: "My doctor said my blood pressure is a little high, so keep to moderate exercise for now and add two strength days a week." });
-          go("chat");
-        }}>Tell Chat what the clinician said</button>
         <button className="btn btn-quiet" onClick={() => { dispatch({ type: "reset" }); go("onboarding"); }}>Reset demo</button>
       </div>
 

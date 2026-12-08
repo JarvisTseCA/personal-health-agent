@@ -9,6 +9,7 @@ import type { AppState, ChatMessage } from "../state/types";
 import { agent, agentFor, buildMemoryChatRequest, MemoryAgent, MockAgent, NO_REPLY, RECENT_MESSAGES } from "./agent";
 import { BASE } from "./backend";
 import type { AgentContext } from "./context";
+import { SCRIPTED_REPLIES, STARTER_SUGGESTIONS } from "./mockResponses";
 import { memoryUser } from "./userId";
 
 afterEach(() => vi.unstubAllGlobals());
@@ -267,5 +268,16 @@ describe("which agent the Chat tab uses", () => {
 
   it("is the backend's when a Memory session is open", () => {
     expect(agentFor(session)).toBeInstanceOf(MemoryAgent);
+  });
+});
+
+describe("the chips Chat offers", () => {
+  it("has four under the greeting", () => {
+    expect(STARTER_SUGGESTIONS).toEqual(["What's VO2 max?", "How am I doing this week?", "What's a MET?", "Does salsa count?"]);
+  });
+
+  it("has none about the clinician, under the greeting or under a scripted reply", () => {
+    const chips = [...STARTER_SUGGESTIONS, ...SCRIPTED_REPLIES.flatMap((r) => r.suggestions ?? [])];
+    expect(chips.filter((c) => /clinician|doctor/i.test(c))).toEqual([]);
   });
 });

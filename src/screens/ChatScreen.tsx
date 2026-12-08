@@ -7,7 +7,7 @@ import { addressed, CHAT_GREETINGS, pickIndex } from "../lib/greetings";
 import { agentFor, NO_REPLY } from "../services/agent";
 import { openConfirmation, typedAnswer } from "../services/chatChanges";
 import { answerToOffer, openSyncOffer, type OpenSyncOffer } from "../services/chatCharts";
-import { starterSuggestions } from "../services/mockResponses";
+import { STARTER_SUGGESTIONS } from "../services/mockResponses";
 import { newId, useFitbitSync, useStore } from "../state/store";
 import { clinicianTurnKind } from "../services/clinicianChat";
 import type { ChatMessage } from "../state/types";
@@ -45,7 +45,7 @@ export function ChatScreen() {
     id: "greeting",
     role: "agent",
     text: addressed(CHAT_GREETINGS[hello], state.profile.name),
-    suggestions: starterSuggestions(ctx),
+    suggestions: STARTER_SUGGESTIONS,
   };
   const messages = [greeting, ...state.chat];
   const lastAgent = [...messages].reverse().find((m) => m.role === "agent");

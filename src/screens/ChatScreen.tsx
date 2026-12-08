@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { AiNotice } from "../components/AiNotice";
+import { useArrivals } from "../components/Motion";
 import { ChatChartView } from "../components/ChatChart";
 import { ConfirmQuestion, ConfirmSentence } from "../components/ConfirmChanges";
 import { SendIcon } from "../components/Icons";
@@ -58,6 +59,8 @@ export function ChatScreen() {
     suggestions: STARTER_SUGGESTIONS,
   };
   const messages = [greeting, ...state.chat];
+  /** Messages that come while Chat is open float in; the ones already there stay still. */
+  const arrived = useArrivals(messages.map((m) => m.id));
   const lastAgent = [...messages].reverse().find((m) => m.role === "agent");
   /** The agent's question "Save it?" that is still waiting for the user's yes or no. */
   const toConfirm = busy ? undefined : openConfirmation(state.chat);
@@ -158,7 +161,7 @@ export function ChatScreen() {
         <AiNotice />
         <div className="chat" aria-live="polite">
           {messages.map((m) => (
-            <div key={m.id} style={{ display: "contents" }}>
+            <div key={m.id} className={arrived(m.id) ? "arrive-group" : undefined} style={{ display: "contents" }}>
               {m.role === "user" ? (
                 <UserMessage
                   text={m.text}

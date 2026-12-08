@@ -818,6 +818,23 @@ input[type="range"] { width: 100%; accent-color: var(--ink); height: 32px; }
 .other-hint { color: var(--ink-2); padding-left: 4px; }
 .feed > .other-input { margin-top: 2px; }
 
+/* ---------- Motion (components/Motion.tsx): one steady rhythm across the frontend ---------- */
+/* A message that comes while the page is open floats in (0.3 s). */
+.arrive-group > *, .msg.arrive { animation: msg-in .3s cubic-bezier(.2,.8,.2,1) both; }
+@keyframes msg-in { from { opacity: 0; transform: translateY(8px); } }
+/* A number that changes counts up inside a green ring, which fades after. */
+.num, .v.num { border-radius: 6px; transition: box-shadow .6s ease, background-color .6s ease; }
+.num-lit { box-shadow: 0 0 0 2px var(--good); background-color: color-mix(in srgb, var(--good) 10%, transparent); }
+/* A tap gives way under the finger. */
+.btn, .chip, .tab, .icon-btn, .reward-stat, .day-col, .period-arrow, .pg-switch button, .msg-act, .composer button {
+  transition: transform .12s ease, background-color .15s ease, box-shadow .6s ease;
+}
+.btn:active:not(:disabled), .chip:active:not(:disabled), .icon-btn:active, .reward-stat:active,
+.period-arrow:active:not(:disabled), .pg-switch button:active, .msg-act:active, .composer button:active:not(:disabled) { transform: scale(.96); }
+.tab:active, .day-col:active { transform: scale(.92); }
+/* Progress's day bars move to a new height instead of jumping. */
+.day-stack > span { transition: height .5s cubic-bezier(.2,.8,.2,1); }
+
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; }
 }

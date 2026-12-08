@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ComponentType } from "react";
 import { DemoPanel } from "./components/DemoPanel";
+import { usePageEntry } from "./components/Motion";
 import { SidePanel } from "./components/SidePanel";
 import { DemoLayer } from "./demo/DemoLayer";
 import { useDemo } from "./demo/DemoProvider";
@@ -101,12 +102,15 @@ export function PhoneBody({ screen, go }: { screen: Screen; go: (to: Screen) => 
 
   // Showcase works without onboarding (it's for visitors); everything else needs it.
   const active = activeScreen(state.onboarded, screen);
+  // Each new page comes in with a short fade, its cards rising one after another.
+  const statusBar = useRef<HTMLDivElement>(null);
+  usePageEntry(active, statusBar);
   const overlay = state.onboarded ? state.overlay : null;
   const close = () => dispatch({ type: "overlay", overlay: null });
 
   return (
     <>
-      <div className="status-bar" aria-hidden>
+      <div className="status-bar" aria-hidden ref={statusBar}>
         <Clock />
         <div className="island" />
         <div className="status-icons">

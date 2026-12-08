@@ -12,6 +12,7 @@
 import { useMemo, useState } from "react";
 import { TimeOptions } from "../components/TimeOptions";
 import { WeekLegend } from "../components/WeekBar";
+import { Counted } from "../components/Motion";
 import { PlusIcon } from "../components/Icons";
 import { Flame, RewardCalendar, RewardKey, Trophy } from "../components/Rewards";
 import { Vo2Card } from "../components/Vo2Card";
@@ -229,7 +230,7 @@ function ThisWeek() {
   return (
     <>
       <div className="hero-number">
-        <span className="big num">{fmt(ctx.week.done)}</span>
+        <Counted className="big num" value={ctx.week.done} format={fmt} />
         <span className="of">of {fmtGoal(ctx.goal)} MET-hours</span>
       </div>
 
@@ -261,7 +262,7 @@ function ThisWeek() {
         <div className="pg-reward">
           <Flame size={30} />
           <div>
-            <b><span className="num">{streak.current}</span> {streak.current === 1 ? "day" : "days"} in a row</b>
+            <b><Counted className="num" value={streak.current} /> {streak.current === 1 ? "day" : "days"} in a row</b>
             <span className="xs muted">Opening the app counts · best run {streak.best} days</span>
           </div>
         </div>

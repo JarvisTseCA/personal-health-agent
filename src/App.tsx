@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useMemo, useState, type ComponentType } from "react";
 import { DemoPanel } from "./components/DemoPanel";
+import { SidePanel } from "./components/SidePanel";
+import { pageOf } from "./demo/pages";
 import { ChatIcon, ProgressIcon, GearIcon, SummaryIcon, TodayIcon } from "./components/Icons";
 import { ChatScreen } from "./screens/ChatScreen";
 import { Onboarding } from "./screens/Onboarding";
@@ -110,15 +112,7 @@ export default function App() {
 
   return (
     <div className="desk">
-      <section className="desk-intro">
-        <h1>VO2 Max Pal</h1>
-        <p>
-          We help you raise your VO2 max, the best single measure of cardio fitness, without having to plan a thing.
-          Each day the agent hands you one workout that fits your time, the equipment where you are, and the activities
-          you enjoy, then counts it in MET-hours toward the weekly guideline: the training that builds VO2 max.
-        </p>
-        <p className="team">Demo build. Fitbit data and VO2 max readings are simulated unless a real Fitbit is connected through the backend. The agent's replies are scripted.</p>
-      </section>
+      <SidePanel page={pageOf(active)} />
 
       <div className="phone">
         <div className="status-bar" aria-hidden>

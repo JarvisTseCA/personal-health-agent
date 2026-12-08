@@ -1,11 +1,12 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { AiNotice } from "../components/AiNotice";
 import { ChatChartView } from "../components/ChatChart";
+import { ConfirmQuestion, ConfirmSentence } from "../components/ConfirmChanges";
 import { SendIcon } from "../components/Icons";
 import { UserMessage } from "../components/UserMessage";
 import { addressed, CHAT_GREETINGS, pickIndex } from "../lib/greetings";
 import { agentFor, NO_REPLY } from "../services/agent";
-import { openConfirmation, typedAnswer } from "../services/chatChanges";
+import { answerTyped, openConfirmation, saidText } from "../services/chatChanges";
 import { answerToOffer, openSyncOffer, type OpenSyncOffer } from "../services/chatCharts";
 import { STARTER_SUGGESTIONS } from "../services/mockResponses";
 import { newId, useFitbitSync, useStore } from "../state/store";
@@ -22,7 +23,8 @@ let lastGreeting: number | null = null;
  * from the app's own script (services/agent.ts).
  *
  * With the backend the user can also change three settings by asking: the agent lists the
- * changes, and they are saved once the user says yes, by a button or typed (services/chatChanges.ts).
+ * changes, what would change in bold, and they are saved once the user says yes, by a button or
+ * typed. With two changes or more, "Edit" lets them pick which ones to save (services/chatChanges.ts).
  * And a reply can show the user's own data as one of four fixed charts, kept with the message
  * (services/chatCharts.ts). When the day they asked about has no workouts, the agent offers to
  * get the latest from their Fitbit: on a yes the app syncs, as on Today, and asks again.
@@ -51,8 +53,14 @@ export function ChatScreen() {
   const lastAgent = [...messages].reverse().find((m) => m.role === "agent");
   /** The agent's question "Save it?" that is still waiting for the user's yes or no. */
   const toConfirm = busy ? undefined : openConfirmation(state.chat);
-  const answerChanges = (id: string, answer: "yes" | "no", text: string) =>
-    dispatch({ type: "answerChatChanges", id, answer, text, at: Date.now() });
+  /** The list "Edit" opened under that question: which message it belongs to and what is picked. */
+  const [picking, setPicking] = useState<{ id: string; checked: boolean[] } | null>(null);
+  const pickedFor = (id: string) => (picking?.id === id ? picking.checked : null);
+  /** `only`: "Save selected", the positions of the changes the user left picked. */
+  const answerChanges = (id: string, answer: "yes" | "no", text: string, only?: number[]) => {
+    setPicking(null);
+    dispatch({ type: "answerChatChanges", id, answer, text, at: Date.now(), ...(only ? { only } : {}) });
+  };
   /** The agent's offer to get the latest from the user's Fitbit that is still waiting for a yes or no. */
   const toSync = busy ? undefined : openSyncOffer(state.chat);
 
@@ -95,11 +103,13 @@ export function ChatScreen() {
     if (!t || busy) return;
     setInput("");
     setSelected(null);
-    // A typed yes or no to "Save it?" is the same as its button. Anything else is a new message, and nothing is saved.
+    // A typed yes or no to "Save it?" is the same as its button; with the list to pick from open, yes is
+    // "Save selected". Anything else is a new message, and nothing is saved.
     const waiting = openConfirmation(before);
-    const answer = waiting && typedAnswer(t, waiting.attached);
-    if (waiting && answer) {
-      answerChanges(waiting.id, answer, t);
+    const typed = waiting && answerTyped(t, waiting.attached, pickedFor(waiting.id));
+    setPicking(null);
+    if (waiting && typed) {
+      answerChanges(waiting.id, typed.answer, typed.text, typed.only);
       return;
     }
     // The same for "Want me to get the latest from your Fitbit?".
@@ -151,15 +161,21 @@ export function ChatScreen() {
                 />
               ) : (
                 <div className={`msg ${m.role}`}>
-                  {m.text || <span className="typing" aria-label="The agent is typing"><i /><i /><i /></span>}
+                  {!m.text ? <span className="typing" aria-label="The agent is typing"><i /><i /><i /></span>
+                    : m.attached?.kind === "confirm_changes" ? <ConfirmSentence text={m.text} attached={m.attached} />
+                    : m.text}
                 </div>
               )}
               {m.attached?.kind === "chart" && <ChatChartView chart={m.attached} />}
               {toConfirm?.id === m.id && (
-                <div className="msg-suggestions" role="group" aria-label="Save these changes?">
-                  <button className="chip chip-strong" onClick={() => answerChanges(m.id, "yes", toConfirm.attached.yes)}>{toConfirm.attached.yes}</button>
-                  <button className="chip" onClick={() => answerChanges(m.id, "no", toConfirm.attached.no)}>{toConfirm.attached.no}</button>
-                </div>
+                <ConfirmQuestion
+                  attached={toConfirm.attached}
+                  checked={pickedFor(m.id)}
+                  onPick={(checked) => setPicking(checked && { id: m.id, checked })}
+                  onYes={() => answerChanges(m.id, "yes", toConfirm.attached.yes)}
+                  onNo={() => answerChanges(m.id, "no", toConfirm.attached.no)}
+                  onSaveSelected={(kept) => answerChanges(m.id, "yes", saidText(toConfirm.attached, kept), kept)}
+                />
               )}
               {toSync?.id === m.id && (
                 <div className="msg-suggestions" role="group" aria-label="Get the latest from your Fitbit?">

@@ -36,7 +36,7 @@ import re
 from dataclasses import dataclass
 from typing import Any, Dict, List, Optional, Tuple
 
-from . import chat_gate
+from . import chat_gate, chat_wording
 
 # An answer counts when Jev's favourite option is at least this likely (as on Today, today_read.py).
 READ_AT = 0.6
@@ -297,8 +297,8 @@ def propose(
     return Proposal(changes, ask_goal, vigorous_stays_on)
 
 
-def phrase(change: Dict[str, Any], wording: Dict[str, str]) -> str:
-    """One change in words: "stop suggesting Running". The category is named, since that is what is saved."""
+def _marked(change: Dict[str, Any], wording: Dict[str, str]) -> str:
+    """One change in words, as the wording file has it: with the marks around the part shown in bold."""
     if change["setting"] == "category":
         name = {"like": "change_like", "dislike": "change_dislike", None: "change_no_preference"}[change["to"]]
         return wording[name].format(category=change["category"])
@@ -307,12 +307,25 @@ def phrase(change: Dict[str, Any], wording: Dict[str, str]) -> str:
     return wording["change_weekly_goal"].format(goal=shown(change["to"]))
 
 
+def phrase(change: Dict[str, Any], wording: Dict[str, str]) -> str:
+    """One change in words: "stop suggesting Running". The category is named, since that is what is saved."""
+    return chat_wording.plain(_marked(change, wording))
+
+
+def bold_of(change: Dict[str, Any], wording: Dict[str, str]) -> str:
+    """The part of a change's phrase the app shows in bold: "Running", "10 MET-hours". "": none."""
+    return chat_wording.bold_part(_marked(change, wording))
+
+
 def reply(proposal: Proposal, wording: Dict[str, str]) -> Tuple[str, Optional[Dict[str, Any]]]:
     """What Chat says, and what goes to the app with it.
 
     With changes to confirm, the second is {"kind": "confirm_changes", ...}: the changes, the two
     buttons, and what Chat says after each. The app shows the buttons, saves the changes on yes,
     and then says the "saved" text; all the words are from here, so they stay in one place.
+    "phrases" has each change in words with the part to show in bold, in the order of "changes".
+    With two changes or more there is "edit" too: the words for picking which ones to save, and
+    what Chat says after that, by where the saved ones can be changed by hand.
     Without changes it is None, and the text is all there is: the question about the goal, or
     where "avoid vigorous exercise" is switched off.
     """
@@ -326,14 +339,24 @@ def reply(proposal: Proposal, wording: Dict[str, str]) -> Tuple[str, Optional[Di
     saved = wording["saved_in_both" if len(by_hand) == 2 else f"saved_in_{by_hand.pop()}"]
     # The question about the goal comes after the user has answered this one, so it is the last thing they read.
     then = f"\n\n{ask}" if ask else ""
-    return "\n\n".join(parts), {
+    attached: Dict[str, Any] = {
         "kind": "confirm_changes",
         "changes": proposal.changes,
         "yes": wording["confirm_yes"],
         "no": wording["confirm_no"],
         "saved": saved + then,
         "not_saved": wording["not_saved"] + then,
+        "phrases": [{"text": phrase(c, wording), "bold": bold_of(c, wording)} for c in proposal.changes],
     }
+    if len(proposal.changes) > 1:
+        attached["edit"] = {
+            "button": wording["confirm_edit"],
+            "save": wording["confirm_save_selected"],
+            "cancel": wording["confirm_cancel"],
+            "said": wording["confirm_selected"],
+            "saved": {where: wording[f"saved_in_{where}"] + then for where in ("settings", "preferences", "both")},
+        }
+    return "\n\n".join(parts), attached
 
 
 def summary(proposal: Proposal) -> str:

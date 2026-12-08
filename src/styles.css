@@ -336,6 +336,13 @@ p { margin: 0; }
 .edit-banner .btn { min-height: 34px; padding: 0 12px; font-size: var(--t-sm); }
 .msg-suggestions { display: flex; flex-wrap: wrap; gap: 6px; align-self: flex-start; }
 .msg-suggestions .chip { min-height: 34px; font-size: var(--t-xs); }
+.msg-suggestions .chip:disabled { opacity: .45; cursor: default; }
+/* Chat's "Save it?" after Edit: the changes one per row, each with a checkbox */
+.confirm-pick { align-self: flex-start; max-width: 86%; display: flex; flex-direction: column; gap: 6px; }
+.confirm-row { display: flex; align-items: flex-start; gap: 10px; padding: 9px 12px; border-radius: 14px; background: var(--surface); border: 1px solid var(--line); font-size: var(--t-sm); cursor: pointer; }
+.confirm-row input { flex: none; width: 18px; height: 18px; margin: 1px 0 0; accent-color: var(--ink); }
+.confirm-row span::first-letter { text-transform: uppercase; }
+.confirm-pick .msg-suggestions { margin-top: 2px; }
 /* The user's own data in a Chat reply: four fixed charts (components/ChatChart.tsx) */
 .chat-chart { align-self: stretch; margin: 0; padding: 12px 14px; border-radius: 18px; background: var(--surface); border: 1px solid var(--line); }
 .chat-chart figcaption { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; margin-bottom: 6px; }

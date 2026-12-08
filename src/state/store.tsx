@@ -12,7 +12,7 @@ import { registerTable } from "../lib/tableActivities";
 import { suggestSourceOf, TABLE_WAIT_MS } from "./suggestSource";
 import { fetchFitbitData, FitbitDisconnected } from "../services/fitbit";
 import { repository } from "../services/store";
-import { changeActions, openConfirmation } from "../services/chatChanges";
+import { changeActions, keptOf, openConfirmation, savedText } from "../services/chatChanges";
 import { openSyncOffer } from "../services/chatCharts";
 import { applyClinicianTurn } from "../services/clinicianChat";
 import { showNumbers } from "../services/numbers";
@@ -158,8 +158,9 @@ export type Action =
   // for the app to act on. Both are kept with the message.
   | { type: "updateMessage"; id: string; text: string; suggestions?: string[]; reply?: ChatReply; attached?: ChatAttached; unfinished?: boolean }
   // The user's yes or no to the changes Chat listed in message `id` (services/chatChanges.ts);
-  // `text` is what they tapped or typed, `at` when.
-  | { type: "answerChatChanges"; id: string; answer: "yes" | "no"; text: string; at: number }
+  // `text` is what they tapped or typed, `at` when. `only`, with a yes: "Save selected", the
+  // positions of the changes to save; the others are left as they are.
+  | { type: "answerChatChanges"; id: string; answer: "yes" | "no"; text: string; at: number; only?: number[] }
   // The user's yes or no to the agent's offer, in message `id`, to get the latest from their Fitbit
   // (services/chatCharts.ts); `message` is what they tapped or typed. After a yes the Chat screen
   // syncs and asks the agent again.
@@ -352,14 +353,18 @@ function reduce(state: AppState, action: Action): AppState {
       if (!open || open.id !== action.id) return state;
       const { attached } = open;
       const yes = action.answer === "yes";
+      // "Save selected": only the picked changes. A pick that can't be made changes nothing, and the question stays open.
+      const kept = yes && action.only ? keptOf(attached, action.only) : undefined;
+      if (kept === null) return state;
+      const changes = kept ? kept.map((i) => attached.changes[i]) : attached.changes;
       // Yes: each change is the step its own page takes (Settings, Preferences), so it is saved and used the same way.
-      const saved = yes ? changeActions(attached.changes).reduce(reduce, state) : state;
+      const saved = yes ? changeActions(changes).reduce(reduce, state) : state;
       return {
         ...saved,
         chat: [
-          ...saved.chat.map((m) => (m.id === open.id ? { ...m, attached: { ...attached, answer: action.answer } } : m)),
+          ...saved.chat.map((m) => (m.id === open.id ? { ...m, attached: { ...attached, answer: action.answer, ...(kept ? { kept } : {}) } } : m)),
           { id: Today.newId("u"), role: "user", text: action.text, at: action.at },
-          { id: Today.newId("a"), role: "agent", text: yes ? attached.saved : attached.not_saved, reply: "settings" },
+          { id: Today.newId("a"), role: "agent", text: yes ? savedText(attached, kept) : attached.not_saved, reply: "settings" },
         ],
       };
     }

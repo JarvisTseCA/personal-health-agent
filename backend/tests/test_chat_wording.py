@@ -34,6 +34,22 @@ def test_the_file_in_the_repo_has_every_sentence():
     assert "{changes}" in wording["confirm"] and "{goal}" in wording["change_weekly_goal"]
     for name in ("change_like", "change_dislike", "change_no_preference"):
         assert "{category}" in wording[name]
+    assert "{changes}" in wording["confirm_selected"]
+
+
+def test_each_change_in_the_repo_marks_the_part_shown_in_bold():
+    """The category's name, the goal with its unit, and "avoid vigorous exercise"."""
+    wording = chat_wording.read_csv()
+
+    assert {name: chat_wording.bold_part(text) for name, text in wording.items() if name.startswith("change_")} == {
+        "change_like": "{category}",
+        "change_dislike": "{category}",
+        "change_no_preference": "{category}",
+        "change_avoid_vigorous": "avoid vigorous exercise",
+        "change_weekly_goal": "{goal} MET-hours",
+    }
+    assert chat_wording.plain(wording["change_weekly_goal"]) == "set your weekly goal to {goal} MET-hours"
+    assert chat_wording.bold_part("stop suggesting {category}") == ""
 
 
 def test_a_csv_saved_from_excel_loads(tmp_path):
@@ -48,6 +64,10 @@ def test_a_csv_saved_from_excel_loads(tmp_path):
     (lines_of(confirm="Save it?"), "the text of 'confirm' should have {changes}"),
     (lines_of(not_saved="Nothing changed, {name}."), "the text of 'not_saved' should have no marks"),
     (lines_of(ask_goal=None), "chat_wording.csv: no text for: ask_goal"),
+    (lines_of(not_saved="**Nothing** changed."), "only the change_… phrases can mark a part in bold; 'not_saved' has **"),
+    (lines_of(change_dislike="stop **suggesting {category}"), "the text of 'change_dislike' should have one part between two **, or none"),
+    (lines_of(change_dislike="**stop** suggesting **{category}**"), "the text of 'change_dislike' should have one part between two **, or none"),
+    (lines_of(change_dislike="stop suggesting {category} ****"), "the text of 'change_dislike' should have one part between two **, or none"),
 ])
 def test_a_file_that_cannot_be_used_says_why(tmp_path, lines, problem):
     with pytest.raises(WordingFileError) as e:

@@ -378,6 +378,18 @@ def test_the_user_gets_one_sentence_to_confirm_and_the_app_gets_the_changes(clie
         "no": "No",
         "saved": WORDING["saved_in_settings"],
         "not_saved": WORDING["not_saved"],
+        "phrases": [
+            {"text": "stop suggesting Running", "bold": "Running"},
+            {"text": "suggest Water Activities more often", "bold": "Water Activities"},
+            {"text": "set your weekly goal to 10 MET-hours", "bold": "10 MET-hours"},
+        ],
+        "edit": {
+            "button": "Edit",
+            "save": "Save selected",
+            "cancel": "Cancel",
+            "said": "Save: {changes}",
+            "saved": {where: WORDING[f"saved_in_{where}"] for where in ("settings", "preferences", "both")},
+        },
     }
     assert written["asked"] == 0  # the model that writes was not asked
 

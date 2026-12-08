@@ -268,6 +268,73 @@ def test_the_sentence_lists_the_same_changes_the_app_is_given_to_save():
         "no": "No",
         "saved": WORDING["saved_in_settings"],
         "not_saved": WORDING["not_saved"],
+        "phrases": [
+            {"text": "stop suggesting Running", "bold": "Running"},
+            {"text": "suggest Water Activities more often", "bold": "Water Activities"},
+            {"text": "set your weekly goal to 10 MET-hours", "bold": "10 MET-hours"},
+        ],
+        "edit": {
+            "button": "Edit",
+            "save": "Save selected",
+            "cancel": "Cancel",
+            "said": "Save: {changes}",
+            "saved": {
+                "settings": WORDING["saved_in_settings"],
+                "preferences": WORDING["saved_in_preferences"],
+                "both": WORDING["saved_in_both"],
+            },
+        },
+    }
+
+
+def test_each_change_says_which_part_of_it_is_shown_in_bold():
+    """The category's name, the goal with its unit, and "avoid vigorous exercise"; the sentence itself stays plain."""
+    changes = [
+        {"setting": "category", "category": "Running", "to": "dislike"},
+        {"setting": "category", "category": "Water Activities", "to": "like"},
+        {"setting": "category", "category": "Dancing", "to": None},
+        {"setting": "no_vigorous", "to": True},
+        {"setting": "weekly_goal", "to": 7.5},
+    ]
+
+    text, attached = chat_settings.reply(Proposal(changes), WORDING)
+
+    assert [p["bold"] for p in attached["phrases"]] == ["Running", "Water Activities", "Dancing", "avoid vigorous exercise", "7.5 MET-hours"]
+    assert [p["text"] for p in attached["phrases"]] == [chat_settings.phrase(c, WORDING) for c in changes]
+    assert all(p["bold"] in p["text"] for p in attached["phrases"])
+    assert "*" not in text and text == f"I can save this for you: {'; '.join(p['text'] for p in attached['phrases'])}. Save it?"
+
+
+def test_a_phrase_without_a_bold_part_has_none():
+    wording = {**WORDING, "change_dislike": "stop suggesting {category}"}
+    change = {"setting": "category", "category": "Running", "to": "dislike"}
+    assert chat_settings.bold_of(change, wording) == ""
+    assert chat_settings.phrase(change, wording) == "stop suggesting Running"
+
+
+def test_one_change_is_all_or_nothing_and_two_can_be_picked_from():
+    running = {"setting": "category", "category": "Running", "to": "dislike"}
+    goal = {"setting": "weekly_goal", "to": 10.0}
+
+    _, one = chat_settings.reply(Proposal([running]), WORDING)
+    _, two = chat_settings.reply(Proposal([running, goal]), WORDING)
+
+    assert "edit" not in one and len(one["phrases"]) == 1
+    assert two["edit"]["button"] == "Edit" and len(two["phrases"]) == 2
+
+
+def test_after_saving_some_the_user_is_pointed_to_where_those_are():
+    """Chat says what was saved by where it can be changed by hand; the question about the goal still comes last."""
+    changes = [{"setting": "no_vigorous", "to": True}, {"setting": "category", "category": "Running", "to": "dislike"}]
+
+    _, attached = chat_settings.reply(Proposal(changes, ask_goal="none"), WORDING)
+
+    then = "\n\n" + WORDING["ask_goal"]
+    assert attached["saved"] == WORDING["saved_in_both"] + then
+    assert attached["edit"]["saved"] == {
+        "settings": WORDING["saved_in_settings"] + then,
+        "preferences": WORDING["saved_in_preferences"] + then,
+        "both": WORDING["saved_in_both"] + then,
     }
 
 

@@ -1,6 +1,8 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { AiNotice } from "../components/AiNotice";
 import { useArrivals } from "../components/Motion";
+import { useDemoReveal, useTypedOut } from "../demo/reveal";
+import { TAP_TIME } from "../demo/rhythm";
 import { ChatChartView } from "../components/ChatChart";
 import { ConfirmQuestion, ConfirmSentence } from "../components/ConfirmChanges";
 import { SendIcon } from "../components/Icons";
@@ -11,7 +13,7 @@ import { answerTyped, openConfirmation, saidText } from "../services/chatChanges
 import { answerToOffer, openSyncOffer, type OpenSyncOffer } from "../services/chatCharts";
 import { STARTER_SUGGESTIONS } from "../services/mockResponses";
 import { newId, useFitbitSync, useStore } from "../state/store";
-import { useDemoView } from "../demo/frame";
+import { useDemoFrame, useDemoView } from "../demo/frame";
 import { clinicianTurnKind } from "../services/clinicianChat";
 import type { ChatMessage } from "../state/types";
 
@@ -41,7 +43,11 @@ export function ChatScreen() {
   const shown = useDemoView();
   const inDemo = shown !== null;
   const [ownInput, setInput] = useState("");
-  const input = shown?.chat?.input ?? ownInput;
+  // In a demo the question is typed into the box letter by letter, once the finger has pressed it.
+  const demoTyping = useTypedOut(shown?.chat?.input, shown?.point ? TAP_TIME : 0, useDemoFrame()?.ms ?? 0);
+  const input = inDemo ? demoTyping.typed : ownInput;
+  /** In a demo flow, the image's messages play in one by one. */
+  const reveal = useDemoReveal();
   const [busy, setBusy] = useState(false);
   const [selected, setSelected] = useState<string | null>(null);
   const scroller = useRef<HTMLDivElement>(null);
@@ -107,7 +113,7 @@ export function ChatScreen() {
 
   useEffect(() => {
     scroller.current?.scrollTo({ top: scroller.current.scrollHeight, behavior: "smooth" });
-  }, [state.chat]);
+  }, [state.chat, reveal.beat]);
 
   /** `before` is the conversation the message follows (shorter when resending an edit). */
   const send = async (text: string, before: ChatMessage[] = state.chat) => {
@@ -160,8 +166,8 @@ export function ChatScreen() {
         </div>
         <AiNotice />
         <div className="chat" aria-live="polite">
-          {messages.map((m) => (
-            <div key={m.id} className={arrived(m.id) ? "arrive-group" : undefined} style={{ display: "contents" }}>
+          {messages.filter((m) => !reveal.hidden.has(m.id)).map((m) => (
+            <div key={m.id} className={arrived(m.id) || reveal.coming.has(m.id) ? "arrive-group" : undefined} style={{ display: "contents" }}>
               {m.role === "user" ? (
                 <UserMessage
                   text={m.text}
@@ -204,13 +210,35 @@ export function ChatScreen() {
               )}
             </div>
           ))}
+          {reveal.dots && <div className="msg agent arrive"><span className="typing" aria-label="The agent is typing"><i /><i /><i /></span></div>}
         </div>
       </div>
-      <form className="composer" onSubmit={(e) => { e.preventDefault(); send(input); }}>
+      <form className={`composer${demoTyping.typing ? " demo-typing" : ""}`} onSubmit={(e) => { e.preventDefault(); send(input); }}>
         <label className="sr-only" htmlFor="chat-input">Message the agent</label>
         <input id="chat-input" placeholder="Ask about your week or an activity" value={input} onChange={(e) => setInput(e.target.value)} autoComplete="off" />
+        {demoTyping.typing && <DemoCaret text={input} />}
         <button type="submit" aria-label="Send" disabled={!input.trim() || busy}><SendIcon /></button>
       </form>
     </>
   );
+}
+
+/**
+ * A demo's blinking cursor in the message box, just after what is typed so far. The box itself is
+ * never focused in a demo (the page around the phone keeps the keyboard).
+ */
+function DemoCaret({ text }: { text: string }) {
+  const caret = useRef<HTMLSpanElement>(null);
+  useLayoutEffect(() => {
+    const el = caret.current;
+    const box = el?.parentElement?.querySelector("input");
+    if (!el || !box) return;
+    const style = getComputedStyle(box);
+    const ctx = document.createElement("canvas").getContext("2d");
+    if (!ctx) return;
+    ctx.font = `${style.fontWeight} ${style.fontSize} ${style.fontFamily}`;
+    const width = Math.min(ctx.measureText(text).width, box.clientWidth - parseFloat(style.paddingLeft) - 4);
+    el.style.left = `${box.offsetLeft + parseFloat(style.paddingLeft) + parseFloat(style.borderLeftWidth) + width + 1}px`;
+  }, [text]);
+  return <span ref={caret} className="demo-caret" aria-hidden="true" />;
 }

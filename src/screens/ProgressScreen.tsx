@@ -141,11 +141,18 @@ interface DayBar {
 /** A bar for each day, Sunday to Saturday. Tapping a bar picks that day; tapping it again lets go. */
 function DayBars({ days, picked, onPick }: { days: DayBar[]; picked: number | null; onPick: (i: number | null) => void }) {
   const top = Math.max(1, ...days.map((d) => d.done + d.left + d.upcoming));
+  /** The tallest bar's height, in px; the value sits above each bar. */
+  const TALL = 84;
   return (
     <div className="day-bars" role="group" aria-label="Each day of the week">
       {days.map((d, i) => {
         const full = DAY_NAMES_LONG[i];
-        const said = d.off && d.done === 0 ? "day off" : d.upcoming > 0 ? `${fmt(d.upcoming)} MET-hours planned` : `${fmt(d.done)} MET-hours${d.left > 0 ? `, ${fmt(d.left)} left` : ""}`;
+        const rest = d.off && d.done === 0;
+        const said = rest ? "day off" : d.upcoming > 0 ? `${fmt(d.upcoming)} MET-hours planned` : `${fmt(d.done)} MET-hours${d.left > 0 ? `, ${fmt(d.left)} left` : ""}`;
+        const total = d.done + d.left + d.upcoming;
+        // Done so far on past days and today; what's planned on the days to come.
+        // A day off has no value above it.
+        const value = rest ? "" : fmt(d.upcoming > 0 ? d.upcoming : d.done);
         return (
           <button
             key={i}
@@ -154,14 +161,17 @@ function DayBars({ days, picked, onPick }: { days: DayBar[]; picked: number | nu
             aria-label={`${d.today ? "Today" : full}: ${said}`}
             onClick={() => onPick(picked === i ? null : i)}
           >
-            <span className="day-stack">
-              {d.off && d.done === 0 ? <span className="day-off-mark" /> : (
-                <>
-                  {d.upcoming > 0 && <span className="wb-upcoming" style={{ height: `${(d.upcoming / top) * 100}%` }} />}
-                  {d.left > 0 && <span className="wb-left" style={{ height: `${(d.left / top) * 100}%` }} />}
-                  {d.done > 0 && <span className="wb-done" style={{ height: `${(d.done / top) * 100}%` }} />}
-                </>
-              )}
+            <span className="day-plot" aria-hidden="true">
+              <span className={`day-val${d.upcoming > 0 ? " muted" : ""}`}>{value}</span>
+              <span className="day-stack" style={{ height: rest ? 3 : Math.max(3, (total / top) * TALL) }}>
+                {!rest && (
+                  <>
+                    {d.upcoming > 0 && <span className="wb-upcoming" style={{ height: `${(d.upcoming / total) * 100}%` }} />}
+                    {d.left > 0 && <span className="wb-left" style={{ height: `${(d.left / total) * 100}%` }} />}
+                    {d.done > 0 && <span className="wb-done" style={{ height: `${(d.done / total) * 100}%` }} />}
+                  </>
+                )}
+              </span>
             </span>
             <span className="day-col-label">{d.label}</span>
           </button>
@@ -193,6 +203,18 @@ function Workouts({ sessions }: { sessions: SessionWithCredit[] }) {
 }
 
 /** This week: the total, a bar per day, the trophy and streak, the plan, and logging a workout. */
+/**
+ * A week's total against its goal, at the top of the bars card.
+ */
+function WeekTotal({ done, goal }: { done: number; goal: number }) {
+  return (
+    <p className="week-total" aria-label={`${fmt(done)} of ${fmtGoal(goal)} MET-hours`}>
+      <Counted className="num" value={done} format={fmt} />
+      <span aria-hidden="true"> of {fmtGoal(goal)} MET-hours</span>
+    </p>
+  );
+}
+
 function ThisWeek() {
   const { state, ctx, dispatch } = useStore();
   const t = state.todayIndex;
@@ -229,14 +251,9 @@ function ThisWeek() {
 
   return (
     <>
-      <div className="hero-number">
-        <Counted className="big num" value={ctx.week.done} format={fmt} />
-        <span className="of">of {fmtGoal(ctx.goal)} MET-hours</span>
-      </div>
-
       <div className="pg-bars">
         <div className="pg-bars-head">
-          <WeekLegend />
+          <WeekTotal done={ctx.week.done} goal={ctx.goal} />
           <button className={`btn small-btn ${editing ? "btn-primary" : "btn-quiet"}`} aria-pressed={editing} onClick={() => setEditing((e) => !e)}>
             {editing ? "Done" : "Update my goals"}
           </button>
@@ -245,6 +262,7 @@ function ThisWeek() {
           <PlanEditor onTyped={typedPlan} hint={hint} />
         ) : (
           <>
+            <WeekLegend />
             <DayBars days={days} picked={picked} onPick={setPicked} />
             {picked !== null && <ThisWeekDay day={picked} />}
           </>
@@ -361,12 +379,10 @@ function PastWeekView({ week, newest }: { week: PastWeek; newest: boolean }) {
 
   return (
     <>
-      <div className="hero-number">
-        <span className="big num">{fmt(totals.done)}</span>
-        <span className="of">of {fmtGoal(week.goal)} MET-hours</span>
-      </div>
-
       <div className="pg-bars">
+        <div className="pg-bars-head">
+          <WeekTotal done={totals.done} goal={week.goal} />
+        </div>
         <DayBars days={days} picked={picked} onPick={setPicked} />
         {picked !== null && (
           <div className="day-detail">

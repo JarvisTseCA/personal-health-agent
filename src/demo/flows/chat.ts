@@ -27,10 +27,10 @@ const replies = (text: string, reply: ChatReply, attached?: ChatAttached): Actio
   { type: "addMessage", message: { id: newId("a"), role: "agent", text, reply, ...(attached ? { attached } : {}) } }
 );
 
-/** A flow's first step: Chat as it opens, the question typed in the box, then sent. */
+/** A flow's first step: Chat as it opens with its greeting, the question typed in the box, then sent. */
 function asked(start: Parameters<FlowScript["film"]>[0], label: string, question: string): Reel {
   const r = new Reel(opened(start), "chat");
-  r.step(label, {}, { chat: { input: question } }).tap("Send");
+  r.step(label).type(question).tap("Send");
   return r.act(asks(question));
 }
 
@@ -44,6 +44,7 @@ export const ANSWER =
 const question: FlowScript = {
   id: "chat-question",
   page: "chat",
+  group: "questions",
   title: "Ask a question",
   user: USER,
   day: DAY,
@@ -82,6 +83,7 @@ export const SAVE_IT_TEXT = `I can save this for you: ${SAVE_IT.phrases!.map((p)
 const changeSettings: FlowScript = {
   id: "chat-settings",
   page: "chat",
+  group: "questions",
   title: "Change settings in Chat",
   user: USER,
   day: DAY,
@@ -132,6 +134,7 @@ export const WORKOUTS_ANSWER = "Here are your workouts from the last two weeks, 
 const thisWeek: FlowScript = {
   id: "chat-this-week",
   page: "chat",
+  group: "charts",
   title: "Chart: this week",
   user: USER,
   day: DAY,
@@ -147,6 +150,7 @@ const thisWeek: FlowScript = {
 const pastWeeks: FlowScript = {
   id: "chat-past-weeks",
   page: "chat",
+  group: "charts",
   title: "Chart: the last four weeks",
   user: USER,
   day: DAY,
@@ -164,6 +168,7 @@ const pastWeeks: FlowScript = {
 const vo2Max: FlowScript = {
   id: "chat-vo2-max",
   page: "chat",
+  group: "charts",
   title: "Chart: VO2 max",
   user: USER,
   day: DAY,
@@ -182,6 +187,7 @@ const vo2Max: FlowScript = {
 const workouts: FlowScript = {
   id: "chat-workouts",
   page: "chat",
+  group: "charts",
   title: "Table: recent workouts",
   user: USER,
   day: DAY,
@@ -203,6 +209,7 @@ export const OFFER_SYNC: SyncOffer = { kind: "offer_sync", yes: "Yes, sync", no:
 const noData: FlowScript = {
   id: "chat-no-data",
   page: "chat",
+  group: "questions",
   title: "A day without data",
   user: USER,
   day: DAY,

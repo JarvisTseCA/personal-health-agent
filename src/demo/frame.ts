@@ -7,6 +7,11 @@ import type { DemoFrame, DemoView } from "./types";
 
 export const DemoFrameContext = createContext<DemoFrame | null>(null);
 
+/** The image on the phone; null outside a demo. */
+export function useDemoFrame(): DemoFrame | null {
+  return useContext(DemoFrameContext);
+}
+
 /** What the image shows beyond the app's state; null outside a demo. */
 export function useDemoView(): DemoView | null {
   return useContext(DemoFrameContext)?.view ?? null;

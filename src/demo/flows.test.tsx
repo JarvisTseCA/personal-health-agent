@@ -14,6 +14,7 @@ import { initialState, StoreProvider, useStore } from "../state/store";
 import { DemoFrameContext } from "./frame";
 import { FLOWS, flowsFor } from "./flows";
 import { buildFlow } from "./reel";
+import { arrivalsTime, beatsOf, RHYTHM, STEP_MS, TAP_TIME, typingTime } from "./rhythm";
 import { buttons, framesOf, phone } from "./testkit";
 
 afterEach(() => {
@@ -69,17 +70,44 @@ describe("every demo flow", () => {
     }
   });
 
-  it("gives every image about two seconds, and a tap a short moment taken from the image before it", () => {
+  it("plays to one rhythm: a tap is the finger's glide and press, messages take their beats, anything else two seconds", () => {
     for (const f of built()) {
-      for (const step of f.steps) {
-        const total = step.frames.reduce((sum, frame) => sum + frame.ms, 0);
-        expect(total % 2000).toBe(0);
-        expect(total).toBeGreaterThanOrEqual(2000);
-      }
-      // An answer's piece too: no image shorter than a tap, none longer than a step.
       for (const frame of framesOf(f)) {
-        expect(frame.ms).toBeGreaterThanOrEqual(600);
-        expect(frame.ms).toBeLessThanOrEqual(2000);
+        const { tap, point, arrive, chat } = frame.view;
+        if (tap) expect(frame.ms, `${f.id}: tap ${tap}`).toBe(TAP_TIME);
+        else if (point) expect(frame.ms).toBe(TAP_TIME + typingTime(chat?.input ?? "") + RHYTHM.typed);
+        else expect(frame.ms, f.id).toBe(Math.max(STEP_MS, arrivalsTime(arrive ?? [])));
+      }
+    }
+  });
+
+  it("plays an image's messages one beat after another, all in before the image moves on", () => {
+    for (const f of built()) {
+      for (const frame of framesOf(f)) {
+        const beats = beatsOf(frame.view.arrive ?? [], frame.ms);
+        for (const b of beats) expect(b.showAt + RHYTHM.float + RHYTHM.hold).toBeLessThanOrEqual(frame.ms + 1e-9);
+        // In order: each message after the one before, the app's after its dots.
+        beats.forEach((b, i) => {
+          if (b.dotsAt !== null) expect(b.dotsAt).toBeLessThan(b.showAt);
+          if (i) expect(b.showAt).toBeGreaterThan(beats[i - 1].showAt);
+        });
+      }
+    }
+  });
+
+  it("plays in the messages that come in an image, in their order on screen, each once", () => {
+    for (const f of built()) {
+      const playedIn = new Set<string>();
+      for (const frame of f.steps.flatMap((s) => s.frames)) {
+        const ids = frame.screen === "today" ? frame.state.today.entries.map((e) => e.id) : ["greeting", ...frame.state.chat.map((m) => m.id)];
+        const come = (frame.view.arrive ?? []).map((a) => a.id);
+        const at = come.map((id) => ids.indexOf(id));
+        expect(at.every((i) => i >= 0), f.id).toBe(true);
+        expect([...at].sort((a, b) => a - b), f.id).toEqual(at);
+        for (const id of come) {
+          expect(playedIn.has(id), `${f.id}: ${id} again`).toBe(false);
+          playedIn.add(id);
+        }
       }
     }
   });

@@ -46,8 +46,8 @@ describe("Progress's demo flow", () => {
     expect(before.week.doneByDay[5]).toBe(0);
     expect(after.week.doneByDay[5]).toBeCloseTo(after.week.done - before.week.done, 6);
     const [was, is] = [phone(first(id, 0)), phone(first(id, 2))];
-    expect(was).toContain('<span class="big num">4.8</span><span class="of">of 7.5 MET-hours</span>');
-    expect(is).toContain('<span class="big num">6.5</span><span class="of">of 7.5 MET-hours</span>');
+    expect(was).toContain('aria-label="4.8 of 7.5 MET-hours"');
+    expect(is).toContain('aria-label="6.5 of 7.5 MET-hours"');
     // Both on Week's "This week", where Progress opens.
     for (const html of [was, is]) {
       expect(html).toContain('<button aria-pressed="true">Week</button>');

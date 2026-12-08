@@ -168,7 +168,7 @@ const nowhere = () => {};
 
 export default function App() {
   const { state } = useStore();
-  const { frame } = useDemo();
+  const { flow, frame } = useDemo();
   const [screen, setScreen] = useState<Screen>(() => readHash() ?? "today");
 
   const go = useCallback((to: Screen) => {
@@ -213,7 +213,8 @@ export default function App() {
           <PhoneBody screen={screen} go={go} />
         </div>
         {frame && (
-          <DemoLayer frame={frame}>
+          // A new flow starts on a fresh phone: nothing of the last one's numbers or messages carries over.
+          <DemoLayer key={flow?.id} frame={frame}>
             <PhoneBody screen={frame.screen} go={nowhere} />
           </DemoLayer>
         )}

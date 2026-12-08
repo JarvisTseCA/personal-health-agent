@@ -10,6 +10,7 @@ const THE_WEEK = ".pg-bars";
 const workout: FlowScript = {
   id: "progress-workout",
   page: "progress",
+  group: "actions",
   title: "How a workout shows up here",
   user: "sam",
   day: 5,

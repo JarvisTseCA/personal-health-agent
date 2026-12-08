@@ -1,4 +1,3 @@
-import { fmt } from "../lib/met";
 import type { Vo2 } from "../services/context";
 
 /**
@@ -18,34 +17,46 @@ export function Vo2Card({ vo2, live = false }: { vo2: Vo2 | null; live?: boolean
     );
   }
   const vals = vo2.series.map((x) => x.value);
-  const lo = Math.min(...vals) - 1;
-  const hi = Math.max(...vals) + 1;
-  const W = 150;
-  const H = 46;
-  const x = (i: number) => (vals.length === 1 ? W / 2 : 6 + (i * (W - 12)) / (vals.length - 1));
-  const y = (v: number) => H - 8 - ((v - lo) / (hi - lo)) * (H - 16);
-  const path = vals.map((v, i) => `${i ? "L" : "M"}${x(i).toFixed(1)} ${y(v).toFixed(1)}`).join(" ");
+  // The lowest month sits a little above the floor, so the shade under the line shows.
+  const spread = Math.max(1, Math.max(...vals) - Math.min(...vals));
+  const lo = Math.min(...vals) - spread * 0.8;
+  const hi = Math.max(...vals) + spread * 0.1;
+  // The monthly trend, the full width of the card: a line over a light shade, each month's
+  // value above its point and the month below, this month in bold.
+  const W = 300;
+  const H = 92;
+  const top = 18;
+  const base = H - 20;
+  const x = (i: number) => (vals.length === 1 ? W / 2 : 14 + (i * (W - 28)) / (vals.length - 1));
+  const y = (v: number) => base - 4 - ((v - lo) / (hi - lo)) * (base - 4 - top);
+  const points = vals.map((v, i) => `${x(i).toFixed(1)} ${y(v).toFixed(1)}`);
+  const line = `M${points.join(" L")}`;
+  const shade = `${line} L${x(vals.length - 1).toFixed(1)} ${base} L${x(0).toFixed(1)} ${base} Z`;
+  const last = vals.length - 1;
   const first = vo2.series[0];
   const change = vo2.change;
   const trend = vo2.series.length < 2 ? "First reading" : change > 0 ? `Up ${change} since ${first.label}` : change < 0 ? `${first.value} in ${first.label}` : `Steady since ${first.label}`;
 
   return (
     <section className="vo2-card" aria-label="VO2 max">
-      <div className="vo2-top">
-        <div>
-          <p className="vo2-kicker">Your VO2 max</p>
-          <p className="vo2-value"><span className="num">{vo2.latest}</span><span className="vo2-unit">mL/kg/min</span></p>
-          <p className={`vo2-trend${change > 0 ? " up" : ""}`}>{trend}</p>
-        </div>
-        <svg viewBox={`0 0 ${W} ${H}`} width={W} height={H} className="vo2-spark" role="img" aria-label={`Monthly estimates: ${vo2.series.map((p) => `${p.label} ${p.value}`).join(", ")}`}>
-          <path d={path} fill="none" stroke="var(--good)" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" />
-          {vals.map((v, i) => <circle key={i} cx={x(i)} cy={y(v)} r={i === vals.length - 1 ? 3.6 : 2.2} fill={i === vals.length - 1 ? "var(--good)" : "var(--surface)"} stroke="var(--good)" strokeWidth="1.5" />)}
-          <text x={x(0)} y={H - 1} fontSize="9" fill="var(--ink-3)" textAnchor="start">{first.label}</text>
-          <text x={x(vals.length - 1)} y={H - 1} fontSize="9" fill="var(--ink-3)" textAnchor="end">{vo2.series.at(-1)!.label}</text>
-        </svg>
+      <p className="vo2-kicker">Your VO2 max</p>
+      <div className="vo2-head">
+        <p className="vo2-value"><span className="num">{vo2.latest}</span><span className="vo2-unit">mL/kg/min</span></p>
+        <p className={`vo2-trend${change > 0 ? " up" : ""}`}>{trend}</p>
       </div>
+      <svg viewBox={`0 0 ${W} ${H}`} className="vo2-chart" role="img" aria-label={`Monthly estimates: ${vo2.series.map((p) => `${p.label} ${p.value}`).join(", ")}`}>
+        {vals.length > 1 && <path d={shade} className="vo2-shade" />}
+        {vals.length > 1 && <path d={line} className="vo2-line" />}
+        {vals.map((v, i) => (
+          <g key={i} className={i === last ? "now" : undefined}>
+            <circle cx={x(i)} cy={y(v)} r={i === last ? 4.5 : 3} className="vo2-point" />
+            <text x={x(i)} y={y(v) - 9} textAnchor="middle" className="vo2-val">{v}</text>
+            <text x={x(i)} y={H - 4} textAnchor="middle" className="vo2-month">{vo2.series[i].label}</text>
+          </g>
+        ))}
+      </svg>
       <p className="xs muted vo2-note">
-        About {fmt(vo2.peakMets)} METs at your peak (1 MET = 3.5 mL/kg/min). It rises over weeks to months of regular activity: your weekly MET-hours are that training. {live ? "From your Fitbit, one reading a month." : "Fitbit's estimate, one reading a month. Simulated in this demo."}
+        Rises with weeks of regular activity. {live ? "Monthly Fitbit estimate." : "Monthly Fitbit estimate (simulated)."}
       </p>
     </section>
   );

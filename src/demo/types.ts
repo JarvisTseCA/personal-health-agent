@@ -9,6 +9,7 @@
 import type { CategoryPrefs } from "../lib/categories";
 import type { AppState, Screen } from "../state/types";
 import type { DemoPage } from "./pages";
+import type { Arrival } from "./rhythm";
 
 /**
  * Onboarding keeps what the user fills in on its own pages until the last one (screens/Onboarding.tsx),
@@ -36,6 +37,10 @@ export interface ChatView {
 export interface DemoView {
   /** A button shown as being tapped: its text, or its accessible name */
   tap?: string;
+  /** Something that isn't a button, pressed by the finger: a CSS selector inside the phone */
+  point?: string;
+  /** The messages that come in this image, in order: they play in one by one (demo/rhythm.ts) */
+  arrive?: Arrival[];
   /**
    * What is brought into view: "top" for the top of the page, "text:…" for the last message with
    * that text in it, or a CSS selector inside the phone. Missing: the page scrolls as it does by itself.

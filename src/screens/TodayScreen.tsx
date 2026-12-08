@@ -8,6 +8,8 @@ import { WeekBars, WeekLegend } from "../components/WeekBar";
 import { SettingsIcon } from "../components/Icons";
 import { AiNotice } from "../components/AiNotice";
 import { Counted, useArrivals } from "../components/Motion";
+import { useDemoView } from "../demo/frame";
+import { useDemoReveal } from "../demo/reveal";
 import { Flame, Trophy } from "../components/Rewards";
 import { VideoCard } from "../components/VideoCard";
 import { getFamily, getVariant } from "../lib/activities";
@@ -182,6 +184,13 @@ export function TodayScreen({ go, openPrefs }: { go: (s: Screen) => void; openPr
   const t = state.today;
   /** Messages that come while Today is open float in; the ones already there stay still. */
   const arrived = useArrivals(t.entries.map((e) => e.id));
+  /** In a demo flow, the image's messages play in one by one, and what follows them waits. */
+  const reveal = useDemoReveal();
+  const demoFocus = useDemoView()?.focus;
+  useEffect(() => {
+    // Each beat keeps the latest in view, unless the image brings something else into view.
+    if (reveal.beat && !demoFocus) end.current?.scrollIntoView({ behavior: "smooth", block: "end" });
+  }, [reveal.beat, demoFocus]);
   const end = useRef<HTMLDivElement>(null);
   /** The answer whose actions row is open */
   const [selected, setSelected] = useState<string | null>(null);
@@ -266,8 +275,8 @@ export function TodayScreen({ go, openPrefs }: { go: (s: Screen) => void; openPr
 
       <div className="feed" aria-live="polite">
         <AiNotice />
-        {t.entries.map((e) => (
-          <div key={e.id} className={arrived(e.id) ? "arrive-group" : undefined} style={{ display: "contents" }}>{
+        {t.entries.filter((e) => !reveal.hidden.has(e.id)).map((e) => (
+          <div key={e.id} className={arrived(e.id) || reveal.coming.has(e.id) ? "arrive-group" : undefined} style={{ display: "contents" }}>{
           e.role === "trophy" ? (
             <div className="trophy-moment">
               <Trophy size={52} />
@@ -291,7 +300,10 @@ export function TodayScreen({ go, openPrefs }: { go: (s: Screen) => void; openPr
           )
           }</div>
         ))}
+        {reveal.dots && <div className="msg agent arrive"><span className="typing" aria-label="The agent is typing"><i /><i /><i /></span></div>}
 
+        {!reveal.busy && (
+        <div className={reveal.arriving ? "arrive-group" : undefined} style={{ display: "contents" }}>
         {typed.pending && (
           <>
             <div className="msg user arrive">{typed.pending}</div>
@@ -466,6 +478,8 @@ export function TodayScreen({ go, openPrefs }: { go: (s: Screen) => void; openPr
             initial={editing?.text}
             onSubmit={(text) => void typed.submit(text)}
           />
+        )}
+        </div>
         )}
         <div ref={end} />
       </div>

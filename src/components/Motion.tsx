@@ -78,8 +78,10 @@ const whole = (n: number) => String(Math.round(n));
 
 /**
  * A number on screen that counts to its new value when it changes, inside a green ring that
- * fades after. The first paint shows the value as it is. It draws the same element as before
- * (`as`, `className`, the formatted number, then `children`), with `num-lit` added while it changes.
+ * fades after. The first paint shows the value as it is. A number that changes out of sight (the
+ * page scrolled away from it) keeps its old value until it comes into view, then counts, so the
+ * change is seen. It draws the same element as before (`as`, `className`, the formatted number,
+ * then `children`), with `num-lit` added while it changes.
  */
 export function Counted({ value, format = whole, as = "span", className, children }: {
   value: number;
@@ -91,29 +93,45 @@ export function Counted({ value, format = whole, as = "span", className, childre
   const [shown, setShown] = useState(value);
   const [lit, setLit] = useState(false);
   const from = useRef(value);
+  const el = useRef<HTMLElement>(null);
 
   useEffect(() => {
     const start = from.current;
     from.current = value;
     if (start === value || format(start) === format(value)) { setShown(value); return; }
     if (reducedMotion()) { setShown(value); return; }
-    setLit(true);
-    const t0 = performance.now();
     let frame = 0;
     let hold: ReturnType<typeof setTimeout> | undefined;
-    const step = (now: number) => {
-      const p = Math.min(1, (now - t0) / MOTION.count);
-      const eased = 1 - Math.pow(1 - p, 3);
-      setShown(start + (value - start) * eased);
-      if (p < 1) frame = requestAnimationFrame(step);
-      else hold = setTimeout(() => setLit(false), MOTION.ringHold);
+    let watch: IntersectionObserver | undefined;
+    const count = () => {
+      setLit(true);
+      const t0 = performance.now();
+      const step = (now: number) => {
+        const p = Math.min(1, (now - t0) / MOTION.count);
+        const eased = 1 - Math.pow(1 - p, 3);
+        setShown(start + (value - start) * eased);
+        if (p < 1) frame = requestAnimationFrame(step);
+        else hold = setTimeout(() => setLit(false), MOTION.ringHold);
+      };
+      frame = requestAnimationFrame(step);
     };
-    frame = requestAnimationFrame(step);
-    return () => { cancelAnimationFrame(frame); if (hold) clearTimeout(hold); setShown(value); setLit(false); };
+    const node = el.current;
+    if (node && typeof IntersectionObserver !== "undefined") {
+      // Counts once most of it is in view: at once if it already is.
+      watch = new IntersectionObserver((seen) => {
+        if (!seen.some((s) => s.isIntersecting)) return;
+        watch?.disconnect();
+        count();
+      }, { threshold: 0.6 });
+      watch.observe(node);
+    } else {
+      count();
+    }
+    return () => { watch?.disconnect(); cancelAnimationFrame(frame); if (hold) clearTimeout(hold); setShown(value); setLit(false); };
     // `format` is a plain formatter; a new function each render shouldn't restart the count.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [value]);
 
   const cls = [className, lit && "num-lit"].filter(Boolean).join(" ") || undefined;
-  return createElement(as, { className: cls }, format(shown), children);
+  return createElement(as, { className: cls, ref: el }, format(shown), children);
 }

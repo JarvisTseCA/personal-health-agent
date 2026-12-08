@@ -3,10 +3,12 @@
  * look at only. Taps, typing and the keyboard do nothing here, and the Tab key passes the phone
  * by; scrolling still works.
  *
- * Two things an image can ask for are done here, once the screens have drawn it: a button shown
- * as tapped, and a part of the page brought into view (DemoView in demo/types.ts).
+ * Two things an image can ask for are done here, once the screens have drawn it: a button
+ * tapped by the demo's finger (demo/DemoFinger.tsx), and a part of the page brought into view,
+ * with a light green background that flashes twice when it is a part of the page (DemoView in demo/types.ts).
  */
 import { useEffect, useLayoutEffect, useRef, type ReactNode, type SyntheticEvent } from "react";
+import { DemoFinger } from "./DemoFinger";
 import { DemoFrameContext } from "./frame";
 import type { DemoFrame } from "./types";
 
@@ -40,14 +42,34 @@ function bringIntoView(page: Element, target: Element) {
 
 export function DemoLayer({ frame, children }: { frame: DemoFrame; children: ReactNode }) {
   const layer = useRef<HTMLDivElement>(null);
-  const { tap, focus } = frame.view;
+  const { tap, point, focus } = frame.view;
 
+  /** What the finger taps in this image: a button by its name, or what `point` finds. */
+  const target = () => {
+    const root = layer.current;
+    if (!root) return null;
+    if (tap) return buttonNamed(root, tap) ?? null;
+    if (point) return root.querySelector<HTMLElement>(point);
+    return null;
+  };
+  /** At the press, the button gives a little and keeps an outline while the image lasts. */
+  const pressed = (el: HTMLElement) => {
+    if (!el.matches("button")) return () => {};
+    el.classList.add("demo-tap");
+    return () => el.classList.remove("demo-tap");
+  };
+
+  // A part of the page brought into view flashes a light green background, twice, then fades.
   useLayoutEffect(() => {
-    const button = tap && layer.current ? buttonNamed(layer.current, tap) : undefined;
-    if (!button) return;
-    button.classList.add("demo-tap");
-    return () => button.classList.remove("demo-tap");
-  }, [frame, tap]);
+    const root = layer.current;
+    if (!root || !focus || focus === "top" || focus.startsWith("text:")) return;
+    const el = root.querySelector(focus);
+    if (!el) return;
+    const square = getComputedStyle(el).borderTopLeftRadius === "0px";
+    el.classList.add("demo-focus");
+    if (square) el.classList.add("demo-focus-round");
+    return () => el.classList.remove("demo-focus", "demo-focus-round");
+  }, [frame, focus]);
 
   // Nothing in the image can be used, so the Tab key doesn't stop on it and it isn't announced as usable.
   useLayoutEffect(() => {
@@ -96,6 +118,7 @@ export function DemoLayer({ frame, children }: { frame: DemoFrame; children: Rea
         onFocusCapture={(e) => (e.target as HTMLElement).blur()}
       >
         {children}
+        <DemoFinger layer={layer} target={target} frameKey={frame} pressed={pressed} />
       </div>
     </DemoFrameContext.Provider>
   );

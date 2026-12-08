@@ -18,12 +18,36 @@ import * as Today from "../state/today";
 import { initialState, personaProfile, reducer, type Action } from "../state/store";
 import type { Energy, Place } from "../lib/suggest";
 import type { AppState, Screen, TodayState } from "../state/types";
-import type { DemoPage } from "./pages";
+import type { DemoPage, FlowGroup } from "./pages";
+import { arrivalsTime, RHYTHM, STEP_MS as STEP, TAP_TIME, typingTime, type Arrival } from "./rhythm";
 import type { DemoFlow, DemoFrame, DemoOption, DemoStep, DemoView } from "./types";
 
-/** A step stays about two seconds: the image as it is, then the tap that leads on. */
-export const STEP_MS = 2000;
-export const TAP_MS = 600;
+/**
+ * An image where nothing new comes stays two seconds. One where messages come stays as long as
+ * they take to play in (demo/rhythm.ts). A tap is the finger's glide and press.
+ */
+export const STEP_MS = STEP;
+export const TAP_MS = TAP_TIME;
+
+/** Chat's greeting is drawn by the Chat page itself, not kept in the state (screens/ChatScreen.tsx). */
+export const CHAT_GREETING_ID = "greeting";
+
+/** Which of a conversation's messages have been on screen so far. */
+interface Seen {
+  today: Set<string> | null;
+  chat: Set<string> | null;
+}
+
+/**
+ * The messages that come in an image: the ones not on screen before. When a conversation is first
+ * shown, only its latest beat plays in: what came after the user's last answer.
+ */
+function arrivals(list: Array<{ id: string; role: string }>, seen: Set<string> | null): Arrival[] {
+  const fromRole = (role: string): Arrival["role"] => (role === "agent" ? "agent" : "user");
+  if (seen) return list.filter((m) => !seen.has(m.id)).map((m) => ({ id: m.id, role: fromRole(m.role) }));
+  const lastAnswer = list.map((m) => m.role).lastIndexOf("user");
+  return list.slice(lastAnswer + 1).map((m) => ({ id: m.id, role: fromRole(m.role) }));
+}
 
 /** Every build makes its ids, and picks its opening lines, from here. */
 const MARK: Today.IdsMark = { seq: 0, stamp: Date.UTC(2026, 0, 1) };
@@ -94,6 +118,8 @@ export class Reel {
   readonly steps: DemoStep[] = [];
   /** Where the next image goes: the step under way, or the piece an option plays */
   private frames: DemoFrame[] | null = null;
+  /** The messages already on screen, so an image knows which ones come in it */
+  private seen: Seen = { today: null, chat: null };
 
   constructor(public state: AppState, private screen: Screen) {}
 
@@ -120,18 +146,45 @@ export class Reel {
     return this.shot(shot, view);
   }
 
+  /** The messages that come in an image of the page on screen now; they count as seen from then on. */
+  private arriving(): Arrival[] {
+    if (this.screen === "today") {
+      const list = this.state.today.entries;
+      const come = arrivals(list, this.seen.today);
+      this.seen.today = new Set(list.map((e) => e.id));
+      return come;
+    }
+    if (this.screen === "chat") {
+      const list = [{ id: CHAT_GREETING_ID, role: "agent" }, ...this.state.chat];
+      const come = arrivals(list, this.seen.chat);
+      this.seen.chat = new Set(list.map((m) => m.id));
+      return come;
+    }
+    return [];
+  }
+
   /** One more image of the phone as it is now. */
-  shot({ focus, ms = STEP_MS }: Shot = {}, view: DemoView = {}): this {
+  shot({ focus, ms }: Shot = {}, view: DemoView = {}): this {
     if (!this.frames) throw new Error("An image belongs to a step: call step() first.");
-    this.frames.push({ screen: this.screen, state: pin(this.state), view: { ...(focus ? { focus } : {}), ...view }, ms });
+    const { arrive: _unused, ...rest } = view;
+    const arrive = this.arriving();
+    this.frames.push({ screen: this.screen, state: pin(this.state), view: { ...(focus ? { focus } : {}), ...rest, ...(arrive.length ? { arrive } : {}) }, ms: ms ?? Math.max(STEP_MS, arrivalsTime(arrive)) });
     return this;
   }
 
-  /** The button that leads on, shown as tapped: a short image, taken from the time of the one before it. */
+  /** The button that leads on, tapped: the finger glides to it and presses. */
   tap(button: string): this {
-    const before = this.frames?.at(-1);
-    if (before && before.ms > TAP_MS) before.ms -= TAP_MS;
-    return this.shot({ ms: TAP_MS }, { ...before?.view, tap: button });
+    const { point: _point, ...before } = this.frames?.at(-1)?.view ?? {};
+    return this.shot({ ms: TAP_MS }, { ...before, tap: button });
+  }
+
+  /**
+   * A question typed into Chat's message box: the finger presses the box, then the question is
+   * typed letter by letter, with a moment after the last one.
+   */
+  type(question: string): this {
+    const { tap: _tap, ...before } = this.frames?.at(-1)?.view ?? {};
+    return this.shot({ ms: TAP_TIME + typingTime(question) + RHYTHM.typed }, { ...before, point: "#chat-input", chat: { input: question } });
   }
 
   /**
@@ -145,6 +198,7 @@ export class Reel {
       if (main || !film) return { label, main: true, frames: [] };
       const side = new Reel(this.state, this.screen);
       side.frames = [];
+      side.seen = { today: this.seen.today && new Set(this.seen.today), chat: this.seen.chat && new Set(this.seen.chat) };
       film(side);
       return { label, frames: side.frames };
     });
@@ -156,6 +210,8 @@ export class Reel {
 export interface FlowScript {
   id: string;
   page: DemoPage;
+  /** The group it is listed in on a page with groups (demo/pages.ts) */
+  group?: FlowGroup;
   title: string;
   user: string;
   day: number;

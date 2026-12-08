@@ -156,9 +156,23 @@ p { margin: 0; }
 .phone-layer.is-demo, .phone-layer.is-demo * { cursor: default !important; }
 .phone-layer.is-demo :is(input, textarea, select) { pointer-events: none; }
 /* The button a demo flow shows as tapped. */
-.phone-layer.is-demo .demo-tap { outline: 3px solid var(--focus); outline-offset: 2px; animation: demo-tap 600ms ease-out; }
-@keyframes demo-tap { 0% { transform: scale(1); } 35% { transform: scale(.94); } 100% { transform: scale(1); } }
+.phone-layer.is-demo .demo-tap { outline: 2px solid var(--flame); outline-offset: 2px; animation: demo-tap 400ms ease-out; }
+@keyframes demo-tap { 0% { transform: scale(1); } 40% { transform: scale(.94); } 100% { transform: scale(1); } }
 @media (prefers-reduced-motion: reduce) { .phone-layer.is-demo .demo-tap { animation: none; } }
+/* The demo's finger (demo/DemoFinger.tsx): orange, outlined in white, its fingertip on the button. */
+.demo-finger { position: absolute; top: 0; left: 0; z-index: 60; pointer-events: none; transition: opacity .3s ease; will-change: transform; filter: drop-shadow(0 2px 3px rgba(31, 27, 58, .25)); }
+.demo-ripple { position: absolute; z-index: 59; width: 40px; height: 40px; border-radius: 50%; background: var(--flame); opacity: 0; pointer-events: none; }
+/* What a demo image points at: a light green background, a little wider than the block, that
+   flashes twice and fades back to the block's own (no line). It waits a moment for the page to
+   scroll there. A block with square corners gets round ones, which only shape the green. Start
+   and end are left out on purpose: the block's own background and shadow are where it starts
+   and ends. */
+.phone-layer.is-demo .demo-focus { --demo-wash: color-mix(in srgb, var(--good) 13%, #fff); animation: demo-focus 1.6s ease-in-out .3s both; }
+.phone-layer.is-demo .demo-focus.demo-focus-round { border-radius: 12px; }
+@keyframes demo-focus {
+  20%, 65% { background-color: var(--demo-wash); box-shadow: 0 0 0 8px var(--demo-wash); }
+  45% { background-color: color-mix(in srgb, var(--good) 5%, #fff); box-shadow: 0 0 0 8px color-mix(in srgb, var(--good) 5%, #fff); }
+}
 .status-bar {
   height: 44px;
   flex: none;
@@ -287,9 +301,6 @@ p { margin: 0; }
 ------------------------------------------------------------------- */
 
 
-.hero-number { display: flex; align-items: baseline; gap: 8px; margin-bottom: 14px; }
-.hero-number .big { font-size: 64px; font-weight: 800; line-height: .9; letter-spacing: -0.03em; }
-.hero-number .of { font-size: var(--t-lg); color: var(--ink-2); font-family: var(--font-display); }
 
 .facts { display: grid; grid-template-columns: 1fr 1fr; gap: 1px; margin-top: 18px; background: var(--line); border: 1px solid var(--line); border-radius: 14px; overflow: hidden; }
 .fact { background: var(--surface); padding: 12px 14px; }
@@ -436,6 +447,11 @@ p { margin: 0; }
 }
 .composer button { width: 44px; height: 44px; border-radius: 50%; border: 0; background: var(--ink); color: #fff; display: grid; place-items: center; }
 .composer button:disabled { background: var(--line-strong); }
+/* A demo typing a question: the box looks focused, with a blinking cursor after the letters. */
+.composer { position: relative; }
+.composer.demo-typing input { border-color: var(--ink); }
+.demo-caret { position: absolute; top: 50%; width: 2px; height: 20px; margin-top: -10px; background: var(--ink); animation: caret-blink 1s steps(1) infinite; pointer-events: none; }
+@keyframes caret-blink { 50% { opacity: 0; } }
 .disclaimer { font-size: var(--t-xs); color: var(--ink-3); text-align: center; margin: 4px 0 12px; }
 
 /* ------------------------------------------------------------------
@@ -853,16 +869,21 @@ input[type="range"] { width: 100%; accent-color: var(--ink); height: 32px; }
 .period-arrow:hover:not(:disabled) { background: var(--wash); }
 .period-arrow:disabled { color: var(--line-strong); cursor: default; }
 .period-arrow svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
-.period-head + .hero-number { justify-content: center; }
 .pg-bars-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; }
 /* A bar for each day: done (green), left for today (amber), a coming day's target (gray). */
 .day-bars { display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px; }
 .day-col { border: 0; background: none; padding: 0; display: flex; flex-direction: column; align-items: center; gap: 6px; color: var(--ink-3); }
-.day-stack { width: 100%; height: 84px; border-radius: 7px; display: flex; flex-direction: column; justify-content: flex-end; overflow: hidden; transform-origin: bottom; }
+/* The value above each bar, then the bar, sized to the tallest day (84px). */
+.day-plot { width: 100%; height: 102px; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; gap: 3px; }
+.day-val { font-family: var(--font-display); font-size: 11px; font-weight: 700; color: var(--ink); font-variant-numeric: tabular-nums; line-height: 1; }
+.day-val.muted { color: var(--ink-3); }
+.day-stack { width: 100%; border-radius: 7px; background: var(--gap); display: flex; flex-direction: column; justify-content: flex-end; overflow: hidden; transform-origin: bottom; flex: none; transition: height .5s cubic-bezier(.2,.8,.2,1); }
 .day-stack > span { display: block; width: 100%; flex: none; }
+/* The goal's pace over the bars: a dashed line, one dash per day. */
+.week-total { font-family: var(--font-display); color: var(--ink-2); font-size: var(--t-sm); }
+.week-total .num { font-size: 26px; font-weight: 800; color: var(--ink); letter-spacing: -0.02em; padding: 0 2px; }
 .day-stack > .wb-upcoming { box-shadow: inset 0 0 0 1px var(--line-strong); border-radius: 7px; }
 .day-stack > span:first-child { border-top-left-radius: 7px; border-top-right-radius: 7px; }
-.day-off-mark { height: 3px; border-radius: 2px; background: var(--line-strong); margin: 0 25%; width: 50% !important; }
 .day-col-label { font-family: var(--font-display); font-size: 11px; font-weight: 700; }
 .day-col.today .day-col-label { color: var(--ink); }
 .day-col[aria-pressed="true"] .day-stack { outline: 2px solid var(--ink); outline-offset: 2px; }
@@ -881,15 +902,22 @@ input[type="range"] { width: 100%; accent-color: var(--ink); height: 32px; }
 
 /* VO2 max card: the mission, top of Progress */
 .vo2-card { margin: 4px 0 24px; padding: 14px 16px; border-radius: 20px; background: var(--surface); border: 2px solid var(--ink); }
-.vo2-top { display: flex; justify-content: space-between; align-items: flex-end; gap: 10px; }
+.vo2-head { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; }
 .vo2-kicker { font-size: var(--t-sm); font-weight: 700; color: var(--ink-2); }
 .vo2-value { display: flex; align-items: baseline; gap: 6px; margin-top: 2px; }
 .vo2-value .num { font-size: 48px; font-weight: 800; line-height: .95; letter-spacing: -0.03em; }
 .vo2-unit { font-size: var(--t-xs); color: var(--ink-2); }
-.vo2-trend { font-size: var(--t-sm); font-weight: 700; color: var(--ink-2); margin-top: 4px; }
+.vo2-trend { font-size: var(--t-sm); font-weight: 700; color: var(--ink-2); }
 .vo2-trend.up { color: var(--good); }
-.vo2-spark { flex: none; overflow: visible; }
-.vo2-note { margin-top: 10px; }
+.vo2-chart { display: block; width: 100%; height: auto; margin-top: 8px; overflow: visible; }
+.vo2-shade { fill: var(--good); opacity: .16; }
+.vo2-line { fill: none; stroke: var(--good); stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }
+.vo2-point { fill: var(--surface); stroke: var(--good); stroke-width: 2; }
+.now .vo2-point { fill: var(--good); }
+.vo2-val { font-size: 10px; font-weight: 700; fill: var(--ink-2); font-variant-numeric: tabular-nums; }
+.vo2-month { font-size: 10px; fill: var(--ink-3); }
+.now .vo2-val, .now .vo2-month { fill: var(--ink); font-weight: 800; }
+.vo2-note { margin-top: 6px; }
 .pg-card { background: var(--surface); border: 1px solid var(--line); border-radius: 20px; padding: 14px 14px 12px; }
 .pg-card.is-gold { background: var(--gold-wash); border-color: #ebd48e; }
 .pg-card-head { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; margin-bottom: 10px; font-size: var(--t-sm); }

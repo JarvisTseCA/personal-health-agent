@@ -6,6 +6,19 @@ import type { Screen } from "../state/types";
 
 export type DemoPage = "onboarding" | "today" | "progress" | "chat" | "settings";
 
+/**
+ * A page with many flows lists them in groups (Kate, 2026-12-07): Chat's questions and its
+ * charts; Progress's flows that do something and the ones that only show something.
+ */
+export type FlowGroup = "questions" | "charts" | "actions" | "views";
+
+export const GROUP_LABEL: Record<FlowGroup, string> = {
+  questions: "Questions",
+  charts: "Charts",
+  actions: "Actions",
+  views: "Views",
+};
+
 /** Two or three sentences on what each page is for. */
 export const PAGE_INTRO: Record<DemoPage, string> = {
   onboarding:

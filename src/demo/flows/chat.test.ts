@@ -37,13 +37,15 @@ describe("Chat's demo flows", () => {
     for (const f of flowsFor("chat")) expect([f.user, f.day]).toEqual(["priya", 4]);
   });
 
-  it("open on the same greeting every time, with the question typed in the box and Send tapped", () => {
+  it("open on the same greeting every time, typed in by the agent, then the question typed in the box and Send tapped", () => {
     const questions = [QUESTION, CHANGE_REQUEST, WEEK_QUESTION, MONTH_QUESTION, VO2_QUESTION, WORKOUTS_QUESTION, NO_DATA_QUESTION];
     flowsFor("chat").forEach((f, i) => {
-      const [typed, sent] = flow(f.id).steps[0].frames;
+      const [opens, typed, sent] = flow(f.id).steps[0].frames;
+      expect(opens.view).toEqual({ arrive: [{ id: "greeting", role: "agent" }] });
       expect(typed.screen).toBe("chat");
       expect(typed.state.chat).toEqual([]);
-      expect(typed.view.chat?.input).toBe(questions[i]);
+      // The finger presses the box, then the question is typed in.
+      expect(typed.view).toEqual({ point: "#chat-input", chat: { input: questions[i] } });
       expect(sent.view).toEqual({ chat: { input: questions[i] }, tap: "Send" });
       const html = phone(typed);
       expect(html).toContain(GREETING);

@@ -24,7 +24,8 @@ npm run dev
 ```
 
 Open the URL Vite prints (usually http://localhost:5173). On a laptop you'll see the app inside a
-phone frame with demo controls beside it. On a phone (or a narrow window) the app fills the screen.
+phone frame, with a short introduction of the page and its demo flows on the left and the demo controls on
+the right. On a phone (or a narrow window) the app fills the screen.
 To try it on your phone, connect to the same Wi-Fi and open the "Network" URL Vite prints.
 
 | Command | What it does |
@@ -275,6 +276,31 @@ sync, **simulate a calendar edit** (the user shortens today's exercise block on 
 10 → 5 min; the check-in restarts and names the calendar as the source), **show the how-to video example** (30 min at the gym → a pick with a video → *Show me how*),
 jump to Progress or Summary, reset (every demo user, back to *Fresh start*), and show the backend: the **verifier's checks** on the current suggestion and the prompt the
 agent would receive.
+
+**The left side** (on desktop) follows the page the phone is on. Under the app's name it has two or three
+sentences on that page (the first steps, Today, Progress, Chat or Settings) and the page's **demo flows**,
+eighteen in all:
+
+- *The first steps:* A new user's first visit · What a health condition changes
+- *Today:* A new user's first day · Check-in and suggestion · Sync Fitbit after a workout · An unplanned
+  workout from Fitbit · The calendar block changed · A new week begins · A day off
+- *Progress:* How a workout shows up here
+- *Chat:* Ask a question · Change settings in Chat · Chart: this week · Chart: the last four weeks ·
+  Chart: VO2 max · Table: recent workouts · A day without data
+- *Settings:* Change a setting, get a different suggestion
+
+A flow is one line. Clicking it unfolds its steps as a chart and plays it on the phone from the first step
+to the last, about two seconds a step, with the current step lit in the chart. *Stop* holds the phone where
+it is and *Play* goes on from there; clicking a step shows that step. Three steps have more than one way on
+and list them under the step: the suggestion on Today (*Let's start*, *Remind me later*, *Give me another
+option*), "is this the workout?" after a Fitbit sync (*Yes*, *It was something else*) and "Save it?" in Chat
+(*Yes, save*, *Edit* and save one of the two, *No*). Playing takes the first; clicking another plays that
+short piece and stops, and *Play* then goes on along the main line.
+
+Everything in a flow is written ahead: the same demo user, day of the week and replies every time. A flow
+asks nothing of the backend, Jev, ChatGPT or a Fitbit and saves nothing, with or without the backend. While
+a flow is on the phone, the phone is to look at only, the left side stays on that flow even when it opens
+another page, and *Back to the app* gives the phone back as it was: the same demo user, page and content.
 
 ## Changes on Oct 28, 2026
 
@@ -849,6 +875,8 @@ later decision changes an earlier one, the earlier row says so instead of being 
 | Dec 7, 2026 | Preferences, sheets | **An open sheet no longer moves the page.** The phone frame can't be scrolled, by hand or by code. | Focusing a sheet while it slid up scrolled the whole frame once Today's conversation was long, and it stayed there after closing. |
 | Dec 7, 2026 | Progress | **One page at a time:** *This week*, *Day by day*, *Last week*, *Month by month*, with the VO2 max card above the buttons and *How rewards work* at the end of *This week*. | The page had grown too long to scroll. |
 | Dec 7, 2026 | Chat | **Confirming changes: bold, and pick which to save.** In "I can save this for you: …" what would change is in bold. With two changes or more, *Edit* lists them with checkboxes; *Save selected* saves only the picked ones and leaves "Save: …" in the conversation; a typed yes while the list is open does the same. | A user who asked for three changes could only take all or none. |
+| Dec 7, 2026 | Left side | **The left side follows the phone's page.** Under *VO2 Max Pal* it introduces the page the phone is on in two or three sentences, in place of one text about the whole app. The small print no longer says the agent's replies are scripted. | One text for every page said little about the page in view, and with the backend Chat's replies are written by a model. |
+| Dec 7, 2026 | Left side, demo | **Eighteen demo flows, written ahead, play on the phone.** Each page lists its flows; one unfolds into a chart of its steps and plays by itself, about two seconds a step. *Stop*, *Play*, a click on any step, and the listed answers of the three steps with a choice let a visitor look around. A flow uses a fixed demo user, day and replies, asks nothing of the backend, Jev, ChatGPT or a Fitbit, and saves nothing. The phone is view-only meanwhile, and *Back to the app* returns it as it was. | A visitor should see a whole flow step by step with one click, and see the same thing every time. Real answers are for trying the app by hand. |
 
 Still open:
 
@@ -924,7 +952,10 @@ src/
   state/          App state (React context + reducer), the Today flow (today.ts), shared types
   screens/        One file per screen / bottom sheet
   components/     Flame, trophy and month calendar, VO2 max card, video card, AI notice, week bars,
-                  time options, icons, sheet, demo panel
+                  time options, icons, sheet, demo panel, side panel (the left side)
+  demo/           The demo flows the left side plays on the phone: each page's flows (flows/), how
+                  their images are made with the app's own reducer (reel.ts), the player, and the
+                  layer that shows an image on the phone to look at only
 docs/architecture.md   How to add the LLM and database
 docs/testing-and-hosting.md   How the team tests the app and hosts the backend
 scripts/phase3_walkthrough.py   Drives the app in a browser through every persona, place and decline

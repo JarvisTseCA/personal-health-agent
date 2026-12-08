@@ -688,6 +688,89 @@ other's Fitbit.
 - Onboarding's observed week still shows the simulated workouts.
 - Past weeks use the current goal and plan, since Fitbit doesn't know them.
 
+## Done: the left side and its demo flows
+
+On a wide screen the left side of the website (`src/components/SidePanel.tsx`) follows the page the
+phone is on: the app's name, two or three sentences on that page (`src/demo/pages.ts`), and that
+page's demo flows. There are eighteen flows (`src/demo/flows.ts`), listed in the README. They are
+frontend only and the same with or without the backend.
+
+**A flow is a film made ahead of time.** Each image of it is a whole state of the app plus which
+page is open, and the phone shows it with the app's own screens.
+
+```
+flow script (demo/flows/*.ts)                     the app's own steps, with a label where a step
+   │                                              of the chart begins
+   ▼
+buildFlow (demo/reel.ts)                          starts from a demo user's week on a fixed day and
+   │                                              runs the app's own reducer, one action per tap
+   ▼
+DemoFlow: steps → images (demo/types.ts)          image = AppState + page + what to show as tapped
+   │                                              or bring into view + how long it stays
+   ▼
+player (demo/player.ts, pure)                     which image is on: started, tick, jump, pick,
+   │   timer in demo/DemoProvider.tsx             play, stop
+   ▼
+DemoLayer inside the phone (demo/DemoLayer.tsx)   the app's screens draw the image; taps and
+                                                  typing do nothing
+```
+
+- **The images are states the app could really be in.** A script sends the same actions the screens
+  send (`confirmTime`, `place`, `energy`, `accept`, `sync`, `addMessage`, …) through
+  `reducer`, so the sentences and numbers on screen are the app's own. Three things are pinned so a
+  flow is the same every time: ids and the opening line picked at random come from one fixed mark
+  (`withIds` in `state/today.ts`), every message has the same sent time, and suggestions come from
+  the app's own 15 activities, never from the backend. The day of the week is fixed per flow; the
+  calendar dates and month names shown are the real week's, as everywhere in the app.
+- **Nothing leaves the browser and nothing is saved.** Inside `DemoLayer`, `useStore()` returns the
+  image's state and a `dispatch` that does nothing (`state/store.tsx`), so the store's own effects
+  (saving to the browser or to Memory, asking Jev) never see a demo. An image's state is marked
+  `demo`, which makes the numbers on screen the app's own calculator's even while the backend's
+  numbers for the real user are held (`services/numbers.ts`). A Fitbit connection or sync in a flow
+  is the simulated one.
+- **The app stays underneath.** The phone has two layers (`src/App.tsx`): the app itself, kept
+  as it is and out of sight while a flow is on, and the flow's image on top. *Back to the app*
+  removes the top layer, so the demo user, the page and everything typed are as they were. The demo
+  controls are dimmed meanwhile. A window made narrower than the left side's breakpoint closes the
+  flow.
+- **The app underneath starts nothing of its own meanwhile.** An open sheet doesn't close on
+  Escape (`useCovered` in `demo/frame.ts`), a real Fitbit's automatic sync waits for the next time
+  the tab comes back (`state/store.tsx`), and if the browser's Back button moved the page, *Back to
+  the app* returns to the page the flow started from. What the app had already asked for when the
+  flow started, such as a suggestion on its way from Jev, still arrives and is saved as usual.
+- **To look at only.** In the top layer clicks, typing and the keyboard do nothing, the Tab key
+  passes the phone by, and its buttons are marked as unavailable (`demo/DemoLayer.tsx`). Scrolling
+  the page inside the phone still works.
+- **What a page keeps to itself travels with the image.** Onboarding holds what is filled in on its
+  own pages, and Chat holds the text in the message box and the list *Edit* opens. An image can
+  carry these (`DemoView.onboarding`, `DemoView.chat`), and the two screens read them through
+  `useDemoView()` in place of their own.
+- **Chat's flows** put the question and the reply into the conversation as messages. The sentences
+  are fixed in `demo/flows/chat.ts`; the ones about saving settings and syncing are copied from
+  `backend/chat_content/chat_wording.csv`, and nothing keeps the two in step. The charts and the
+  table are worked out from the demo user's own week in the shape the backend sends
+  (`demo/charts.ts`), and drawn by the same components as a real reply.
+- **Choices.** A step with more than one way on lists its answers (`DemoOption`). The first is the
+  main line and has no images of its own: they are the next step's. Each other answer is a short
+  piece that plays from the step's image and stops.
+
+**Adding or changing a flow**
+
+| To change | Edit |
+|---|---|
+| A page's introduction | `src/demo/pages.ts` |
+| A flow's title, demo user, day, steps and step labels | its script in `src/demo/flows/` |
+| The fixed questions and replies in Chat's flows | `src/demo/flows/chat.ts`: the questions and the longer replies are constants, the sentence before each chart is in its flow |
+| How long a step stays | `STEP_MS` and `TAP_MS` in `src/demo/reel.ts` |
+| The order of the flows, or a new one | `src/demo/flows.ts` |
+
+**Tests** (`src/demo/*.test.ts(x)`, `src/demo/flows/*.test.ts`, `src/components/SidePanel.test.tsx`):
+the player's moves; every flow builds twice into the same images, each drawn by the real screens;
+each flow's labels, sentences and numbers; the charts pass the same reader as the backend's; and
+the left side's list, chart and buttons. The tests draw pages to text, so what needs a browser is
+checked there by hand: playing in time, the tapped button's mark, the page moving to the right
+place, taps being ignored, and no request being sent while a flow is on.
+
 ## Guardrails to keep
 
 - Only suggest activities that aren't marked inaccessible or ruled out today (the code filters options before Jev sees them; the verifier re-checks). Liked activities, learned from accepted suggestions, rank higher but don't limit the options.

@@ -22,6 +22,7 @@ import * as Today from "./today";
 import type { EquipmentProfile } from "../data/mockFitbit";
 import type { AppState, ChatAttached, ChatMessage, ChatReply, ClinicianNotes, Overlay, SuggestSource, UserProfile } from "./types";
 import { appDate, clampGoal } from "../lib/goalNote";
+import { DemoFrameContext, DemoOnContext } from "../demo/frame";
 
 export { newId } from "./today";
 
@@ -524,13 +525,17 @@ export function StoreProvider({ children }: { children: ReactNode }) {
 
   // A real Fitbit syncs when the app opens and when its tab comes back into view, at most every
   // 15 minutes. The demo's simulated sync never runs on its own: it would add made-up workouts.
+  // While a demo flow covers the app (src/demo) the sync waits for the next time the tab comes
+  // back: "Back to the app" should find the app as it was left.
   const live = loaded && !!state.profile.fitbitLive;
   const syncedAt = useRef(state.fitbitSyncedAt);
   syncedAt.current = state.fitbitSyncedAt;
+  const covered = useRef(false);
+  covered.current = useContext(DemoOnContext);
   useEffect(() => {
     if (!live) return;
     const pullIfDue = () => {
-      if (syncDue(syncedAt.current, new Date())) void pullFitbit(dispatch);
+      if (!covered.current && syncDue(syncedAt.current, new Date())) void pullFitbit(dispatch);
     };
     const onVisible = () => {
       if (document.visibilityState === "visible") pullIfDue();
@@ -622,8 +627,21 @@ export function useTypedAnswer(): { submit: (text: string) => Promise<void>; pen
   return { submit, pending };
 }
 
+/** What a tap does inside a demo flow: nothing. The flow's images are fixed. */
+const NO_DISPATCH: React.Dispatch<Action> = () => {};
+
+/**
+ * The app's state and how to change it. Inside the phone while a demo flow is shown (src/demo),
+ * it is the flow's image instead: its own state, with numbers worked out in the app, and nothing
+ * can change it. The user's own state stays as it is underneath, and no step reaches the backend.
+ */
 export function useStore(): Store {
   const s = useContext(StoreContext);
   if (!s) throw new Error("useStore must be used inside <StoreProvider>");
-  return s;
+  const frame = useContext(DemoFrameContext);
+  const shown = useMemo<Store | null>(
+    () => frame && { state: frame.state, dispatch: NO_DISPATCH, ctx: buildAgentContext(frame.state), session: null },
+    [frame],
+  );
+  return shown ?? s;
 }

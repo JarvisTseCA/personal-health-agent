@@ -376,4 +376,9 @@ export interface AppState {
   weekSetup?: boolean;
   /** This week's goal and plan are set, so a later log-in this week goes straight to the day. Reset each week. */
   weekPlanned?: boolean;
+  /**
+   * A state made up for a demo flow on the left side of the website (src/demo). It is only ever
+   * shown: never saved, never sent to the backend, and its numbers are worked out in the app.
+   */
+  demo?: true;
 }

@@ -17,7 +17,7 @@
  */
 import { useEffect, useState } from "react";
 import { BackIcon, WatchIcon } from "../components/Icons";
-import type { WeekPlan } from "../lib/plan";
+import { START_PLAN } from "../lib/plan";
 import { CATEGORY_HELP, CategoryChips } from "../components/CategoryChips";
 import { withPref, type CategoryPrefs } from "../lib/categories";
 import { cleanName, NAME_MAX } from "../lib/userName";
@@ -26,9 +26,6 @@ import { connectFitbit, fitbitStatus } from "../services/fitbit";
 
 type Step = "welcome" | "name" | "fitbit" | "health" | "likes";
 const ORDER: Step[] = ["name", "fitbit", "health", "likes"];
-
-/** Every day starts at 10 min; the user changes the days that differ in Today's first conversation. */
-const START_PLAN: WeekPlan = ["10", "10", "10", "10", "10", "10", "10"];
 
 export function Onboarding({ onDone }: { onDone: () => void }) {
   const { state, dispatch } = useStore();

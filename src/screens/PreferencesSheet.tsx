@@ -4,6 +4,7 @@ import { getFamily } from "../lib/activities";
 import { DECLINE_LABEL } from "../lib/suggest";
 import { EQUIPMENT, equipmentName, isCustom, parseEquipmentWithCustom, type EquipmentPlace } from "../lib/equipment";
 import { OtherInput } from "../components/OtherInput";
+import { useDemoView } from "../demo/frame";
 import { pullFitbit, useStore } from "../state/store";
 import { connectFitbit, disconnectFitbit, fitbitStatus } from "../services/fitbit";
 import { isHidden } from "../state/screens";
@@ -22,7 +23,9 @@ export function PreferencesSheet({ onClose, openSummary, openSettings }: { onClo
   /** The backend can connect a real Fitbit; otherwise the switch is simulated */
   const [real, setReal] = useState(false);
   const [connecting, setConnecting] = useState(false);
-  useEffect(() => { fitbitStatus().then((s) => setReal(!!s?.configured)); }, []);
+  // Inside a demo flow's image nothing is asked of the backend.
+  const inDemo = useDemoView() !== null;
+  useEffect(() => { if (!inDemo) fitbitStatus().then((s) => setReal(!!s?.configured)); }, [inDemo]);
 
   const toggleFitbit = () => {
     if (p.fitbitLive) {

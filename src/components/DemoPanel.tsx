@@ -17,8 +17,12 @@ import { isHidden } from "../state/screens";
  * Presenter controls shown beside the phone on wide screens. Not part of
  * the app itself: it lets the team set up a scenario during a demo and show
  * the backend at work (the verifier's checks, the prompt the agent gets).
+ *
+ * `away`: a demo flow is on the phone (the left side of the website plays it). The controls
+ * are about the app underneath, which is out of sight, so they are dimmed and can't be used
+ * until "Back to the app".
  */
-export function DemoPanel({ go }: { go: (s: Screen) => void }) {
+export function DemoPanel({ go, away = false }: { go: (s: Screen) => void; away?: boolean }) {
   const { state, dispatch, ctx } = useStore();
   const [show, setShow] = useState<null | "prompt" | "checks" | "jev">(null);
   const [backend, setBackend] = useState<BackendHealth | null | undefined>(undefined);
@@ -38,7 +42,7 @@ export function DemoPanel({ go }: { go: (s: Screen) => void }) {
   const checks = current ? verifySuggestion(current, buildSuggestInput(state, ctx)) : [];
 
   return (
-    <aside className="demo-panel" aria-label="Demo controls">
+    <aside className={`demo-panel${away ? " is-away" : ""}`} aria-label="Demo controls" {...(away ? { inert: "" } : {})}>
       <h2>Demo controls</h2>
 
       <div className="group">

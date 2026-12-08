@@ -1,4 +1,5 @@
 import { useEffect, useRef, type ReactNode } from "react";
+import { useCovered } from "../demo/frame";
 
 interface Props {
   title: string;
@@ -14,11 +15,14 @@ export function Sheet({ title, onClose, children }: Props) {
   useEffect(() => {
     ref.current?.focus({ preventScroll: true });
   }, []);
+  // Escape closes the sheet, unless a demo flow covers the app: the sheet is out of sight then and stays open.
+  const covered = useCovered();
   useEffect(() => {
+    if (covered) return;
     const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [onClose]);
+  }, [onClose, covered]);
 
   return (
     <>

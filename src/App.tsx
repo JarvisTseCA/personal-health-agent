@@ -4,7 +4,7 @@ import { SidePanel } from "./components/SidePanel";
 import { DemoLayer } from "./demo/DemoLayer";
 import { useDemo } from "./demo/DemoProvider";
 import { pageOf } from "./demo/pages";
-import { ChatIcon, ProgressIcon, GearIcon, SummaryIcon, TodayIcon } from "./components/Icons";
+import { BeachIcon, ChatIcon, ProgressIcon, GearIcon, SummaryIcon, TodayIcon } from "./components/Icons";
 import { ChatScreen } from "./screens/ChatScreen";
 import { Onboarding } from "./screens/Onboarding";
 import { PreferencesSheet } from "./screens/PreferencesSheet";
@@ -49,7 +49,7 @@ function Clock() {
 
 /**
  * The ring around the Today icon: a faint track, filled clockwise by `share` (0 to 1); closed with a
- * check when complete. On a day off it's closed in yellow (#D1B806) with 🏖️ where the check would be.
+ * check when complete. On a day off it's closed in yellow (#D1B806) with a beach umbrella where the check would be.
  */
 function TodayRing({ share, complete, off }: { share: number; complete: boolean; off: boolean }) {
   const r = 17;
@@ -64,7 +64,7 @@ function TodayRing({ share, complete, off }: { share: number; complete: boolean;
       {off ? (
         <g className="today-ring-off">
           <circle cx="34" cy="6" r="9" />
-          <text x="34" y="6.8" textAnchor="middle" dominantBaseline="middle">🏖️</text>
+          <BeachIcon x={28.5} y={0.5} size={11} />
         </g>
       ) : complete && (
         <g className="today-ring-check">
@@ -90,7 +90,7 @@ export function PhoneBody({ screen, go }: { screen: Screen; go: (to: Screen) => 
   const { state, dispatch } = useStore();
   // A progress ring around the Today icon: how much of today's target is done, the same numbers as
   // the "Today" bar on the Today tab. Always shown once onboarded; closed, with a check, once the
-  // target is reached; yellow with 🏖️ on a day off. Nothing red: an unfinished day just isn't full yet.
+  // target is reached; yellow with a beach umbrella on a day off. Nothing red: an unfinished day just isn't full yet.
   const ring = useMemo(() => todayRing(state), [state]);
 
   useEffect(() => {

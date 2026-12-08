@@ -21,7 +21,7 @@
 import { useEffect, useState } from "react";
 import { BackIcon, WatchIcon } from "../components/Icons";
 import { START_PLAN } from "../lib/plan";
-import { CATEGORY_HELP, CategoryChips } from "../components/CategoryChips";
+import { CategoryChips, CategoryHelp } from "../components/CategoryChips";
 import { withPref, type CategoryPrefs } from "../lib/categories";
 import { cleanName, NAME_MAX } from "../lib/userName";
 import { DEFAULT_PROFILE, pullFitbit, useStore } from "../state/store";
@@ -228,7 +228,7 @@ export function Onboarding({ onDone }: { onDone: () => void }) {
         <>
           <div className="grow">
             <h1>Tell us what you love doing</h1>
-            <p className="lead">I'll suggest more of what you like and skip what you don't. {CATEGORY_HELP} You can change these any time in Settings.</p>
+            <p className="lead">I'll suggest more of what you like and skip what you don't. <CategoryHelp /> You can change these any time in Settings.</p>
             <CategoryChips prefs={prefs} onChange={(c, p) => setPrefs((cur) => withPref(cur, c, p))} />
           </div>
           <div className="actions">

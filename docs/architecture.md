@@ -154,7 +154,7 @@ Tests: `.venv/bin/python -m pytest` (from `backend/`). They never call Jev or Ch
 | `GET / POST / DELETE /api/memory` | Read Memory, add to it or update it, forget the user (the Memory section) |
 | `DELETE /api/memory/{kind}/{key}` | Take one entry out of Memory: a check-in, a suggestion, a workout, a chat message, or what the app keeps under one name in "other" |
 | `GET /api/numbers?date=` | Every number on the app's screens for one day, worked out from Memory |
-| `GET / PUT / DELETE /api/state` | The app state in one piece, as the app saved it before Memory. Now only read, once, to bring an earlier save over into Memory |
+| `GET / PUT / DELETE /api/state` | The app state in one piece, as the app saved it before Memory. Opening from Memory no longer reads it; the app only falls back to it when the backend answers but Memory can't be opened |
 | `GET /api/suggestions/log?limit=20` | Recent prompts and answers |
 | `GET /api/health` | Is the backend up, is Jev live or mocked, and what writes Chat replies? |
 
@@ -285,7 +285,18 @@ the next time this version opens.
 
 **Opening.** The app reads Memory (`GET /api/memory?date=…`), saves that it was opened today, and
 puts its state back together from what came back. The first time, when Memory doesn't have the
-app's content yet, the app puts what it has there once: an earlier save, or the demo persona.
+app's content yet, the app puts the demo user's own starting content there once. A state saved in one
+piece before Memory (`/api/state`) is left where it is and not brought over.
+
+**Demo users.** The demo has six users to switch between: *Fresh start* (the default, a new user
+at the welcome page) and five named ones. Each has a Memory of their own, under the user id
+followed by the demo user's id (`demo.maya`, `demo.fresh`), so no table changes. Which one is on
+screen is kept under the base user (`demo`), in "other" as `demo_user`; the Fitbit sign-in stays
+with the base user too. Switching saves that pointer and opens the other user's Memory: a named
+user comes back as they were left, *Fresh start* starts over each time it is picked. *Reset demo*
+clears every demo user's Memory and goes back to *Fresh start*. Without the backend there is one
+saved state in the browser, and switching starts the picked user anew (`src/services/userId.ts`,
+`memoryClient.ts`, `src/state/memorySession.ts`).
 
 **One step**, for example a 30-minute ride arriving from Fitbit:
 
@@ -425,12 +436,21 @@ steps of 0.5. A change takes these four steps, and there is no other way:
    value asked for is left out.
 3. **Code asks the user to confirm.** A fixed sentence that lists the changes ("I can save this for
    you: stop suggesting Running; set your weekly goal to 10 MET-hours. Save it?") with "Yes, save"
-   and "No" under it. ChatGPT is not asked for this message.
+   and "No" under it. ChatGPT is not asked for this message. What would change is shown in bold
+   (the category, the goal with its unit, "avoid vigorous exercise"): the backend sends each
+   change in words with its bold part, and the text itself stays plain.
 4. **The user confirms, and the frontend saves.** On "Yes, save" (the button, or a typed yes that
    says nothing else) the
    frontend does what the Settings tab or Preferences does for the same change, so it reaches
    Memory the same way, and Chat says the fixed "Done…" sentence. On "No" nothing changes. Only the
    confirmation that is the last message can be answered.
+5. **Or the user picks.** With two changes or more there is a third button, "Edit": the changes
+   one per row, each with a checkbox, all picked to start with. "Save selected" saves only the
+   picked ones, the same way, and needs at least one; "Cancel" goes back to the three buttons.
+   While the list is open a typed yes is "Save selected" too: it saves the picked ones, and
+   nothing when none is picked.
+   The user's side then reads "Save: …" with the picked changes, the message keeps which ones
+   were saved, and "Done…" names only the page those can be changed on.
 
 The route itself still stores nothing, and the model can't change anything: its brief tells it so,
 and nothing it writes is read as a change. A preference Chat can't save (a time of day, a place)
@@ -492,7 +512,7 @@ app's one switch: `agentFor(session)` gives `MemoryAgent` when the app opened wi
   it is now. It sends the latest 20 messages (`RECENT_MESSAGES`); Memory keeps all of them.
 - The conversation is saved in Memory's "chat" group by the app, message by message, the same way
   every other step is saved. The route itself stores nothing.
-- A reply from the backend has no quick replies under it, except the two buttons of a
+- A reply from the backend has no quick replies under it, except the buttons of a
   confirmation or of the Fitbit offer while it is the last message. The ones under the greeting and
   under the app's own scripted replies are as before.
 - What comes with a reply (the changes to confirm and their answer, a chart, the Fitbit offer) is
@@ -512,7 +532,7 @@ and names the line.
 | `fixed_replies.csv` | The three fixed replies: `reply, text` |
 | `chat_brief.txt` | The brief for the model that writes. `[urgent reply]`, `[medical_advice reply]` and `[off_topic reply]` mark where the fixed replies go |
 | `chat_charts.txt` | What the model is told about the four contents and the two lines its reply starts with |
-| `chat_wording.csv` | The fixed sentences code puts together: `name, text`. The confirmation and its buttons, "Done…", the question about the goal, the Fitbit offer, "no data". `{changes}`, `{category}` and `{goal}` mark what code fills in |
+| `chat_wording.csv` | The fixed sentences code puts together: `name, text`. The confirmation and its buttons, "Done…", the question about the goal, the Fitbit offer, "no data". `{changes}`, `{category}` and `{goal}` mark what code fills in; in a `change_…` phrase, the part between two `**` is shown in bold |
 
 **Settings**, in `backend/.env`:
 
@@ -528,11 +548,11 @@ call if Jev lets it through and it doesn't ask for a change to a setting. So wit
 Chat tab now costs a little each time. The user's data (name, progress, clinician notes; simulated
 in the demo) goes to OpenAI together with the conversation.
 
-To try the route without the app, with the backend running (`demo` is the user the app uses in
-development):
+To try the route without the app, with the backend running (`demo.alex` is the demo user Alex in
+development; pick one whose Memory the app has opened once):
 
 ```bash
-curl -s -i -X POST http://localhost:8000/api/chat/memory -H 'Content-Type: application/json' -d '{"user_id":"demo","messages":[{"role":"user","content":"How am I doing this week?"}]}'
+curl -s -i -X POST http://localhost:8000/api/chat/memory -H 'Content-Type: application/json' -d '{"user_id":"demo.alex","messages":[{"role":"user","content":"How am I doing this week?"}]}'
 ```
 
 `POST /api/chat` is the same route without Memory: the caller sends what the model is told about

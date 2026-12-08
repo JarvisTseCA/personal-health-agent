@@ -93,7 +93,11 @@ Code: `src/components/Vo2Card.tsx`, `src/services/context.ts` (`vo2Of`), `src/se
 
 **Four pages**: connect Fitbit, tell the agent anything it should know about your health, *Tell us what you
 love doing* (optional: 👍 / 👎 on the activity table's categories, see above), and plan the first week (every
-day starts at 10 min). Every page has *Back*.
+day starts at 10 min). Every page has *Back*. Connecting Fitbit can wait: *Skip for now* goes on without it,
+and it can be connected later in Preferences.
+
+The demo opens as *Fresh start*, at the welcome page. Picking one of the named demo users in the demo
+controls skips onboarding and goes straight to Today.
 
 Nothing else is asked up front: no observing week, no equipment. Every activity not in a disliked category
 starts as available and isn't limited by equipment, and the agent also **learns from feedback**: accepting a
@@ -129,15 +133,15 @@ The daily loop, and the screen the app opens on.
   *Left for today* amber, *Upcoming days* gray). Below them, three rewards at a glance: the **streak**
   (days in a row the app was opened), what's left to **this week's trophy**, and **VO2 max** with its trend.
   Each opens Progress.
-- **"This agent is a machine learning model and may make mistakes"** sits at the top of the conversation,
-  as it does in Chat.
-- **Check-in:** the coach confirms today's time and says where it came from: "Your weekly plan has 30 min
-  for today. Keep it, or do you want to exercise more or less?" (or "You changed today's exercise block on
-  your calendar to 10 min…"). *Keep 30 min* keeps it; *Pick a different time* opens the time bubbles (*Off*, 0, 5, 10, 30, 45+ min),
+- **"AI can make mistakes. It isn't medical advice; check anything important with your clinician."** sits
+  at the top of the conversation behind a "!" badge, as it does in Chat.
+- **Check-in:** the coach opens with one short line, by name ("Ready to move today, Maya?"), then confirms
+  today's time and says where it came from: "Your plan has 30 min for today. Keep as is, or try something
+  different?" (or "You changed today's block on your calendar to 10 min. …"). *Keep 30 min* keeps it; *Pick a different time* opens the time bubbles (*Off*, 0, 5, 10, 30, 45+ min),
   and a new pick replaces today's time and its calendar block. Then where they'll exercise (**Home, Gym**,
   Office, Outside) and how they feel. *Gym* is hidden for someone who said they don't use one. *Off* makes
-  today a day off; *0 min* offers desk moves. A day off is a day off: Today says "Today is a day off, so
-  there's no target and nothing to log. Rest up; see you tomorrow." and stops, with no suggestion and no text box.
+  today a day off; *0 min* offers desk moves. A day off is a day off: Today says "Today is a day off, Maya.
+  Rest up; see you tomorrow." and stops, with no suggestion and no text box.
 - **Today ring:** a ring around the Today tab icon, always there once onboarded. It fills with today's MET-hours
   against today's target, closes with a green check when the target is reached, and on a day off is closed in
   yellow (#D1B806) with 🏖️ where the check would be.
@@ -164,13 +168,14 @@ Code: `src/screens/TodayScreen.tsx`, `src/state/today.ts`, `src/lib/moves.ts`, `
 
 ### Progress
 
-One tab for how activity adds up. Top to bottom:
+One tab for how activity adds up. **Your VO2 max** stays on top: the latest estimate, its monthly trend and
+what it means in METs. Under it a row of four buttons shows one page at a time, and the tab opens on
+*This week* every time:
 
-- **Your VO2 max:** the latest estimate, its monthly trend and what it means in METs.
 - **This week:** MET-hours done against the goal, the same legend and bars as the Today card, then two
   reward cards: **this week's trophy** (earned, or how much is left) with the trophy count, and the
   **streak** with the best run so far. The line under the heading says where the goal came from (guideline,
-  raised, or stepping stone).
+  raised, or stepping stone). The page ends with **How rewards work:** the streak and the trophy, in two lines.
 - **Day by day:** each day's target and workouts, with a green check on days with activity and a quiet circle
   otherwise. *Update my goals* sets each day to *Off* or 0, 5, 10, 30 or 45+ min and re-splits what's left.
   *Log a workout Fitbit missed* adds one by hand.
@@ -180,7 +185,7 @@ One tab for how activity adds up. Top to bottom:
   its **best streak**, and days with the app, then a calendar: a row per week, a **flame on each day the app
   was opened**, days in a row joined into one band so **past streaks** read at a glance, and a **trophy** at
   the end of each week that reached its goal (that row is gold). Days the app wasn't opened are plain dots.
-- **How rewards work:** the streak and the trophy, in two lines.
+  Before the first full week it says "Nothing here yet. Check back after your first full week."
 
 Code: `src/screens/ProgressScreen.tsx`, `src/components/Rewards.tsx`, `src/components/Vo2Card.tsx`,
 `src/lib/periods.ts`, `src/lib/rewards.ts`
@@ -188,16 +193,17 @@ Code: `src/screens/ProgressScreen.tsx`, `src/components/Rewards.tsx`, `src/compo
 ### Chat
 
 A chat for free-form questions (the old Coach tab), answered from scripts with the user's real numbers.
-The top of the conversation says the agent is a machine learning model and may make mistakes. It answers
+It opens with one of ten short greetings, by name, and four question chips under it. The notice on top
+reads "AI can make mistakes. It isn't medical advice; check anything important with your clinician." It answers
 VO2 max questions and keeps the guardrail for pain or dizziness. Tap a message you sent to edit it
 (*Cancel* / *Save*); saving asks again and replaces the reply. Old `#coach` links open Chat.
 
 **Feedback from the user's clinician comes in here.** There's no clinician mode in the app; after a visit,
 the user tells the agent what the clinician said:
 
-- **Guided:** the *Add feedback from my clinician* chip (always among the starters, and the button at the
-  bottom of Summary) makes the agent ask "What did your clinician say?" The next message is saved as a note;
-  "never mind" saves nothing.
+- **Guided:** *Add feedback from my clinician* (typed, or the button at the bottom of Summary) makes the
+  agent ask "What did your clinician say?" The next message is saved as a note; "never mind" saves nothing.
+  *(Dec 7, 2026: its chip among the starters is hidden for now, with the other clinician buttons.)*
 - **Direct:** a message that reports advice ("My doctor said to keep it moderate for now", "Dr. Lee's
   advice: walk every day") is saved straight away. Questions ("What did my clinician suggest?") are answered,
   not saved.
@@ -260,13 +266,14 @@ below them. Typed answers are read into the same choices (`src/lib/freeText.ts`)
 place is kept as a note the agent remembers (shown in Preferences), and an activity outside the list keeps
 the user's name for it and counts at the bottom of the effort band Fitbit measured.
 
-**Demo controls** (right side on desktop): switch persona (from the team's persona sheet: *Maya* getting started → goal cut,
+**Demo controls** (right side on desktop): switch demo user (*Fresh start*, the default: a new user at the
+welcome page; and five from the team's persona sheet, who skip onboarding: *Maya* getting started → goal cut,
 *Alex* short windows, *Jordan* two long days → goal raised on Sunday, *Sam* rotating shifts, *Priya* trains
-regularly → goal raise; plus *Fresh start*), pretend it's a different day, restart today's check-in, simulate a Fitbit
+regularly → goal raise). With the backend each demo user has a Memory of their own, so switching away and
+back finds a named user's chat and settings as they were; *Fresh start* starts over each time. Also: pretend it's a different day, restart today's check-in, simulate a Fitbit
 sync, **simulate a calendar edit** (the user shortens today's exercise block on their calendar: 45 → 30 →
 10 → 5 min; the check-in restarts and names the calendar as the source), **show the how-to video example** (30 min at the gym → a pick with a video → *Show me how*),
-**tell Chat what the clinician said** (sends a sample message: blood pressure, keep it moderate, add two
-strength days), jump to Progress or Summary, reset, and show the backend: the **verifier's checks** on the current suggestion and the prompt the
+jump to Progress or Summary, reset (every demo user, back to *Fresh start*), and show the backend: the **verifier's checks** on the current suggestion and the prompt the
 agent would receive.
 
 ## Changes on Oct 28, 2026
@@ -300,6 +307,9 @@ numbers because a clinician has minutes, not a dashboard's worth of time, during
 visible to the user because they're about the user, and the user should know what the agent is using.
 
 ### 2. "Coach" is now "Chat", with a machine-learning notice
+
+*Shortened on Dec 7, 2026: the notice now reads "AI can make mistakes. It isn't medical advice; check
+anything important with your clinician.", behind a "!" badge.*
 
 **What changed:** The tab is renamed Chat (old `#coach` links still open it). The top of every
 conversation, on Chat and on Today, says: "This agent is a machine learning model and may make mistakes.
@@ -589,9 +599,8 @@ Code: `src/lib/plan.ts` (`DaySource`, `shorterSlot`, `applyCalendarEdit`), `src/
 
 **Instruction:** Ask for the user's preferences and availability each day.
 
-- The time isn't asked from scratch. The coach confirms the time the user already gave and names its source,
-  phrased to invite more: "Your weekly plan has 30 min for today. Keep it, or do you want to exercise more or
-  less?" *Keep 30 min* keeps it. *Pick a different time* opens the time list (*Off*, or 0, 5, 10, 30 or 45+ min); a different pick
+- The time isn't asked from scratch. The coach confirms the time the user already gave and names its source:
+  "Your plan has 30 min for today. Keep as is, or try something different?" *Keep 30 min* keeps it. *Pick a different time* opens the time list (*Off*, or 0, 5, 10, 30 or 45+ min); a different pick
   replaces today's time and its calendar block, and the coach says the new target. Typed minutes ("25 min")
   count for today's suggestion only.
 - Then two quick questions, each answered with one tap: where they'll exercise (indoors, private; indoors, with others, which includes the gym; or outside),
@@ -795,7 +804,7 @@ later decision changes an earlier one, the earlier row says so instead of being 
 | Oct 28, 2026 | All | **Rebrand around VO2 max.** The welcome screen, Progress and the Today card lead with VO2 max (Fitbit's estimate and its monthly trend). MET-hours stay the weekly unit, explained as the training that raises VO2 max; 1 MET = 3.5 mL/kg/min ties the two. | VO2 max is better known than MET-hours. It's not the same thing, though: MET-hours measure the work, VO2 max is fitness, so the app never equates them. |
 | Oct 28, 2026 | Today, Progress, Showcase | **Rewards simplified:** a sign-in streak (flame) and a trophy for each week that reaches its goal. Bronze, silver and gold daily medals are gone. A missed day quietly resets the streak; no message mentions it. *Month by month* shows flame bands for past streaks and a trophy per goal week. | Fewer reward types are easier to read. Rewards should only add up; pointing out a miss feels like a penalty. |
 | Oct 28, 2026 | Clinician | *(Replaced Nov 2, below.)* The clinician reviews a **summary** and leaves **optional notes for the agent**; the goal template is gone. The user decides on goals after talking with the clinician. | The user owns their goals. The clinician's input still shapes what the agent says, as context. |
-| Oct 28, 2026 | Chat | The Coach tab is renamed **Chat**. The top of every conversation (Chat and Today) says the agent is a machine learning model and may make mistakes. | Clearer name; users should know they're talking to a model that can be wrong. |
+| Oct 28, 2026 | Chat | The Coach tab is renamed **Chat**. The top of every conversation (Chat and Today) says the agent is a machine learning model and may make mistakes. (The wording was shortened on Dec 7, 2026: see *Short openers*, below.) | Clearer name; users should know they're talking to a model that can be wrong. |
 | Oct 28, 2026 | Today, onboarding | **Gym** is a place option. Onboarding asks for equipment at home, then at the gym (onboarding part changed Nov 19, 2026: equipment is no longer asked), by photo, typed list or chips. Suggestions only use equipment where the user is, and strength or interval picks list a circuit built from it. | Equipment-aware plans, like Volt Athletics: a pick the user can't do with what's there is a wasted decision. |
 | Oct 28, 2026 | Today | *Show me how* shares a short how-to video in the conversation, one move at a time. | Some picks (a spin bike, a goblet squat, the salsa basic step) are easier to start once you've seen them done. |
 | Oct 28, 2026 | Onboarding | In the demo, *Upload a photo* loads a built-in sample photo for that place. The agent analyzes it (scan, then labeled boxes), reports what it found and what it left out, and asks if it got it right. The user replies in a text box ("no kettlebell, but I have a jump rope"); the agent updates the list and says what changed. | Works the same in every demo, with no camera or upload. The boxes and the report show what the analysis would do; a typed reply lets people correct it the way they'd say it. |
@@ -823,7 +832,7 @@ later decision changes an earlier one, the earlier row says so instead of being 
 | Nov 2, 2026 | Chat | Clinician feedback is entered in **Chat**: the *Add feedback from my clinician* chip (and Summary's button) makes the agent ask; "My doctor said…" is saved directly; questions about the clinician are answered, not saved; "never mind" cancels. | Requested. One place to talk to the agent; the guided prompt helps people unsure how to phrase it. |
 | Nov 2, 2026 | Chat, Today | Saved feedback is agent context. Only **cautious** effects are automatic: "moderate" / blood pressure / heart keeps picks under 6 MET, strength advice favors strength picks (with an offer to add strength to the list). The agent repeats what it saved and says what it will do; it never changes the goal. | The note is the user's paraphrase of medical advice. Making picks gentler is safe even if it's misread; changing the goal isn't, so that stays with the user. |
 | Nov 2, 2026 | Summary, Preferences | Saved feedback is a **list of notes**, shown with dates on Summary and in Preferences, each removable; removing one undoes its effect. Older saves keep their single note as the first entry. | The user should always see, and be able to undo, what the agent is acting on. |
-| Nov 8, 2026 | Today, Progress | The check-in confirms today's time instead of asking for it, names where it came from (the weekly plan, or the user's edit to that day's calendar block) and asks "Keep it, or do you want to exercise more or less?". *Keep 30 min* keeps it; *Pick a different time* opens the time list, and a new pick replaces the day's time and its calendar block. The buttons name the planned time rather than saying Yes/No, which read as ambiguous. Each day's time is an exercise block on the user's own calendar; empty calendar space never counts as free time. | Proposal feedback: the user already gave their time in the weekly session, so asking again is redundant. Naming the source builds trust, and the question nudges toward more exercise. One calendar lets users see exercise next to everything else. |
+| Nov 8, 2026 | Today, Progress | The check-in confirms today's time instead of asking for it, names where it came from (the weekly plan, or the user's edit to that day's calendar block) and asks "Keep it, or do you want to exercise more or less?" (since Dec 7, 2026: "Keep as is, or try something different?"; see *Short openers*, below). *Keep 30 min* keeps it; *Pick a different time* opens the time list, and a new pick replaces the day's time and its calendar block. The buttons name the planned time rather than saying Yes/No, which read as ambiguous. Each day's time is an exercise block on the user's own calendar; empty calendar space never counts as free time. | Proposal feedback: the user already gave their time in the weekly session, so asking again is redundant. Naming the source builds trust, and the question nudges toward more exercise. One calendar lets users see exercise next to everything else. |
 | Nov 19, 2026 | Onboarding, Today | Onboarding is three pages: Fitbit, the health question and the first week's plan. The observing week, the confirm page, the liked-activities page and the equipment pages are gone. Every activity can be suggested; liked ones rank higher, and an accepted suggestion becomes a like. Equipment doesn't limit suggestions until it's set in Preferences. | Requested: get to the first suggestion fast, and learn preferences from what users do with suggestions rather than asking up front. A week of waiting and a ranked list are a lot to ask before the app has helped. |
 | Nov 21, 2026 | Today, Preferences | **Gym is always a check-in option.** The *I use a gym* switch is gone from Preferences, and a gym with no equipment listed is treated as a typical one (treadmill, stationary bike, elliptical, dumbbells, weight machines). Older saves and personas that said "no gym" are read the same way. | Requested. People use hotel, work or friends' gyms, so "no gym" shouldn't remove the option. |
 | Nov 21, 2026 | All | **Summary and Settings are hidden** (Settings came back the same day as its own screen, see the next row) from the tab bar until they're polished. Old links open Today; nothing else in the app points to them; Chat says saved clinician notes are in Preferences. One list, `HIDDEN_SCREENS`, brings them back. | Requested: they aren't ready for testers, and a half-finished tab distracts from Today. |
@@ -831,8 +840,15 @@ later decision changes an earlier one, the earlier row says so instead of being 
 | Dec 5, 2026 | Tab bar | **A progress ring on the Today icon instead of the red dot.** The ring fills with today's MET-hours against today's target (the same numbers as Today's bar), closes with a green check when the target is reached, and isn't shown on a day off (changed the same day: see the next row). | Requested: a red dot at every first log-in of the day felt stressful. The ring shows progress without flagging an unfinished day, like the recap, which never mentions a missed goal. |
 | Dec 5, 2026 | Tab bar, Today | **The Today ring is always there.** On a day with no target left it shows the faint track alone, or closes with a check if a workout was done anyway. (Days off: see *A day off is a day off*, below.) After an urgent message on Today ("chest pain when I run") the pick on screen is taken away and vigorous suggestions are turned off, as after *Something hurts*. Today answers "how long do I need today?" with the minutes of the pick on screen, and the chips under a new option say which activity they're about ("Why not tai chi, qi gong?"). | Found in testing: the ring vanished on 11 of the 42 persona-days (every day off), which looked like a bug. A "Let's start" button under "talk to a clinician before you exercise again" contradicted the reply. The reason chips read as being about the new pick. |
 | Dec 5, 2026 | Today, Progress, targets | **A day's target stays within its planned time.** A day can hold at most its minutes at 6 MET (where vigorous starts): 10 min → 1.0, 30 min → 3.0 MET-hours; a 45+ min day has no limit. What a day can't hold goes to the days with room; what no day can hold is shown as not fitting in the plan (Today's opener and Progress). Both copies of the calculation (src/lib/plan.ts, backend/app/calculator.py) changed, with two new shared examples. | Requested after testing: Maya's opener said "Today's target is 2.3" next to "Your weekly plan has 10 min for today", which no activity can meet. The goal itself doesn't drop; the user is told the plan is short of it. |
-| Dec 5, 2026 | Today, tab bar | **A day off is a day off.** Today says "Today is a day off, so there's no target and nothing to log. Rest up; see you tomorrow." and stops there: no suggestion, no text box, and the demo's Fitbit sync logs nothing. *Off* at the time question ends the same way. The Today ring is closed in yellow (#D1B806) with 🏖️ where the check would be. | Requested: no suggestions on a day off, so nothing can be logged, and a ring that says so at a glance. |
+| Dec 5, 2026 | Today, tab bar | **A day off is a day off.** Today says "Today is a day off, so there's no target and nothing to log. Rest up; see you tomorrow." (since Dec 7, 2026: "Today is a day off, Maya. Rest up; see you tomorrow."; see *Short openers*, below) and stops there: no suggestion, no text box, and the demo's Fitbit sync logs nothing. *Off* at the time question ends the same way. The Today ring is closed in yellow (#D1B806) with 🏖️ where the check would be. | Requested: no suggestions on a day off, so nothing can be logged, and a ring that says so at a glance. |
 | Dec 5, 2026 | Suggestions from the table | **"Can't access it" leaves out every row starting with the same word, at that place.** On swimming laps, every "Swimming, …" row goes; water walking and water aerobics stay. Access marked "no" in the older activity library (e.g. Sam's swimming) is sent as that activity's Compendium codes, so it isn't lost. New request field `no_access_codes`; the backend works out the words (activities.main_word). | Before, only the one row was left out and older "no access" didn't reach the table at all. The first word is simple and catches the other variants; whole categories would be too broad (no pool shouldn't rule out kayaking). |
+| Dec 7, 2026 | Demo users, onboarding | **The demo opens as *Fresh start*, and a named demo user skips onboarding.** *Fresh start* is the default and begins at the welcome page, every time it is picked. Maya, Alex, Jordan, Sam and Priya go straight to Today. Connecting Fitbit in onboarding can be skipped (*Skip for now*) and done later in Preferences. With the backend, a state saved before this change is left where it is and not shown. | A visitor should meet the app as a new user does; a named demo user is there to show a week already under way. |
+| Dec 7, 2026 | Demo users, Memory | **Each demo user has a Memory of their own.** With the backend, a demo user's chat, settings and numbers are kept under the user id plus the demo user's id (`demo.maya`); which one is on screen is kept under the base user. Switching back to a named demo user finds everything as it was. *Reset demo* clears all of them. Without the backend, switching clears Chat. No change to the tables. | Before, every demo user wrote into the same Memory, so one user's chat showed up under the next. |
+| Dec 7, 2026 | Today, Chat | **Short openers.** Today opens with one of ten one-line questions, by name, followed by today's planned time; a restart brings a different one, and the day's conversation keeps the one it has. A trophy week and a day off have their own fixed line. Chat opens with one of ten short greetings. The AI notice is one sentence with a "!" badge. | The old openers were long and repeated the numbers the card above already shows. |
+| Dec 7, 2026 | Chat, demo controls | **Clinician buttons are hidden for now.** The *Tell Chat what the clinician said* demo button and the two clinician chips in Chat are gone; the code and the typed "My doctor said…" stay. | The team is not showing this part yet. |
+| Dec 7, 2026 | Preferences, sheets | **An open sheet no longer moves the page.** The phone frame can't be scrolled, by hand or by code. | Focusing a sheet while it slid up scrolled the whole frame once Today's conversation was long, and it stayed there after closing. |
+| Dec 7, 2026 | Progress | **One page at a time:** *This week*, *Day by day*, *Last week*, *Month by month*, with the VO2 max card above the buttons and *How rewards work* at the end of *This week*. | The page had grown too long to scroll. |
+| Dec 7, 2026 | Chat | **Confirming changes: bold, and pick which to save.** In "I can save this for you: …" what would change is in bold. With two changes or more, *Edit* lists them with checkboxes; *Save selected* saves only the picked ones and leaves "Save: …" in the conversation; a typed yes while the list is open does the same. | A user who asked for three changes could only take all or none. |
 
 Still open:
 

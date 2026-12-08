@@ -24,6 +24,14 @@ export interface OnboardingView {
   prefs?: CategoryPrefs;
 }
 
+/** Chat keeps two things on its own page (screens/ChatScreen.tsx): an image of Chat can show them. */
+export interface ChatView {
+  /** What is typed in the message box, not sent yet */
+  input?: string;
+  /** The list "Edit" opens under "Save it?": which changes are picked, by position */
+  picking?: boolean[];
+}
+
 /** What an image shows beyond the app's state. */
 export interface DemoView {
   /** A button shown as being tapped: its text, or its accessible name */
@@ -34,6 +42,7 @@ export interface DemoView {
    */
   focus?: string;
   onboarding?: OnboardingView;
+  chat?: ChatView;
 }
 
 /** One image of the phone. */

@@ -10,6 +10,7 @@ import { answerTyped, openConfirmation, saidText } from "../services/chatChanges
 import { answerToOffer, openSyncOffer, type OpenSyncOffer } from "../services/chatCharts";
 import { STARTER_SUGGESTIONS } from "../services/mockResponses";
 import { newId, useFitbitSync, useStore } from "../state/store";
+import { useDemoView } from "../demo/frame";
 import { clinicianTurnKind } from "../services/clinicianChat";
 import type { ChatMessage } from "../state/types";
 
@@ -28,21 +29,28 @@ let lastGreeting: number | null = null;
  * And a reply can show the user's own data as one of four fixed charts, kept with the message
  * (services/chatCharts.ts). When the day they asked about has no workouts, the agent offers to
  * get the latest from their Fitbit: on a yes the app syncs, as on Today, and asks again.
+ *
+ * In a demo flow the greeting is always the first one, and what is typed in the box and the list
+ * "Edit" opens come from the flow's image (demo/types.ts, ChatView).
  */
 export function ChatScreen() {
   const { state, dispatch, ctx, session } = useStore();
   const agent = useMemo(() => agentFor(session), [session]);
-  const [input, setInput] = useState("");
+  /** A demo flow's image; outside a demo there is none. */
+  const shown = useDemoView();
+  const inDemo = shown !== null;
+  const [ownInput, setInput] = useState("");
+  const input = shown?.chat?.input ?? ownInput;
   const [busy, setBusy] = useState(false);
   const [selected, setSelected] = useState<string | null>(null);
   const scroller = useRef<HTMLDivElement>(null);
   /** What the Sync Fitbit button on Today does. */
   const syncFitbit = useFitbitSync();
 
-  const [hello] = useState(() => pickIndex(CHAT_GREETINGS.length, Math.random(), (i) => i === lastGreeting));
+  const [hello] = useState(() => (inDemo ? 0 : pickIndex(CHAT_GREETINGS.length, Math.random(), (i) => i === lastGreeting)));
   useEffect(() => {
-    lastGreeting = hello;
-  }, [hello]);
+    if (!inDemo) lastGreeting = hello;
+  }, [hello, inDemo]);
   const greeting: ChatMessage = {
     id: "greeting",
     role: "agent",
@@ -54,7 +62,8 @@ export function ChatScreen() {
   /** The agent's question "Save it?" that is still waiting for the user's yes or no. */
   const toConfirm = busy ? undefined : openConfirmation(state.chat);
   /** The list "Edit" opened under that question: which message it belongs to and what is picked. */
-  const [picking, setPicking] = useState<{ id: string; checked: boolean[] } | null>(null);
+  const [ownPicking, setPicking] = useState<{ id: string; checked: boolean[] } | null>(null);
+  const picking = shown?.chat?.picking && toConfirm ? { id: toConfirm.id, checked: shown.chat.picking } : ownPicking;
   const pickedFor = (id: string) => (picking?.id === id ? picking.checked : null);
   /** `only`: "Save selected", the positions of the changes the user left picked. */
   const answerChanges = (id: string, answer: "yes" | "no", text: string, only?: number[]) => {

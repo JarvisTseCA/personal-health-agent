@@ -3,9 +3,10 @@
  */
 import type { DemoPage } from "./pages";
 import type { FlowScript } from "./reel";
+import { ONBOARDING_FLOWS } from "./flows/onboarding";
 import { TODAY_FLOWS } from "./flows/today";
 
-export const FLOWS: FlowScript[] = [...TODAY_FLOWS];
+export const FLOWS: FlowScript[] = [...ONBOARDING_FLOWS, ...TODAY_FLOWS];
 
 /** The flows listed beside a page. */
 export function flowsFor(page: DemoPage): FlowScript[] {

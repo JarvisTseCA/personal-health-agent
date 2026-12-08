@@ -6,8 +6,23 @@
  * (demo/reel.ts). Nothing in a flow is asked of the backend, Jev, ChatGPT or a Fitbit, so the
  * same flow shows the same images every time.
  */
+import type { CategoryPrefs } from "../lib/categories";
 import type { AppState, Screen } from "../state/types";
 import type { DemoPage } from "./pages";
+
+/**
+ * Onboarding keeps what the user fills in on its own pages until the last one (screens/Onboarding.tsx),
+ * so an image of onboarding says which page is open and what has been filled in so far.
+ */
+export interface OnboardingView {
+  step: "welcome" | "name" | "fitbit" | "health" | "likes";
+  name?: string;
+  connected?: boolean;
+  /** The text in "Anything we should know?" */
+  about?: string;
+  health?: "none" | "skip";
+  prefs?: CategoryPrefs;
+}
 
 /** What an image shows beyond the app's state. */
 export interface DemoView {
@@ -18,6 +33,7 @@ export interface DemoView {
    * that text in it, or a CSS selector inside the phone. Missing: the page scrolls as it does by itself.
    */
   focus?: string;
+  onboarding?: OnboardingView;
 }
 
 /** One image of the phone. */

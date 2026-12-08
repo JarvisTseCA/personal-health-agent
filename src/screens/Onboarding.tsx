@@ -14,6 +14,9 @@
  * steer away from it).
  *
  * Every page after the welcome has Back, which returns to the page the user came from.
+ *
+ * In a demo flow the page and what is filled in come from the flow's image (demo/types.ts,
+ * OnboardingView), and nothing is asked of the backend.
  */
 import { useEffect, useState } from "react";
 import { BackIcon, WatchIcon } from "../components/Icons";
@@ -23,25 +26,36 @@ import { withPref, type CategoryPrefs } from "../lib/categories";
 import { cleanName, NAME_MAX } from "../lib/userName";
 import { DEFAULT_PROFILE, pullFitbit, useStore } from "../state/store";
 import { connectFitbit, fitbitStatus } from "../services/fitbit";
+import { useDemoView } from "../demo/frame";
 
 type Step = "welcome" | "name" | "fitbit" | "health" | "likes";
 const ORDER: Step[] = ["name", "fitbit", "health", "likes"];
 
 export function Onboarding({ onDone }: { onDone: () => void }) {
   const { state, dispatch } = useStore();
-  const [step, setStep] = useState<Step>("welcome");
+  /** A demo flow's image of onboarding; outside a demo there is none, and the page shows what the user did. */
+  const view = useDemoView();
+  const inDemo = view !== null;
+  const shown = view?.onboarding;
+  const [ownStep, setStep] = useState<Step>("welcome");
+  const step = shown?.step ?? ownStep;
   /** What the user wants to be called. Empty: they skipped it. */
-  const [name, setName] = useState(state.profile.name);
-  const [health, setHealth] = useState<null | "none" | "skip">(null);
+  const [ownName, setName] = useState(state.profile.name);
+  const name = shown ? shown.name ?? "" : ownName;
+  const [ownHealth, setHealth] = useState<null | "none" | "skip">(null);
+  const health = shown ? shown.health ?? null : ownHealth;
   /** The large "anything we should know?" box */
-  const [about, setAbout] = useState("");
-  const [connected, setConnected] = useState(false);
+  const [ownAbout, setAbout] = useState("");
+  const about = shown ? shown.about ?? "" : ownAbout;
+  const [ownConnected, setConnected] = useState(false);
+  const connected = shown ? !!shown.connected : ownConnected;
   const [connecting, setConnecting] = useState(false);
   /** The backend can connect a real Fitbit (a Google OAuth client is set up); otherwise Connect is simulated */
   const [real, setReal] = useState(false);
   const [connectFailed, setConnectFailed] = useState(false);
-  useEffect(() => { fitbitStatus().then((s) => setReal(!!s?.configured)); }, []);
-  const [prefs, setPrefs] = useState<CategoryPrefs>({});
+  useEffect(() => { if (!inDemo) fitbitStatus().then((s) => setReal(!!s?.configured)); }, [inDemo]);
+  const [ownPrefs, setPrefs] = useState<CategoryPrefs>({});
+  const prefs = shown ? shown.prefs ?? {} : ownPrefs;
 
   /** Pages visited, so Back returns to the one the user came from */
   const [trail, setTrail] = useState<Step[]>([]);
@@ -103,7 +117,7 @@ export function Onboarding({ onDone }: { onDone: () => void }) {
     <div className="onb">
       {step !== "welcome" && (
         <div className="onb-top">
-          <button className="onb-back" onClick={back} disabled={trail.length === 0}><BackIcon />Back</button>
+          <button className="onb-back" onClick={back} disabled={trail.length === 0 && !inDemo}><BackIcon />Back</button>
           <div className="onb-progress" aria-label={`Step ${idx + 1} of ${ORDER.length}`}>
             {ORDER.map((s, i) => <span key={s} className={i <= idx ? "on" : ""} />)}
           </div>

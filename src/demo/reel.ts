@@ -114,10 +114,10 @@ export class Reel {
   }
 
   /** A new step of the chart, with the phone as it is now as its first image. */
-  step(label: string, shot: Shot = {}): this {
+  step(label: string, shot: Shot = {}, view: DemoView = {}): this {
     this.frames = [];
     this.steps.push({ label, frames: this.frames });
-    return this.shot(shot);
+    return this.shot(shot, view);
   }
 
   /** One more image of the phone as it is now. */

@@ -1063,16 +1063,42 @@ function basedOnParts(state: AppState): string[] {
   return [...new Set(parts)];
 }
 
+/** "a", "a and b", "a, b and c" */
+function listOf(items: string[]): string {
+  return items.length < 2 ? (items[0] ?? "") : `${items.slice(0, -1).join(", ")} and ${items.at(-1)}`;
+}
+
+/**
+ * What the pick's minutes earn, in the card's own numbers: "30 min earns 1.8 of today's 1.9
+ * MET-hours". Covering the target, with no target left, or light activity each get their own wording.
+ */
+function earnsClause(state: AppState): string {
+  const lead = state.today.current!.lead;
+  const target = buildAgentContext(state).todayTarget;
+  const min = `${lead.durationMin} min`;
+  if (!countsTowardGoal(getVariant(lead.variantId).variant.met)) return `${min} of light activity gets you moving but adds no MET-hours yet`;
+  if (target <= 0) return `${min} earns ${fmt(lead.credit)} MET-hours toward this week's goal`;
+  if (lead.credit >= target) return `${min} earns ${fmt(lead.credit)} MET-hours, covering today's ${fmt(target)}`;
+  return `${min} earns ${fmt(lead.credit)} of today's ${fmt(target)} MET-hours`;
+}
+
 /**
  * "Based on …" under the backend's pick: a fixed format filled in by code, from facts it already
  * has, so it is true by construction and there's nothing to wait for. null for the app's own picks.
+ *
+ * Template: "Based on [your N free minutes], [reason] and [reason], [M min earns X of today's Y MET-hours]."
+ * The time comes from the check-in, the two reasons from basedOnParts, and the numbers match the card.
  */
 export function basedOnLine(state: AppState): string | null {
   const c = state.today.current;
   if (!c || c.desk || c.pending || c.failed || c.source === "rules") return null;
-  const [a, b] = basedOnParts(state);
-  if (!a) return null;
-  return b ? `Based on ${a} and ${b}.` : `Based on ${a}.`;
+  const free = state.today.checkIn.minutes;
+  const items = [
+    ...(free ? [`your ${free} free minutes`] : []),
+    ...basedOnParts(state).slice(0, 2),
+  ];
+  if (!items.length) return null;
+  return `Based on ${listOf(items)}, ${earnsClause(state)}.`;
 }
 
 /**

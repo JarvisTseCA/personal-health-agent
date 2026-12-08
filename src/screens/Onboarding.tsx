@@ -1,8 +1,10 @@
 /**
  * Onboarding, short: the user's name, connect Fitbit, one health question, "Tell us what
  * you love doing". The weekly goal and plan come next, in the Today conversation (today.ts, "setup").
+ * Only the "Fresh start" demo user goes through it; the others are past it (store.tsx, "loadPersona").
  *
  * The name is optional. It is what Chat calls the user, and it can be changed in Settings.
+ * Connecting Fitbit can be skipped too: the switch is in Preferences, the gear on Today.
  *
  * "Tell us what you love doing" shows the activity table's categories: one tap
  * likes a category (👍), a second dislikes it (👎), a third clears it. It's
@@ -161,7 +163,7 @@ export function Onboarding({ onDone }: { onDone: () => void }) {
         <>
           <div className="grow">
             <h1>Connect your Fitbit</h1>
-            <p className="lead">I read your workouts to see how much each one counts.{real ? " You'll sign in with the Google account your Fitbit uses." : " In this demo the data is simulated."}</p>
+            <p className="lead">I read your workouts to see how much each one counts.{real ? " You'll sign in with the Google account your Fitbit uses." : " In this demo the data is simulated."} You can connect it later in Preferences.</p>
             <div className="device">
               <div className="device-icon"><WatchIcon /></div>
               <div style={{ flex: 1 }}>
@@ -178,7 +180,7 @@ export function Onboarding({ onDone }: { onDone: () => void }) {
           </div>
           {connectFailed && <p className="small muted" role="status">Fitbit wasn't connected. Try again, and finish the sign-in in the tab that opens.</p>}
           <div className="actions">
-            <button className="btn btn-primary btn-block" onClick={() => go("health")} disabled={!connected}>Continue</button>
+            <button className="btn btn-primary btn-block" onClick={() => go("health")}>{connected ? "Continue" : "Skip for now"}</button>
           </div>
         </>
       )}

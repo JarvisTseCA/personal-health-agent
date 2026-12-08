@@ -55,7 +55,7 @@ function sessionsOf(e: Example, n: number): Session[] {
 
 /** Today's target as the Today page gets it: from the app's state, through buildAgentContext. */
 function todayTarget(e: Example, n: number): number {
-  const state = { ...initialState(), goal: e.weekly_goal, plan: e.plan, todayIndex: e.today, sessions: sessionsOf(e, n) };
+  const state = { ...initialState("alex"), goal: e.weekly_goal, plan: e.plan, todayIndex: e.today, sessions: sessionsOf(e, n) };
   return buildAgentContext(state).todayTarget;
 }
 

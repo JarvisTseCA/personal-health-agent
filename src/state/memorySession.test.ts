@@ -136,7 +136,7 @@ function workedOut(memory: Memory, date: string): Numbers | null {
   const rows = [...memory.goals].sort((a, b) => a.week_start.localeCompare(b.week_start));
   const now = rows.find((r) => r.week_start === SUNDAY);
   if (!now || !(memory.other as OtherOfApp).app) return null;
-  const template = numbersLike(initialState(), SUNDAY);
+  const template = numbersLike(initialState("alex"), SUNDAY);
   const weeks: Numbers = {
     ...template,
     today: date,
@@ -145,7 +145,7 @@ function workedOut(memory: Memory, date: string): Numbers | null {
       .filter((r) => r.week_start < SUNDAY)
       .map((r) => ({ ...template.this_week, week_start: r.week_start, goal_met_hours: r.goal_met_hours ?? 0, plan: r.plan ?? [] })),
   };
-  const rebuilt = fromMemory(memory, weeks, initialState());
+  const rebuilt = fromMemory(memory, weeks, initialState("alex"));
   if (!rebuilt) return null;
   if (addDays(SUNDAY, rebuilt.state.todayIndex) !== date) throw new Error(`numbers asked for ${date}, but Memory's today is day ${rebuilt.state.todayIndex}`);
   return numbersLike(rebuilt.state, SUNDAY);
@@ -234,7 +234,7 @@ function testReduce(state: AppState, action: Action): AppState {
 
 /** A user who finished onboarding, as "Skip onboarding" leaves them. */
 function onboarded(): AppState {
-  const s = initialState();
+  const s = initialState("alex");
   return Today.startDay({ ...s, onboarded: true, profile: personaProfile(s) });
 }
 
@@ -243,7 +243,7 @@ async function open(saved: AppState | null = null, reduce: (state: AppState, act
   const show = vi.fn((s: AppState) => {
     shown.push(s);
   });
-  const opened = await openMemorySession({ reduce, show, initial: () => initialState(), saved: async () => saved });
+  const opened = await openMemorySession({ reduce, show, initial: () => initialState("alex"), saved: async () => saved });
   const last = () => shown.at(-1) ?? opened.state;
   const step = async (action: Action) => {
     opened.session.dispatch(action);
@@ -297,7 +297,7 @@ describe("running the app with the backend (memorySession)", () => {
     expect(replaced).toHaveLength(1);
     const seeded = replaced[0].memory;
     expect(replaced[0].date).toBe(TODAY);
-    expect(seeded.goals).toHaveLength(initialState().history.length + 1);
+    expect(seeded.goals).toHaveLength(initialState("alex").history.length + 1);
     expect(seeded.goals.at(-1)?.week_start).toBe(SUNDAY);
     expect((seeded.other as OtherOfApp).app?.personaId).toBe("alex");
 

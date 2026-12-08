@@ -54,13 +54,14 @@ describe("where the name comes from", () => {
     expect(s.profile.name).toBe("");
   });
 
-  it("before onboarding is done, picking a persona leaves the name for the user to type", () => {
+  it("picking a persona from onboarding skips it, under the persona's name", () => {
     const s = reducer(initialState(), { type: "loadPersona", personaId: "maya" });
-    expect(s.profile.name).toBe("");
+    expect(s.onboarded).toBe(true);
+    expect(s.profile.name).toBe("Maya");
   });
 
   it("the name set in Settings is the one kept", () => {
-    const s = reducer(initialState(), { type: "updateProfile", patch: { name: "Kate" } });
+    const s = reducer(initialState("alex"), { type: "updateProfile", patch: { name: "Kate" } });
     expect(s.profile.name).toBe("Kate");
   });
 

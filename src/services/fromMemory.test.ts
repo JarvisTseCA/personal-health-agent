@@ -22,7 +22,7 @@ function onboarded(id: string): AppState {
 }
 
 /** Memory and the numbers for a state, and the state read back from them. */
-function through(s: AppState, edit: (m: Memory) => void = () => undefined, base: AppState = initialState()) {
+function through(s: AppState, edit: (m: Memory) => void = () => undefined, base: AppState = initialState("alex")) {
   const m = toMemory(s, SUNDAY);
   edit(m);
   const back = fromMemory(m, numbersLike(s, SUNDAY), base)!;
@@ -49,7 +49,7 @@ describe("fromMemory: a new user", () => {
   it("gives null when Memory holds nothing under other.app", () => {
     const m = toMemory(onboarded("alex"), SUNDAY);
     delete (m.other as OtherOfApp).app;
-    expect(fromMemory(m, numbersLike(onboarded("alex"), SUNDAY), initialState())).toBeNull();
+    expect(fromMemory(m, numbersLike(onboarded("alex"), SUNDAY), initialState("alex"))).toBeNull();
   });
 });
 
@@ -114,7 +114,7 @@ describe("fromMemory: a history as long as the backend's", () => {
     }));
     const numbers = { ...base, past_weeks, streak: { current: 3, best: 200 }, trophies: 40 };
 
-    const back = fromMemory(toMemory(s, SUNDAY), numbers, initialState())!;
+    const back = fromMemory(toMemory(s, SUNDAY), numbers, initialState("alex"))!;
 
     expect(back.state.history).toHaveLength(26);
     expect(back.state.history.map((w) => w.goal)).toEqual(past_weeks.map((w) => w.goal_met_hours));
@@ -126,7 +126,7 @@ describe("fromMemory: a new week", () => {
   const saved: AppState = { ...s, recapHandled: true, today: { ...s.today, step: "wrap" } };
 
   it("starts today fresh and asks the recap again when Memory was saved the Monday before", () => {
-    const base = initialState();
+    const base = initialState("alex");
     const { back } = through(saved, (m) => { (m.other as OtherOfApp).app!.week = "2026-11-16"; }, base);
     expect(back.newWeek).toBe(true);
     expect(back.state.today).toBe(base.today);

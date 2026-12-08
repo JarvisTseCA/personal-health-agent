@@ -19,7 +19,7 @@ const user = (text: string): ChatMessage => ({ id: `u-${text}`, role: "user", te
 const reply = (text: string): ChatMessage => ({ id: `a-${text}`, role: "agent", text });
 
 function withNotes(...texts: string[]): AppState {
-  return { ...initialState(), clinician: { entries: texts.map((text, i) => ({ id: `cn${i}`, text, at: `2026-11-2${i}T09:30:00.000Z` })) } };
+  return { ...initialState("alex"), clinician: { entries: texts.map((text, i) => ({ id: `cn${i}`, text, at: `2026-11-2${i}T09:30:00.000Z` })) } };
 }
 
 const ctxOf = (state: AppState) => ({ state }) as AgentContext;

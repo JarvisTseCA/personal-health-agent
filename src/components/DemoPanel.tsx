@@ -43,7 +43,11 @@ export function DemoPanel({ go }: { go: (s: Screen) => void }) {
 
       <div className="group">
         <label htmlFor="persona">Scenario</label>
-        <select id="persona" value={state.personaId} onChange={(e) => dispatch({ type: "loadPersona", personaId: e.target.value })}>
+        <select id="persona" value={state.personaId} onChange={(e) => {
+          dispatch({ type: "loadPersona", personaId: e.target.value });
+          // Picked from onboarding: a demo user with a name skips it and lands on Today.
+          if (!state.onboarded) go("today");
+        }}>
           {PERSONAS.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
         </select>
         <p className="hint">{PERSONAS.find((p) => p.id === state.personaId)?.blurb}</p>

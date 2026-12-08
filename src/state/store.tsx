@@ -66,7 +66,8 @@ function personaState(personaId: string): Pick<AppState, "personaId" | "sessions
   };
 }
 
-export function initialState(personaId = "alex"): AppState {
+/** A new visitor starts as "Fresh start": a new user, at onboarding's welcome page. */
+export function initialState(personaId = "fresh"): AppState {
   const base: AppState = {
     version: 2,
     onboarded: false,
@@ -260,8 +261,11 @@ function reduce(state: AppState, action: Action): AppState {
       return Today.startDay({ ...next, onboarded: true, profile: personaProfile(next), weekSetup: true, weekPlanned: undefined });
     }
     case "loadPersona": {
+      // "Fresh start" is a new user every time it is picked: back to onboarding's welcome page.
+      if (action.personaId === "fresh") return { ...initialState("fresh"), suggestSource: state.suggestSource };
       const next = { ...state, ...personaState(action.personaId), syncCount: 0, painReports: 0, clinician: DEFAULT_CLINICIAN, recapHandled: false, weekSetup: undefined, weekPlanned: undefined, chat: closeOpenQuestions(state.chat) };
-      return Today.startDay(state.onboarded ? { ...next, profile: personaProfile(next) } : next);
+      // Every other demo user is past onboarding already, under their own name: straight to Today.
+      return Today.startDay({ ...next, onboarded: true, profile: personaProfile(next) });
     }
     case "confirmTime": return Today.confirmTime(state, action.keep);
     case "time": return Today.answerTime(state, action.label, action.minutes, action.slot);
@@ -397,6 +401,8 @@ function migrateSaved(saved: unknown): AppState | null {
   // Older saves (version 1, guideline minutes) don't fit the new model; start fresh.
   if (!saved || (saved as AppState).version !== 2) return null;
   const s = saved as AppState;
+  // A save that never got past onboarding has nothing to keep: the visitor starts as "Fresh start".
+  if (!s.onboarded) return null;
   // Plans saved as Short/Medium/Long become 10/30/45 min.
   const plans = { plan: migratePlan(s.plan), history: (s.history ?? []).map((w) => ({ ...w, plan: migratePlan(w.plan) })) };
   // Saves from before VO2 max and clinician notes: fill those in from the persona.
@@ -412,7 +418,7 @@ function migrateSaved(saved: unknown): AppState | null {
   // Saves from before the three places: Home → Indoors, private; Gym and Office → Indoors, with others.
   const checkIn = { ...s.today?.checkIn, place: migratePlace(s.today?.checkIn?.place) };
   const today = { ...s.today, checkIn, entries: (s.today?.entries ?? []).filter((e) => (e.role as string) !== "medal") };
-  let loaded: AppState = { ...initialState(), ...s, ...plans, ...extra, today, overlay: null, toast: null };
+  let loaded: AppState = { ...initialState(s.personaId ?? "alex"), ...s, ...plans, ...extra, today, overlay: null, toast: null };
   // Opening the app puts today on record as opened: the streak counts only the days on record.
   loaded = { ...loaded, signIns: Today.openedToday(loaded) };
   // A save still sitting on the old opener ("How much time do you have today?") on a planned day:

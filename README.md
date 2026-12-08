@@ -64,7 +64,7 @@ to Preferences for saved clinician notes. The code stays; remove a screen from `
 **Tell us what you love doing** (onboarding and Settings, `src/components/CategoryChips.tsx`). One chip per
 category of the activity table: Bicycling, Conditioning Exercise, Dancing, Running, Sports, Walking, Water
 Activities, Winter Activities and Video Games (the table's major headings that hold recommended exercise).
-Tap once for 👍 like (the chip turns green), twice for 👎 dislike (rose), a third time to clear. The 👍 / 👎 sits in a badge on the chip's corner, so chips never change size or move.
+Tap once for like (the chip turns green), twice for dislike (rose), a third time to clear. A line thumbs-up or thumbs-down, green or rose, sits in a badge on the chip's corner, so chips never change size or move.
 A disliked category is never suggested
 (the ranker filters it, the verifier checks it, the coach is told); a liked one ranks higher and the card says
 "You like walking". An activity's category comes from its Compendium code (`src/lib/categories.ts`), so
@@ -93,7 +93,7 @@ Code: `src/components/Vo2Card.tsx`, `src/services/context.ts` (`vo2Of`), `src/se
 ### Onboarding (runs once)
 
 **Four pages**: connect Fitbit, tell the agent anything it should know about your health, *Tell us what you
-love doing* (optional: 👍 / 👎 on the activity table's categories, see above), and plan the first week (every
+love doing* (optional: like or dislike the activity table's categories, see above), and plan the first week (every
 day starts at 10 min). Every page has *Back*. Connecting Fitbit can wait: *Skip for now* goes on without it,
 and it can be connected later in Preferences.
 
@@ -145,7 +145,7 @@ The daily loop, and the screen the app opens on.
   Rest up; see you tomorrow." and stops, with no suggestion and no text box.
 - **Today ring:** a ring around the Today tab icon, always there once onboarded. It fills with today's MET-hours
   against today's target, closes with a green check when the target is reached, and on a day off is closed in
-  yellow (#D1B806) with 🏖️ where the check would be.
+  yellow (#D1B806) with a line beach umbrella, in deep gold, where the check would be.
 - **Edit an answer:** tap any answer you sent for its time and a pencil, which goes back to that question.
 - **Suggestion:** one pick, three buttons: *Let's start*, *Remind me later* (the agent asks when) and
   *Give me another option*. The pick only uses equipment that's where the user is today ("Uses the
@@ -169,24 +169,26 @@ Code: `src/screens/TodayScreen.tsx`, `src/state/today.ts`, `src/lib/moves.ts`, `
 
 ### Progress
 
-One tab for how activity adds up. **Your VO2 max** stays on top: the latest estimate, its monthly trend and
-what it means in METs. Under it a row of four buttons shows one page at a time, and the tab opens on
-*This week* every time:
+One tab for how activity adds up. **Your VO2 max** stays on top: the latest estimate and a chart of the
+monthly estimates, each month's value on its point. Under it a *Week | Month* switch shows one view at a time, and the tab opens on
+*Week*, at this week, every time. In both views ‹ and › step to an earlier or later week or month; there is
+nothing later than now, and nothing earlier than the first week on record.
 
-- **This week:** MET-hours done against the goal, the same legend and bars as the Today card, then two
-  reward cards: **this week's trophy** (earned, or how much is left) with the trophy count, and the
-  **streak** with the best run so far. The line under the heading says where the goal came from (guideline,
-  raised, or stepping stone). The page ends with **How rewards work:** the streak and the trophy, in two lines.
-- **Day by day:** each day's target and workouts, with a green check on days with activity and a quiet circle
-  otherwise. *Update my goals* sets each day to *Off* or 0, 5, 10, 30 or 45+ min and re-splits what's left.
-  *Log a workout Fitbit missed* adds one by hand.
-- **Last week:** the recap: total, the trophy if earned, which days were active, a line of praise and the
-  activity with the most time. Below it, the goal offer: raise, lower or keep, or type your own goal.
-- **Month by month:** pick a month with the *Year* and *Month* dropdowns. The month shows its **trophies**,
-  its **best streak**, and days with the app, then a calendar: a row per week, a **flame on each day the app
-  was opened**, days in a row joined into one band so **past streaks** read at a glance, and a **trophy** at
-  the end of each week that reached its goal (that row is gold). Days the app wasn't opened are plain dots.
-  Before the first full week it says "Nothing here yet. Check back after your first full week."
+- **This week:** a card with the week's total against the goal (*5.3 of 10 MET-hours*), the same colors as
+  the Today card, and a **bar for each day** with its value above it (done so far, or planned for a coming day;
+  none on a day off). A tap on a day's bar shows that day's target and workouts; *Update my goals* sets each day to *Off*
+  or 0, 5, 10, 30 or 45+ min and re-splits what's left. Then two reward cards: **this week's trophy**
+  (earned, or how much is left) with the trophy count, and the **streak** with the best run so far. The line
+  under the heading says where the goal came from (guideline, raised, or stepping stone). *Log a workout
+  Fitbit missed* adds one by hand, and the page ends with **How rewards work:** the streak and the trophy.
+- **Last week and earlier** (one step back with ‹): the week's total and bars, then the recap: total, the trophy if
+  earned (a gold card), which days were active, a line of praise and the activity with the most time. Last
+  week also holds the goal offer: raise, lower or keep, or type your own goal.
+- **Month:** opens on the latest month. It shows the month's **trophies**, its **best streak**, and days with
+  the app, then a calendar: a row per week, a **flame on each day the app was opened**, days in a row joined
+  into one band so **past streaks** read at a glance, and a **trophy** at the end of each week that reached
+  its goal (that row is gold). Days the app wasn't opened are plain dots. Before the first full week it says
+  "Nothing here yet. Check back after your first full week."
 
 Code: `src/screens/ProgressScreen.tsx`, `src/components/Rewards.tsx`, `src/components/Vo2Card.tsx`,
 `src/lib/periods.ts`, `src/lib/rewards.ts`
@@ -277,25 +279,39 @@ sync, **simulate a calendar edit** (the user shortens today's exercise block on 
 jump to Progress or Summary, reset (every demo user, back to *Fresh start*), and show the backend: the **verifier's checks** on the current suggestion and the prompt the
 agent would receive.
 
-**The left side** (on desktop) follows the page the phone is on. Under the app's name it has two or three
-sentences on that page (the first steps, Today, Progress, Chat or Settings) and the page's **demo flows**,
-eighteen in all:
+**The left side** (on desktop) follows the page the phone is on. Its heading is the page's name (First
+steps, Today, Progress, Chat or Settings), with two or three sentences on that page under it, and then the
+page's **demo flows**, twenty-three in all. Each flow is a light purple tile, two to a row, in groups,
+each under a title with a small line icon (there is no "Demo flows" title):
 
-- *The first steps:* A new user's first visit · What a health condition changes
-- *Today:* A new user's first day · Check-in and suggestion · Sync Fitbit after a workout · An unplanned
-  workout from Fitbit · The calendar block changed · A new week begins · A day off
-- *Progress:* How a workout shows up here
-- *Chat:* Ask a question · Change settings in Chat · Chart: this week · Chart: the last four weeks ·
-  Chart: VO2 max · Table: recent workouts · A day without data
-- *Settings:* Change a setting, get a different suggestion
+- *First steps*, Getting started: A new user's first visit · What a health condition changes
+- *Today*, Check-in (before a workout): A new user's first day · Check-in and suggestion · The calendar
+  block changed · A new week begins · A day off. Fitbit sync (after one): Sync Fitbit after a workout · An
+  unplanned workout from Fitbit
+- *Progress*, Actions: How a workout shows up here · Log a workout Fitbit missed · Last week and next
+  week's goal · Earn this week's trophy. Views: Month by month · VO2 max and your training
+- *Chat*, Questions: Ask a question · Change settings in Chat · A day without data. Charts: Chart: this
+  week · Chart: the last four weeks · Chart: VO2 max · Table: recent workouts
+- *Settings*, Changes: Change a setting, get a different suggestion
 
-A flow is one line. Clicking it unfolds its steps as a chart and plays it on the phone from the first step
-to the last, about two seconds a step, with the current step lit in the chart. *Stop* holds the phone where
-it is and *Play* goes on from there; clicking a step shows that step. Three steps have more than one way on
-and list them under the step: the suggestion on Today (*Let's start*, *Remind me later*, *Give me another
-option*), "is this the workout?" after a Fitbit sync (*Yes*, *It was something else*) and "Save it?" in Chat
-(*Yes, save*, *Edit* and save one of the two, *No*). Playing takes the first; clicking another plays that
-short piece and stops, and *Play* then goes on along the main line.
+The left side is as tall as the phone: the list scrolls inside it and the small print stays at the bottom.
+
+Clicking a tile turns it dark, unfolds the flow's steps as a chart under its row and plays it on the phone
+from the first step to the last, with the current step lit in the chart. While it plays the tile shows a
+pause sign and clicking it stops the flow; once it stops or is over, a play sign, and clicking it plays on. It plays to one steady rhythm: each
+of the app's messages shows typing dots for about a second and then floats in, each answer floats in, and
+every beat is followed by a pause of about 1.2 seconds. An orange finger glides to each button it taps (0.8 s)
+and presses it with an orange ripple (0.4 s); in Chat it presses the message box and the question is typed in
+letter by letter before it taps Send. A number that changes counts to its new value in a green ring once it is
+in view; a part of the page the flow points at flashes a light green background twice and fades, and the flow
+stays on it about three seconds; going through the week, each day is marked about a second and a half (a
+second when a new week is set again); Chat's
+charts and the VO2 max line draw in; a new page fades in. *Stop* holds the phone where it is and *Play* goes
+on from there; clicking a step shows that step. Three steps have more than one way on and list them under the
+step: the suggestion on Today (*Let's start*, *Remind me later*, *Give me another option*), "is this the
+workout?" after a Fitbit sync (*Yes*, *It was something else*) and "Save it?" in Chat (*Yes, save*, *Edit*
+and save one of the two, *No*). Playing takes the first; clicking another plays that short piece and stops,
+and *Play* then goes on along the main line.
 
 Everything in a flow is written ahead: the same demo user, day of the week and replies every time. A flow
 asks nothing of the backend, Jev, ChatGPT or a Fitbit and saves nothing, with or without the backend. While
@@ -404,7 +420,7 @@ decision fatigue.
 (a flame) counts days in a row the user opened the app. The **trophy** is earned for each week that
 reaches its goal, and trophies are kept for good. Today shows the streak and what's left to this week's
 trophy; reaching the goal brings a trophy moment. Progress shows both, with the best streak so far.
-*Month by month* was redesigned to match: a flame on each day the app was opened, days in a row joined
+The *Month* view was redesigned to match: a flame on each day the app was opened, days in a row joined
 into one band so past streaks read at a glance, and a trophy (on a gold row) for each week that reached
 its goal. Days the app wasn't opened are plain dots.
 
@@ -567,7 +583,7 @@ flowchart TD
    4. *Work out:* Fitbit syncs the workout and the user confirms it if the app isn't sure. It's converted to
       MET-hours, progress updates, and if the user got partway to today's target the coach nudges them to keep
       going. The rest of the week's targets adjust.
-4. **Weekly review (end of week).** The *Last week* section of Progress shows last week's total and trophy,
+4. **Weekly review (end of week).** Last week on Progress (one step back in *Week*) shows last week's total and trophy,
    then offers to raise, lower or keep the goal. Planning the next week happens in the same tab.
 
 The Summary tab sits outside these loops. The user can show it at a visit; afterwards they tell the agent in
@@ -581,7 +597,7 @@ Fitbit, anything the coach should know about their health, and the first week's 
 - Four pages after the welcome: *Connect your Fitbit*, *Anything we should know?*, *Tell us what you love
   doing* and *Plan this week*. Every page has *Back* at the top, which returns to the page the user came from.
 - *Tell us what you love doing* (added back Nov 21, 2026) shows the activity table's categories: tap once to
-  like (👍), twice to dislike (👎), a third time to clear. It can be skipped, and changed later on Settings.
+  like (thumbs-up), twice to dislike (thumbs-down), a third time to clear. It can be skipped, and changed later on Settings.
 - No observing week, no liked-activities page and no equipment pages (changed Nov 19, 2026). Preferences are
   learned from feedback: an accepted suggestion joins the user's likes and ranks higher afterwards, while
   *Not in the mood* and *Can't access it* steer away from an activity. Every activity can be suggested from
@@ -729,7 +745,7 @@ finishing each weekly goal. Only reward users; never penalize them.
 - **Trophy:** one for each week the weekly goal is reached, kept for good. Reaching it brings the trophy
   moment on Today.
 - Bronze, silver and gold daily medals are gone.
-- The Today card shows the streak and what's left to the trophy; Progress shows both, and *Month by month*
+- The Today card shows the streak and what's left to the trophy; Progress shows both, and its *Month* view
   shows past streaks as flame bands and past trophies at the end of each week.
 
 Code: `src/lib/rewards.ts`, `src/components/Rewards.tsx`, `src/screens/ProgressScreen.tsx`
@@ -744,7 +760,7 @@ weeks.
   current goal, offer it.
 - **Lower:** if the user is under half the goal 3 weeks in a row, offer half the goal.
 - The same rules apply at every goal level, including below 7.5. A goal below 7.5 is labeled a stepping stone.
-- The *Last week* section of Progress makes the offer and the user accepts, keeps or types their own goal.
+- Last week on Progress (one step back in *Week*) makes the offer and the user accepts, keeps or types their own goal.
   The user always makes the final call: nothing changes until they tap, and clinician feedback never
   changes the goal.
 
@@ -873,10 +889,18 @@ later decision changes an earlier one, the earlier row says so instead of being 
 | Dec 7, 2026 | Today, Chat | **Short openers.** Today opens with one of ten one-line questions, by name, followed by today's planned time; a restart brings a different one, and the day's conversation keeps the one it has. A trophy week and a day off have their own fixed line. Chat opens with one of ten short greetings. The AI notice is one sentence with a "!" badge. | The old openers were long and repeated the numbers the card above already shows. |
 | Dec 7, 2026 | Chat, demo controls | **Clinician buttons are hidden for now.** The *Tell Chat what the clinician said* demo button and the two clinician chips in Chat are gone; the code and the typed "My doctor said…" stay. | The team is not showing this part yet. |
 | Dec 7, 2026 | Preferences, sheets | **An open sheet no longer moves the page.** The phone frame can't be scrolled, by hand or by code. | Focusing a sheet while it slid up scrolled the whole frame once Today's conversation was long, and it stayed there after closing. |
-| Dec 7, 2026 | Progress | **One page at a time:** *This week*, *Day by day*, *Last week*, *Month by month*, with the VO2 max card above the buttons and *How rewards work* at the end of *This week*. | The page had grown too long to scroll. |
+| Dec 7, 2026 | Progress | *(Replaced by Week \| Month the same day, below.)* **One page at a time:** *This week*, *Day by day*, *Last week*, *Month by month*, with the VO2 max card above the buttons and *How rewards work* at the end of *This week*. | The page had grown too long to scroll. |
+| Dec 7, 2026 | Progress | **Week \| Month, stepped with arrows.** *Day by day* became a bar for each day in *Week*; a tap on a bar shows that day. ‹ steps back to last week (the recap and the goal offer) and earlier weeks. *Month* steps month by month with arrows instead of the *Year* and *Month* dropdowns. | Four buttons inside a tab, under the tab bar, was one row of switching too many. A week, a day and a month now read the same way. |
+| Dec 7, 2026 | Progress | **The week's total sits on its bars card, and each bar shows its value.** The 64px number under the heading is gone; the bars card opens with *5.3 of 10 MET-hours*, and each day's value is written above its bar. The VO2 max card shows the monthly estimates as a full-width chart with each month's value, and its note is one line: "Rises with weeks of regular activity. Monthly Fitbit estimate (simulated)." | The big number outweighed the VO2 max, which is the app's aim. A total with labelled day bars reads faster than a lone number. |
+| Dec 7, 2026 | Tab bar, Settings, onboarding | **Line icons in place of emoji.** The day-off Today ring keeps its yellow ring and shows a line beach umbrella in deep gold (#A87A0C) instead of 🏖️. Like and dislike on the category chips, and in the sentence that explains them, are a line thumbs-up in green and a line thumbs-down in rose instead of 👍 / 👎. Icons from Tabler Icons (MIT). | Emoji look different on every phone and didn't match the app's line icons. |
+| Dec 7, 2026 | Frontend | **Motion across the frontend.** A new page fades in (0.2 s) while its cards rise one after another and its bars grow; a message that comes while a page is open floats in; a number that changes counts to its new value in a green ring, once it is in view; a pressed button gives a little. None of it under reduced motion. In real use there are no pauses added and the typing dots show only while a reply is really awaited. | Page changes felt abrupt and messages and numbers jumped in. |
+| Dec 7, 2026 | Left side, demo | **Demo flows play to one rhythm, with a finger.** Typing dots about a second before each of the app's messages, a 0.3 s float-in, a 1.2 s pause after each beat; an orange line finger with a white outline glides to what it taps and presses with an orange ripple; in Chat the question is typed letter by letter; a new flow starts on a fresh phone. An image lasts as long as its beats, instead of two seconds a step. | Things appeared too suddenly in the demos to follow, and the pace changed from one step to the next. |
 | Dec 7, 2026 | Chat | **Confirming changes: bold, and pick which to save.** In "I can save this for you: …" what would change is in bold. With two changes or more, *Edit* lists them with checkboxes; *Save selected* saves only the picked ones and leaves "Save: …" in the conversation; a typed yes while the list is open does the same. | A user who asked for three changes could only take all or none. |
 | Dec 7, 2026 | Left side | **The left side follows the phone's page.** Under *VO2 Max Pal* it introduces the page the phone is on in two or three sentences, in place of one text about the whole app. The small print no longer says the agent's replies are scripted. | One text for every page said little about the page in view, and with the backend Chat's replies are written by a model. |
 | Dec 7, 2026 | Left side, demo | **Eighteen demo flows, written ahead, play on the phone.** Each page lists its flows; one unfolds into a chart of its steps and plays by itself, about two seconds a step. *Stop*, *Play*, a click on any step, and the listed answers of the three steps with a choice let a visitor look around. A flow uses a fixed demo user, day and replies, asks nothing of the backend, Jev, ChatGPT or a Fitbit, and saves nothing. The phone is view-only meanwhile, and *Back to the app* returns it as it was. | A visitor should see a whole flow step by step with one click, and see the same thing every time. Real answers are for trying the app by hand. |
+| Dec 8, 2026 | Left side, demo | **The left side shows flows as tiles, grouped.** The heading is the page's name; each flow is a light purple tile, two to a row, dark while open, with its steps unfolding under its row; its sign is pause while the flow plays and play otherwise, and clicking it stops or plays. Every page groups its flows under titles with line icons, in place of "Demo flows": Getting started, Check-in and Fitbit sync on Today, Actions and Views on Progress, Questions and Charts on Chat, Changes on Settings. *Back to the app* has a back arrow. The left side is as tall as the phone, with its list scrolling and the small print at the bottom. | One long list of lines was hard to scan once Progress and Chat had several flows each. |
+| Dec 8, 2026 | Progress, demo | **Five more Progress flows, and flows that follow the numbers.** Log a workout Fitbit missed · Last week and next week's goal · Earn this week's trophy · Month by month · VO2 max and your training. A flow keeps the old numbers on screen a moment before they count to the new ones; the week's first day, and a new week, go through the days one by one; Chat's charts and the VO2 max line draw in; a flashed part of the page stays about three seconds. | Progress had one flow, and in the others the numbers changed before a visitor could see what changed them. |
+| Dec 8, 2026 | Chat | **A long message wraps in the message box.** The box grows with what is typed, up to four lines, and scrolls after that; Enter sends and Shift+Enter starts a new line. In a demo the blinking cursor follows the letters onto the next line. | A demo question ran past the box's right edge, so its end couldn't be read. |
 
 Still open:
 
@@ -954,8 +978,9 @@ src/
   components/     Flame, trophy and month calendar, VO2 max card, video card, AI notice, week bars,
                   time options, icons, sheet, demo panel, side panel (the left side)
   demo/           The demo flows the left side plays on the phone: each page's flows (flows/), how
-                  their images are made with the app's own reducer (reel.ts), the player, and the
-                  layer that shows an image on the phone to look at only
+                  their images are made with the app's own reducer (reel.ts), the player, the
+                  rhythm they play to (rhythm.ts, reveal.ts), the finger, and the layer that shows
+                  an image on the phone to look at only
 docs/architecture.md   How to add the LLM and database
 docs/testing-and-hosting.md   How the team tests the app and hosts the backend
 scripts/phase3_walkthrough.py   Drives the app in a browser through every persona, place and decline

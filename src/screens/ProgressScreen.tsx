@@ -1,8 +1,11 @@
 /**
  * Progress tab: one place to see how activity adds up.
- * Top to bottom: VO2 max (the mission), this week (total, streak, trophy,
- * day-by-day plan and workouts), last week's recap with the goal offer,
- * month by month (streaks and trophies), and how rewards work.
+ * VO2 max (the mission) stays on top. Under it, one page at a time:
+ *   This week       total, streak and trophy, and how rewards work
+ *   Day by day      the week's plan and workouts, and logging one Fitbit missed
+ *   Last week       the recap with the goal offer
+ *   Month by month  streaks and trophies on a calendar
+ * It opens on This week every time.
  */
 import { useMemo, useState } from "react";
 import { TimeOptions } from "../components/TimeOptions";
@@ -24,7 +27,18 @@ import { LogWorkoutSheet } from "./LogWorkoutSheet";
 import { goalNote } from "../lib/goalNote";
 import { sessionMeta } from "../lib/sessionMeta";
 
+export type ProgressPageId = "week" | "days" | "last" | "months";
+
+/** The pages, in the order of their buttons. */
+export const PROGRESS_PAGES: { id: ProgressPageId; label: string }[] = [
+  { id: "week", label: "This week" },
+  { id: "days", label: "Day by day" },
+  { id: "last", label: "Last week" },
+  { id: "months", label: "Month by month" },
+];
+
 export function ProgressScreen() {
+  const [page, setPage] = useState<ProgressPageId>("week");
   return (
     <>
       <div className="screen-head">
@@ -34,11 +48,25 @@ export function ProgressScreen() {
         </div>
       </div>
       <Vo2 />
-      <ThisWeek />
-      <LastWeek />
-      <MonthByMonth />
-      <RewardRules />
+      <div className="seg-toggle pg-tabs" role="group" aria-label="What to show">
+        {PROGRESS_PAGES.map((p) => (
+          <button key={p.id} aria-pressed={page === p.id} onClick={() => setPage(p.id)}>{p.label}</button>
+        ))}
+      </div>
+      <ProgressPage page={page} />
     </>
+  );
+}
+
+/** One page of Progress. */
+export function ProgressPage({ page }: { page: ProgressPageId }) {
+  return (
+    <div className="pg-page">
+      {page === "week" && <><ThisWeek /><RewardRules /></>}
+      {page === "days" && <DayByDay />}
+      {page === "last" && <LastWeek />}
+      {page === "months" && <MonthByMonth />}
+    </div>
   );
 }
 
@@ -67,26 +95,11 @@ function DayMark({ active, future, off, today }: { active: boolean; future: bool
   );
 }
 
-/** This week: total, streak, trophy, and the day-by-day plan (what used to be the Week tab). */
+/** This week: total, streak and trophy. */
 function ThisWeek() {
-  const { state, ctx, dispatch } = useStore();
-  const [editing, setEditing] = useState(false);
-  const [log, setLog] = useState(false);
+  const { state, ctx } = useStore();
   const t = state.todayIndex;
-  const [hint, setHint] = useState<string | null>(null);
   const { streak } = ctx;
-
-  const typedPlan = (text: string) => {
-    const changes = parsePlanChanges(text);
-    const days = Object.keys(changes).map(Number).filter((d) => d >= t);
-    if (!days.length) {
-      dispatch({ type: "addNote", text, where: "Progress: plan" });
-      setHint('Noted. To change a day, try something like "Thursday off, Saturday 45 min".');
-      return;
-    }
-    for (const d of days) dispatch({ type: "setSlot", day: d, slot: changes[d] });
-    setHint(`Updated ${days.map((d) => `${DAY_NAMES_LONG[d]} to ${SLOT_LABEL[changes[d]]}`).join(", ")}. The rest of the goal is re-split.`);
-  };
 
   const goalNote =
     ctx.steppingStone ? "A stepping stone back to the 7.5 guideline"
@@ -135,7 +148,32 @@ function ThisWeek() {
           {fmt(ctx.unplanned)} MET-hours don't fit in the time your plan has left this week. Add time or a day to fit them in; the weekly goal stays the same.
         </p>
       )}
+    </>
+  );
+}
 
+/** Day by day: the week's plan and workouts (what used to be the Week tab), and logging a workout Fitbit missed. */
+function DayByDay() {
+  const { state, ctx, dispatch } = useStore();
+  const [editing, setEditing] = useState(false);
+  const [log, setLog] = useState(false);
+  const t = state.todayIndex;
+  const [hint, setHint] = useState<string | null>(null);
+
+  const typedPlan = (text: string) => {
+    const changes = parsePlanChanges(text);
+    const days = Object.keys(changes).map(Number).filter((d) => d >= t);
+    if (!days.length) {
+      dispatch({ type: "addNote", text, where: "Progress: plan" });
+      setHint('Noted. To change a day, try something like "Thursday off, Saturday 45 min".');
+      return;
+    }
+    for (const d of days) dispatch({ type: "setSlot", day: d, slot: changes[d] });
+    setHint(`Updated ${days.map((d) => `${DAY_NAMES_LONG[d]} to ${SLOT_LABEL[changes[d]]}`).join(", ")}. The rest of the goal is re-split.`);
+  };
+
+  return (
+    <>
       <section className="section">
         <div className="section-head">
           <h2>Day by day</h2>
@@ -319,7 +357,14 @@ function MonthByMonth() {
     },
     [ctx.past, ctx.state],
   );
-  if (!months.length) return null;
+  if (!months.length) {
+    return (
+      <section className="section">
+        <h2>Month by month</h2>
+        <p className="small muted">Nothing here yet. Check back after your first full week.</p>
+      </section>
+    );
+  }
 
   const p = months.find((m) => m.key === pick) ?? months[0];
   const years = [...new Set(months.map((m) => m.year))];

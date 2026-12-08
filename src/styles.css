@@ -761,6 +761,11 @@ input[type="range"] { width: 100%; accent-color: var(--ink); height: 32px; }
 }
 
 /* ---------- Progress tab ---------- */
+/* One page at a time, picked with the row of buttons under the VO2 max card. A label that
+   doesn't fit on a narrow phone wraps to a second line. */
+.pg-tabs { grid-template-columns: repeat(4, auto); margin: 16px 0 20px; }
+.pg-tabs button { min-height: 40px; padding: 4px 6px; line-height: 1.15; }
+.pg-page > .section:first-child { margin-top: 0; }
 .pg-week-head { margin: 0 0 6px; }
 .pg-week-head h2 { font-size: var(--t-xl); font-weight: 800; }
 .pg-week-head + .hero-number { margin-top: 8px; }

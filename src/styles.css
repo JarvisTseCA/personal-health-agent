@@ -775,9 +775,6 @@ input[type="range"] { width: 100%; accent-color: var(--ink); height: 32px; }
 /* Month calendar: a row per week, a flame per day the app was opened, days in a row joined into a band, a trophy per goal week */
 .pg-cal-card { margin-top: 12px; background: var(--surface); border: 1px solid var(--line); border-radius: 16px; padding: 12px 8px 10px; display: flex; flex-direction: column; gap: 6px; }
 .pg-cal-card > .week-list-head, .pg-cal-card > p { padding: 0 6px; }
-.pg-month-pick { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); gap: 10px; }
-.pg-month-pick label { display: flex; flex-direction: column; gap: 6px; }
-.pg-month-pick .cl-select { background-color: var(--surface); }
 .month-stats { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 14px; padding: 0 6px; font-size: var(--t-sm); }
 .month-stats > span { display: inline-flex; align-items: center; gap: 5px; }
 .month-stats .muted { font-size: var(--t-xs); flex-basis: 100%; }
@@ -826,14 +823,35 @@ input[type="range"] { width: 100%; accent-color: var(--ink); height: 32px; }
 }
 
 /* ---------- Progress tab ---------- */
-/* One page at a time, picked with the row of buttons under the VO2 max card. A label that
-   doesn't fit on a narrow phone wraps to a second line. */
-.pg-tabs { grid-template-columns: repeat(4, auto); margin: 16px 0 20px; }
-.pg-tabs button { min-height: 40px; padding: 4px 6px; line-height: 1.15; }
+/* Week | Month under the VO2 max card: a small switch, quieter than the tab bar below. */
+.pg-switch { display: grid; grid-template-columns: 1fr 1fr; gap: 3px; padding: 3px; margin: 16px 0 14px; border-radius: 12px; background: var(--wash); }
+.pg-switch button { border: 0; border-radius: 9px; background: transparent; min-height: 34px; font-size: var(--t-xs); font-weight: 700; color: var(--ink-2); }
+.pg-switch button[aria-pressed="true"] { background: var(--surface); color: var(--ink); box-shadow: 0 1px 2px rgba(31,27,58,.08); }
 .pg-page > .section:first-child { margin-top: 0; }
-.pg-week-head { margin: 0 0 6px; }
-.pg-week-head h2 { font-size: var(--t-xl); font-weight: 800; }
-.pg-week-head + .hero-number { margin-top: 8px; }
+/* "‹ This week ›": the period on show, with arrows to an earlier and a later one. */
+.period-head { display: grid; grid-template-columns: 40px 1fr 40px; align-items: center; gap: 4px; margin-bottom: 10px; }
+.period-label { text-align: center; }
+.period-label h2 { font-size: var(--t-lg); font-weight: 800; }
+.period-arrow { width: 40px; height: 40px; border: 0; border-radius: 50%; background: transparent; color: var(--ink); display: grid; place-items: center; }
+.period-arrow:hover:not(:disabled) { background: var(--wash); }
+.period-arrow:disabled { color: var(--line-strong); cursor: default; }
+.period-arrow svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+.period-head + .hero-number { justify-content: center; }
+.pg-bars-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; }
+/* A bar for each day: done (green), left for today (amber), a coming day's target (gray). */
+.day-bars { display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px; }
+.day-col { border: 0; background: none; padding: 0; display: flex; flex-direction: column; align-items: center; gap: 6px; color: var(--ink-3); }
+.day-stack { width: 100%; height: 84px; border-radius: 7px; display: flex; flex-direction: column; justify-content: flex-end; overflow: hidden; transform-origin: bottom; }
+.day-stack > span { display: block; width: 100%; flex: none; }
+.day-stack > .wb-upcoming { box-shadow: inset 0 0 0 1px var(--line-strong); border-radius: 7px; }
+.day-stack > span:first-child { border-top-left-radius: 7px; border-top-right-radius: 7px; }
+.day-off-mark { height: 3px; border-radius: 2px; background: var(--line-strong); margin: 0 25%; width: 50% !important; }
+.day-col-label { font-family: var(--font-display); font-size: 11px; font-weight: 700; }
+.day-col.today .day-col-label { color: var(--ink); }
+.day-col[aria-pressed="true"] .day-stack { outline: 2px solid var(--ink); outline-offset: 2px; }
+.day-col[aria-pressed="true"] .day-col-label { color: var(--ink); }
+.day-detail { border-top: 1px solid var(--line); padding-top: 10px; display: flex; flex-direction: column; gap: 8px; }
+.pg-recap { display: flex; align-items: center; gap: 12px; margin-top: 12px; }
 .pg-rewards { display: flex; flex-direction: column; gap: 8px; margin-top: 12px; }
 .pg-reward { display: flex; align-items: center; gap: 12px; padding: 12px 14px; border-radius: 16px; background: var(--surface); border: 1px solid var(--line); }
 .pg-reward.won { background: var(--gold-wash); border-color: #EBD48E; }

@@ -48,8 +48,11 @@ describe("Progress's demo flow", () => {
     const [was, is] = [phone(first(id, 0)), phone(first(id, 2))];
     expect(was).toContain('<span class="big num">4.8</span><span class="of">of 7.5 MET-hours</span>');
     expect(is).toContain('<span class="big num">6.5</span><span class="of">of 7.5 MET-hours</span>');
-    // Both on "This week", the page Progress opens on.
-    for (const html of [was, is]) expect(html).toContain('<button aria-pressed="true">This week</button>');
+    // Both on Week's "This week", where Progress opens.
+    for (const html of [was, is]) {
+      expect(html).toContain('<button aria-pressed="true">Week</button>');
+      expect(html).toContain("<h2>This week</h2>");
+    }
     expect(was).toContain("2.8 MET-hours to this week's trophy");
     expect(is).toContain("1.0 MET-hours to this week's trophy");
   });

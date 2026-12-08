@@ -1,15 +1,17 @@
 /**
  * Progress tab: one place to see how activity adds up.
- * VO2 max (the mission) stays on top. Under it, one page at a time:
- *   This week       total, streak and trophy, and how rewards work
- *   Day by day      the week's plan and workouts, and logging one Fitbit missed
- *   Last week       the recap with the goal offer
- *   Month by month  streaks and trophies on a calendar
- * It opens on This week every time.
+ * VO2 max (the mission) stays on top. Under it, a Week | Month switch:
+ *   Week   one week at a time, this week first; the arrows step back to earlier weeks.
+ *          A bar for each day; tapping a bar shows that day's workouts. This week also has
+ *          the trophy and streak, changing each day's time, and logging a workout Fitbit
+ *          missed. The week just before this one has the recap and the goal offer.
+ *   Month  one month at a time, the latest first; the arrows step back to earlier months.
+ *          Streaks and trophies on a calendar.
+ * It opens on this week every time.
  */
 import { useMemo, useState } from "react";
 import { TimeOptions } from "../components/TimeOptions";
-import { WeekBars, WeekLegend } from "../components/WeekBar";
+import { WeekLegend } from "../components/WeekBar";
 import { PlusIcon } from "../components/Icons";
 import { Flame, RewardCalendar, RewardKey, Trophy } from "../components/Rewards";
 import { Vo2Card } from "../components/Vo2Card";
@@ -17,28 +19,26 @@ import { OtherInput } from "../components/OtherInput";
 import { getFamily, getVariant } from "../lib/activities";
 import { parsePlanChanges } from "../lib/freeText";
 import { RAISE_STEP } from "../lib/goal";
-import { DAY_NAMES_LONG, fmt, fmtGoal } from "../lib/met";
+import { DAY_NAMES_LONG, fmt, fmtGoal, type SessionWithCredit } from "../lib/met";
 import { SLOT_HINT, SLOT_LABEL, SLOT_MINUTES } from "../lib/plan";
 import { useStore } from "../state/store";
 import { groupWeeks, type WeekIn } from "../lib/periods";
 import { numbersFor, periodsFromNumbers } from "../services/numbers";
-import { weekStart } from "../services/context";
+import { weekStart, type PastWeek } from "../services/context";
 import { LogWorkoutSheet } from "./LogWorkoutSheet";
 import { goalNote } from "../lib/goalNote";
 import { sessionMeta } from "../lib/sessionMeta";
 
-export type ProgressPageId = "week" | "days" | "last" | "months";
+export type ProgressView = "week" | "month";
 
-/** The pages, in the order of their buttons. */
-export const PROGRESS_PAGES: { id: ProgressPageId; label: string }[] = [
-  { id: "week", label: "This week" },
-  { id: "days", label: "Day by day" },
-  { id: "last", label: "Last week" },
-  { id: "months", label: "Month by month" },
+/** The two views, in the order of their buttons. */
+export const PROGRESS_VIEWS: { id: ProgressView; label: string }[] = [
+  { id: "week", label: "Week" },
+  { id: "month", label: "Month" },
 ];
 
 export function ProgressScreen() {
-  const [page, setPage] = useState<ProgressPageId>("week");
+  const [view, setView] = useState<ProgressView>("week");
   return (
     <>
       <div className="screen-head">
@@ -48,26 +48,19 @@ export function ProgressScreen() {
         </div>
       </div>
       <Vo2 />
-      <div className="seg-toggle pg-tabs" role="group" aria-label="What to show">
-        {PROGRESS_PAGES.map((p) => (
-          <button key={p.id} aria-pressed={page === p.id} onClick={() => setPage(p.id)}>{p.label}</button>
+      <div className="pg-switch" role="group" aria-label="What to show">
+        {PROGRESS_VIEWS.map((v) => (
+          <button key={v.id} aria-pressed={view === v.id} onClick={() => setView(v.id)}>{v.label}</button>
         ))}
       </div>
-      <ProgressPage page={page} />
+      <ProgressPage view={view} />
     </>
   );
 }
 
-/** One page of Progress. */
-export function ProgressPage({ page }: { page: ProgressPageId }) {
-  return (
-    <div className="pg-page">
-      {page === "week" && <><ThisWeek /><RewardRules /></>}
-      {page === "days" && <DayByDay />}
-      {page === "last" && <LastWeek />}
-      {page === "months" && <MonthByMonth />}
-    </div>
-  );
+/** One view of Progress, opening on the latest week or month. */
+export function ProgressPage({ view }: { view: ProgressView }) {
+  return view === "week" ? <WeekView /> : <MonthView />;
 }
 
 function Vo2() {
@@ -75,55 +68,186 @@ function Vo2() {
   return <Vo2Card vo2={ctx.vo2} live={!!state.profile.fitbitLive} />;
 }
 
-/** A day in the list: a check if there was activity, otherwise a quiet circle. Never a mark for a miss. */
-function DayMark({ active, future, off, today }: { active: boolean; future: boolean; off: boolean; today: boolean }) {
-  const label = active ? "Active" : off ? "Day off" : future ? "Coming up" : today ? "Today" : "Rest";
+/** "‹ This week ›": the period on show, with arrows to an earlier and a later one. */
+function PeriodHead({ label, sub, earlier, later, unit }: {
+  label: string;
+  sub?: string;
+  earlier?: () => void;
+  later?: () => void;
+  unit: "week" | "month";
+}) {
   return (
-    <svg width="28" height="28" viewBox="0 0 28 28" role="img" aria-label={label} className="day-mark">
-      {active ? (
-        <>
-          <circle cx="14" cy="14" r="12" fill="var(--good)" />
-          <path d="M8.5 14.5l3.6 3.6 7.4-7.6" stroke="#fff" strokeWidth="2.4" fill="none" strokeLinecap="round" strokeLinejoin="round" />
-        </>
-      ) : (
-        <>
-          <circle cx="14" cy="14" r="11" fill="none" stroke={today ? "var(--ink)" : "var(--line-strong)"} strokeWidth="1.5" strokeDasharray={today ? "3 3" : future ? "1 3" : undefined} />
-          {off && <path d="M9.5 14h9" stroke="var(--ink-3)" strokeWidth="1.5" strokeLinecap="round" />}
-        </>
-      )}
-    </svg>
+    <div className="period-head">
+      <button className="period-arrow" aria-label={`Earlier ${unit}`} disabled={!earlier} onClick={earlier}>
+        <svg viewBox="0 0 24 24" aria-hidden><path d="M15 6l-6 6 6 6" /></svg>
+      </button>
+      <div className="period-label">
+        <h2>{label}</h2>
+        {sub && <p className="xs muted">{sub}</p>}
+      </div>
+      <button className="period-arrow" aria-label={`Later ${unit}`} disabled={!later} onClick={later}>
+        <svg viewBox="0 0 24 24" aria-hidden><path d="M9 6l6 6-6 6" /></svg>
+      </button>
+    </div>
   );
 }
 
-/** This week: total, streak and trophy. */
-function ThisWeek() {
-  const { state, ctx } = useStore();
-  const t = state.todayIndex;
-  const { streak } = ctx;
+// ---------------------------------------------------------------------------------------------
+// Week
 
-  const goalNote =
-    ctx.steppingStone ? "A stepping stone back to the 7.5 guideline"
+function WeekView() {
+  const { ctx } = useStore();
+  // 0 is this week, 1 the week before, and so on, as far back as there are weeks.
+  const [back, setBack] = useState(0);
+  const oldest = ctx.past.length;
+  const step = Math.min(back, oldest);
+  const week = step > 0 ? ctx.past[ctx.past.length - step] : null;
+  const label = step === 0 ? "This week" : step === 1 ? "Last week" : `Week of ${week!.label}`;
+
+  const sub =
+    step > 0 ? (step === 1 ? `Week of ${week!.label}` : undefined)
+    : ctx.steppingStone ? "A stepping stone back to the 7.5 guideline"
     : ctx.goal > 7.5 ? "Raised after strong weeks"
     : "The activity guideline: 150 min moderate or 75 vigorous";
+
+  return (
+    <div className="pg-page">
+      <PeriodHead
+        unit="week"
+        label={label}
+        sub={sub}
+        earlier={step < oldest ? () => setBack(step + 1) : undefined}
+        later={step > 0 ? () => setBack(step - 1) : undefined}
+      />
+      {/* A new key per week, so a tapped day doesn't carry over to another week. */}
+      {week ? <PastWeekView key={step} week={week} newest={step === 1} /> : <ThisWeek key="now" />}
+    </div>
+  );
+}
+
+/** One bar of the week. Heights are in MET-hours; the chart scales them. */
+interface DayBar {
+  label: string;
+  done: number;
+  /** What's left of today's target (today only) */
+  left: number;
+  /** A coming day's target */
+  upcoming: number;
+  off: boolean;
+  today: boolean;
+}
+
+/** A bar for each day, Sunday to Saturday. Tapping a bar picks that day; tapping it again lets go. */
+function DayBars({ days, picked, onPick }: { days: DayBar[]; picked: number | null; onPick: (i: number | null) => void }) {
+  const top = Math.max(1, ...days.map((d) => d.done + d.left + d.upcoming));
+  return (
+    <div className="day-bars" role="group" aria-label="Each day of the week">
+      {days.map((d, i) => {
+        const full = DAY_NAMES_LONG[i];
+        const said = d.off && d.done === 0 ? "day off" : d.upcoming > 0 ? `${fmt(d.upcoming)} MET-hours planned` : `${fmt(d.done)} MET-hours${d.left > 0 ? `, ${fmt(d.left)} left` : ""}`;
+        return (
+          <button
+            key={i}
+            className={`day-col${d.today ? " today" : ""}`}
+            aria-pressed={picked === i}
+            aria-label={`${d.today ? "Today" : full}: ${said}`}
+            onClick={() => onPick(picked === i ? null : i)}
+          >
+            <span className="day-stack">
+              {d.off && d.done === 0 ? <span className="day-off-mark" /> : (
+                <>
+                  {d.upcoming > 0 && <span className="wb-upcoming" style={{ height: `${(d.upcoming / top) * 100}%` }} />}
+                  {d.left > 0 && <span className="wb-left" style={{ height: `${(d.left / top) * 100}%` }} />}
+                  {d.done > 0 && <span className="wb-done" style={{ height: `${(d.done / top) * 100}%` }} />}
+                </>
+              )}
+            </span>
+            <span className="day-col-label">{d.label}</span>
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
+/** The workouts of one day, as the list under the bars shows them. */
+function Workouts({ sessions }: { sessions: SessionWithCredit[] }) {
+  return (
+    <>
+      {sessions.map((s) => {
+        const { family, variant } = getVariant(s.variantId);
+        return (
+          <div className="item" key={s.id}>
+            <span className="dot" style={{ background: family.color }} />
+            <div className="what">
+              <b>{s.customName ?? family.name}</b> {s.durationMin} min
+              <div className="meta">{sessionMeta(s, variant.label, variant.met)}</div>
+            </div>
+            <span className="credit">{s.credit > 0 ? `+${fmt(s.credit)}` : "light"}</span>
+          </div>
+        );
+      })}
+    </>
+  );
+}
+
+/** This week: the total, a bar per day, the trophy and streak, the plan, and logging a workout. */
+function ThisWeek() {
+  const { state, ctx, dispatch } = useStore();
+  const t = state.todayIndex;
+  const { streak } = ctx;
+  const [picked, setPicked] = useState<number | null>(null);
+  const [editing, setEditing] = useState(false);
+  const [log, setLog] = useState(false);
+  const [hint, setHint] = useState<string | null>(null);
   const reached = ctx.week.done + 1e-9 >= ctx.goal;
+
+  const days: DayBar[] = state.plan.map((slot, i) => {
+    const done = ctx.week.doneByDay[i];
+    return {
+      label: i === t ? "Today" : DAY_NAMES_LONG[i].slice(0, 2),
+      done,
+      left: i === t ? Math.max(0, ctx.targets[i] - done) : 0,
+      upcoming: i > t ? ctx.targets[i] : 0,
+      off: slot === "off",
+      today: i === t,
+    };
+  });
+
+  const typedPlan = (text: string) => {
+    const changes = parsePlanChanges(text);
+    const changed = Object.keys(changes).map(Number).filter((d) => d >= t);
+    if (!changed.length) {
+      dispatch({ type: "addNote", text, where: "Progress: plan" });
+      setHint('Noted. To change a day, try something like "Thursday off, Saturday 45 min".');
+      return;
+    }
+    for (const d of changed) dispatch({ type: "setSlot", day: d, slot: changes[d] });
+    setHint(`Updated ${changed.map((d) => `${DAY_NAMES_LONG[d]} to ${SLOT_LABEL[changes[d]]}`).join(", ")}. The rest of the goal is re-split.`);
+  };
 
   return (
     <>
-      <div className="pg-week-head">
-        <h2>This week</h2>
-        <p className="xs muted">{goalNote}</p>
-      </div>
-
       <div className="hero-number">
         <span className="big num">{fmt(ctx.week.done)}</span>
         <span className="of">of {fmtGoal(ctx.goal)} MET-hours</span>
       </div>
+
       <div className="pg-bars">
-        <WeekLegend />
-        <WeekBars
-          doneByDay={ctx.week.doneByDay} todayIndex={t} todayTarget={ctx.todayTarget} todayDone={ctx.todayDone}
-          weekDone={ctx.week.done} goal={ctx.goal} todayOff={state.plan[t] === "off" && ctx.todayTarget === 0}
-        />
+        <div className="pg-bars-head">
+          <WeekLegend />
+          <button className={`btn small-btn ${editing ? "btn-primary" : "btn-quiet"}`} aria-pressed={editing} onClick={() => setEditing((e) => !e)}>
+            {editing ? "Done" : "Update my goals"}
+          </button>
+        </div>
+        {editing ? (
+          <PlanEditor onTyped={typedPlan} hint={hint} />
+        ) : (
+          <>
+            <DayBars days={days} picked={picked} onPick={setPicked} />
+            {picked !== null && <ThisWeekDay day={picked} />}
+          </>
+        )}
       </div>
 
       <div className="pg-rewards">
@@ -148,109 +272,130 @@ function ThisWeek() {
           {fmt(ctx.unplanned)} MET-hours don't fit in the time your plan has left this week. Add time or a day to fit them in; the weekly goal stays the same.
         </p>
       )}
-    </>
-  );
-}
 
-/** Day by day: the week's plan and workouts (what used to be the Week tab), and logging a workout Fitbit missed. */
-function DayByDay() {
-  const { state, ctx, dispatch } = useStore();
-  const [editing, setEditing] = useState(false);
-  const [log, setLog] = useState(false);
-  const t = state.todayIndex;
-  const [hint, setHint] = useState<string | null>(null);
-
-  const typedPlan = (text: string) => {
-    const changes = parsePlanChanges(text);
-    const days = Object.keys(changes).map(Number).filter((d) => d >= t);
-    if (!days.length) {
-      dispatch({ type: "addNote", text, where: "Progress: plan" });
-      setHint('Noted. To change a day, try something like "Thursday off, Saturday 45 min".');
-      return;
-    }
-    for (const d of days) dispatch({ type: "setSlot", day: d, slot: changes[d] });
-    setHint(`Updated ${days.map((d) => `${DAY_NAMES_LONG[d]} to ${SLOT_LABEL[changes[d]]}`).join(", ")}. The rest of the goal is re-split.`);
-  };
-
-  return (
-    <>
-      <section className="section">
-        <div className="section-head">
-          <h2>Day by day</h2>
-          <button className={`btn small-btn ${editing ? "btn-primary" : "btn-quiet"}`} aria-pressed={editing} onClick={() => setEditing((e) => !e)}>
-            {editing ? "Done" : "Update my goals"}
-          </button>
-        </div>
-        {editing && (
-          <p className="small muted plan-help">
-            Mark days you can't exercise as Off, and pick how much time you have on the others (0 min means desk moves only). What's left of the goal is split over the days by their time, so changing a day re-plans the rest. Each day's time goes on your calendar as an exercise block; if you change a block there, the plan follows it.
-          </p>
-        )}
-        <ul className="days">
-          {state.plan.map((slot, i) => {
-            const here = ctx.week.sessions.filter((s) => s.dayIndex === i);
-            const past = i < t;
-            const cls = i === t ? "today" : past ? "past" : "";
-            return (
-              <li key={i} className={`day ${cls}`}>
-                <div className="day-coin">
-                  <DayMark active={here.length > 0} future={i > t} today={i === t} off={slot === "off"} />
-                </div>
-                <div className="day-body">
-                  <div className="day-top">
-                    <span className="day-name">{i === t ? "Today" : DAY_NAMES_LONG[i]}</span>
-                    {!editing && (
-                      <span className="day-target small">
-                        {slot === "off" ? <span className="muted">Off</span> : SLOT_MINUTES[slot] === 0 && ctx.targets[i] === 0 && ctx.week.doneByDay[i] === 0 ? <span className="muted">Desk moves</span> : <><span className="num">{fmt(ctx.week.doneByDay[i])}</span><span className="muted"> of {fmt(ctx.targets[i])}</span></>}
-                      </span>
-                    )}
-                  </div>
-                  {editing && !past ? (
-                    <div className="slot-pick">
-                      <TimeOptions variant="slot" label={`${DAY_NAMES_LONG[i]} time`} value={slot} onPick={(s) => dispatch({ type: "setSlot", day: i, slot: s })} />
-                      <span className="xs muted">
-                        {slot === "off" ? "Day off: no target" : SLOT_MINUTES[slot] === 0 ? "Desk moves only: no target" : ctx.left <= 0 ? "Goal met" : `Target: ${fmt(ctx.targets[i])} MET-hours`}
-                      </span>
-                    </div>
-                  ) : (
-                    !editing && slot !== "off" && i >= t && here.length === 0 && (
-                      <span className="xs muted">{state.planSource[i] === "calendar" ? `${SLOT_MINUTES[slot]} min, changed on your calendar` : SLOT_HINT[slot]}</span>
-                    )
-                  )}
-                  {here.map((s) => {
-                    const { family, variant } = getVariant(s.variantId);
-                    return (
-                      <div className="item" key={s.id}>
-                        <span className="dot" style={{ background: family.color }} />
-                        <div className="what">
-                          <b>{s.customName ?? family.name}</b> {s.durationMin} min
-                          <div className="meta">{sessionMeta(s, variant.label, variant.met)}</div>
-                        </div>
-                        <span className="credit">{s.credit > 0 ? `+${fmt(s.credit)}` : "light"}</span>
-                      </div>
-                    );
-                  })}
-                </div>
-              </li>
-            );
-          })}
-        </ul>
-        {editing && <OtherInput placeholder="Other: e.g. Thu off, Sat 45 min" onSubmit={typedPlan} hint={hint} />}
-      </section>
-
-      <button className="btn btn-quiet btn-block" style={{ marginTop: 8 }} onClick={() => setLog(true)}><PlusIcon />Log a workout Fitbit missed</button>
+      <button className="btn btn-quiet btn-block" style={{ marginTop: 12 }} onClick={() => setLog(true)}><PlusIcon />Log a workout Fitbit missed</button>
       <p className="xs muted" style={{ marginTop: 14 }}>
         MET-hours = MET value × minutes ÷ 60, with MET values from the 2024 Adult Compendium of Physical Activities. 7.5 MET-hours equals 150 minutes at 3 MET or 75 minutes at 6 MET.
       </p>
       {log && <LogWorkoutSheet onClose={() => setLog(false)} />}
+      <RewardRules />
     </>
   );
 }
 
-/** Last week's recap (what used to be the weekly recap sheet), with the goal offer. */
-function LastWeek() {
+/** A tapped day of this week: its target, its workouts, or what the plan has for it. */
+function ThisWeekDay({ day }: { day: number }) {
+  const { state, ctx } = useStore();
+  const t = state.todayIndex;
+  const slot = state.plan[day];
+  const here = ctx.week.sessions.filter((s) => s.dayIndex === day);
+  const name = day === t ? "Today" : DAY_NAMES_LONG[day];
+  const amount = slot === "off" && here.length === 0
+    ? <span className="muted">Off</span>
+    : SLOT_MINUTES[slot] === 0 && ctx.targets[day] === 0 && ctx.week.doneByDay[day] === 0
+      ? <span className="muted">Desk moves</span>
+      : <><span className="num">{fmt(ctx.week.doneByDay[day])}</span><span className="muted"> of {fmt(ctx.targets[day])}</span></>;
+  const plan = state.planSource[day] === "calendar" ? `${SLOT_MINUTES[slot]} min, changed on your calendar` : SLOT_HINT[slot];
+
+  return (
+    <div className="day-detail">
+      <div className="day-top">
+        <span className="day-name">{name}</span>
+        <span className="day-target small">{amount}</span>
+      </div>
+      {here.length > 0 ? <Workouts sessions={here} /> : (
+        <p className="xs muted">{day < t ? (slot === "off" ? "A day off." : "No workout this day.") : plan}</p>
+      )}
+    </div>
+  );
+}
+
+/** "Update my goals": each day's time from today on, and a line to type changes. */
+function PlanEditor({ onTyped, hint }: { onTyped: (text: string) => void; hint: string | null }) {
   const { state, ctx, dispatch } = useStore();
-  const last = ctx.past.at(-1);
+  const t = state.todayIndex;
+  return (
+    <>
+      <p className="small muted plan-help">
+        Mark days you can't exercise as Off, and pick how much time you have on the others (0 min means desk moves only). What's left of the goal is split over the days by their time, so changing a day re-plans the rest. Each day's time goes on your calendar as an exercise block; if you change a block there, the plan follows it.
+      </p>
+      <ul className="days">
+        {state.plan.map((slot, i) => i < t ? null : (
+          <li key={i} className={`day${i === t ? " today" : ""}`}>
+            <div className="day-body">
+              <span className="day-name">{i === t ? "Today" : DAY_NAMES_LONG[i]}</span>
+              <div className="slot-pick">
+                <TimeOptions variant="slot" label={`${DAY_NAMES_LONG[i]} time`} value={slot} onPick={(s) => dispatch({ type: "setSlot", day: i, slot: s })} />
+                <span className="xs muted">
+                  {slot === "off" ? "Day off: no target" : SLOT_MINUTES[slot] === 0 ? "Desk moves only: no target" : ctx.left <= 0 ? "Goal met" : `Target: ${fmt(ctx.targets[i])} MET-hours`}
+                </span>
+              </div>
+            </div>
+          </li>
+        ))}
+      </ul>
+      <OtherInput placeholder="Other: e.g. Thu off, Sat 45 min" onSubmit={onTyped} hint={hint} />
+    </>
+  );
+}
+
+/** An earlier week: its total, a bar per day, and the recap. The week just before this one also has the goal offer. */
+function PastWeekView({ week, newest }: { week: PastWeek; newest: boolean }) {
+  const [picked, setPicked] = useState<number | null>(null);
+  const { totals } = week;
+  const days: DayBar[] = totals.doneByDay.map((done, i) => ({
+    label: DAY_NAMES_LONG[i].slice(0, 2), done, left: 0, upcoming: 0, off: week.plan[i] === "off", today: false,
+  }));
+
+  const minutesBy = new Map<string, number>();
+  for (const s of totals.sessions) minutesBy.set(s.familyId, (minutesBy.get(s.familyId) ?? 0) + s.durationMin);
+  const top = [...minutesBy.entries()].sort((a, b) => b[1] - a[1])[0];
+  const activeDays = totals.activeByDay.filter(Boolean).length;
+  const praise = week.trophy
+    ? `Trophy week: ${Math.round((totals.done / week.goal) * 100)}% of your goal.`
+    : activeDays >= 5
+      ? `You moved on ${activeDays} days. That consistency is what builds the habit.`
+      : "Every one of those MET-hours counted.";
+  const pickedSessions = picked === null ? [] : totals.sessions.filter((s) => s.dayIndex === picked);
+
+  return (
+    <>
+      <div className="hero-number">
+        <span className="big num">{fmt(totals.done)}</span>
+        <span className="of">of {fmtGoal(week.goal)} MET-hours</span>
+      </div>
+
+      <div className="pg-bars">
+        <DayBars days={days} picked={picked} onPick={setPicked} />
+        {picked !== null && (
+          <div className="day-detail">
+            <div className="day-top">
+              <span className="day-name">{DAY_NAMES_LONG[picked]}</span>
+              <span className="day-target small"><span className="num">{fmt(totals.doneByDay[picked])}</span><span className="muted"> MET-hours</span></span>
+            </div>
+            {pickedSessions.length > 0 ? <Workouts sessions={pickedSessions} /> : (
+              <p className="xs muted">{week.plan[picked] === "off" ? "A day off." : "No workout this day."}</p>
+            )}
+          </div>
+        )}
+      </div>
+
+      <div className={`pg-card pg-recap${week.trophy ? " is-gold" : ""}`}>
+        {week.trophy && <Trophy size={36} title="Trophy" />}
+        <div>
+          <p className="small">{praise}</p>
+          {top && <p className="xs muted" style={{ marginTop: 2 }}>Most time on {getFamily(top[0]).noun}: {top[1]} min.</p>}
+        </div>
+      </div>
+
+      {newest && <GoalOffer />}
+    </>
+  );
+}
+
+/** Last week's goal offer: change the goal, keep it, or type one. */
+function GoalOffer() {
+  const { state, ctx, dispatch } = useStore();
   const offer = ctx.offer;
   const [hint, setHint] = useState<string | null>(null);
 
@@ -267,87 +412,50 @@ function LastWeek() {
     setHint("Noted. Type a number of MET-hours to set your own goal, like 6.");
   };
 
-  if (!last) {
-    return (
-      <section className="section">
-        <h2>Last week</h2>
-        <p className="small muted">Your first recap arrives on Sunday, after your first full week.</p>
-      </section>
-    );
-  }
-
-  const minutesBy = new Map<string, number>();
-  for (const s of last.totals.sessions) minutesBy.set(s.familyId, (minutesBy.get(s.familyId) ?? 0) + s.durationMin);
-  const top = [...minutesBy.entries()].sort((a, b) => b[1] - a[1])[0];
-  const activeDays = last.totals.activeByDay.filter(Boolean).length;
-  const praise = last.trophy
-    ? `Trophy week: ${Math.round((last.totals.done / last.goal) * 100)}% of your goal.`
-    : activeDays >= 5
-      ? `You moved on ${activeDays} days. That consistency is what builds the habit.`
-      : "Every one of those MET-hours counted.";
-
   return (
-    <section className="section">
-      <h2>Last week</h2>
-      <div className={`pg-card${last.trophy ? " is-gold" : ""}`}>
-        <div className="pg-card-head">
-          <b>Week of {last.label}</b>
-          <span className="small"><span className="num" style={{ fontWeight: 700 }}>{fmt(last.totals.done)}</span><span className="muted"> of {fmtGoal(last.goal)}</span></span>
-        </div>
-        <div className="pg-lastweek">
-          {last.trophy && <Trophy size={40} title="Trophy" />}
-          <ol className="active-dots" aria-label={`Active on ${activeDays} days`}>
-            {last.totals.activeByDay.map((a, i) => <li key={i} className={a ? "on" : ""}><span />{DAY_NAMES_LONG[i].slice(0, 2)}</li>)}
-          </ol>
-        </div>
-        <p className="small" style={{ marginTop: 10 }}>{praise}</p>
-        {top && <p className="xs muted" style={{ marginTop: 2 }}>Most time on {getFamily(top[0]).noun}: {top[1]} min.</p>}
-      </div>
-
-      <div className={`goal-offer ${offer.kind}`} style={{ marginTop: 12 }}>
-        {state.recapHandled ? (
-          <>
-            <b>Your goal this week: {fmtGoal(ctx.goal)} MET-hours</b>
-            <p className="small muted">{goalNote(state)}{ctx.steppingStone ? " A stepping stone; the guideline is still 7.5." : ""}</p>
-          </>
-        ) : offer.kind === "keep" ? (
-          <>
-            <b>Keep your goal at {fmtGoal(offer.from)}</b>
-            <p className="small muted">{offer.reason}</p>
-          </>
-        ) : (
-          <>
-            <b>{offer.kind === "raise" ? "Ready for more?" : "Want an easier goal for now?"}</b>
-            <p className="small">{offer.reason} I'd suggest {fmtGoal(offer.to)} MET-hours{offer.kind === "lower" ? ", a stepping stone back to 7.5" : ""}.</p>
-            <p className="xs muted">
-              {offer.kind === "raise"
-                ? `Rule: the lower of your last 2 weeks, rounded down to a multiple of ${RAISE_STEP}.`
-                : "Rule: under half the goal 3 weeks in a row → half the goal."}
-            </p>
-            <div className="btn-row" style={{ marginTop: 12 }}>
-              <button className="btn btn-primary" onClick={() => dispatch({ type: "acceptGoal", to: offer.to, reason: offer.reason })}>Change to {fmtGoal(offer.to)}</button>
-              <button className="btn btn-quiet" onClick={() => dispatch({ type: "keepGoal" })}>Keep {fmtGoal(offer.from)}</button>
-            </div>
-            <OtherInput placeholder="Other: e.g. make it 6" onSubmit={typedGoal} hint={hint} />
-          </>
-        )}
-      </div>
-    </section>
+    <div className={`goal-offer ${offer.kind}`} style={{ marginTop: 12 }}>
+      {state.recapHandled ? (
+        <>
+          <b>Your goal this week: {fmtGoal(ctx.goal)} MET-hours</b>
+          <p className="small muted">{goalNote(state)}{ctx.steppingStone ? " A stepping stone; the guideline is still 7.5." : ""}</p>
+        </>
+      ) : offer.kind === "keep" ? (
+        <>
+          <b>Keep your goal at {fmtGoal(offer.from)}</b>
+          <p className="small muted">{offer.reason}</p>
+        </>
+      ) : (
+        <>
+          <b>{offer.kind === "raise" ? "Ready for more?" : "Want an easier goal for now?"}</b>
+          <p className="small">{offer.reason} I'd suggest {fmtGoal(offer.to)} MET-hours{offer.kind === "lower" ? ", a stepping stone back to 7.5" : ""}.</p>
+          <p className="xs muted">
+            {offer.kind === "raise"
+              ? `Rule: the lower of your last 2 weeks, rounded down to a multiple of ${RAISE_STEP}.`
+              : "Rule: under half the goal 3 weeks in a row → half the goal."}
+          </p>
+          <div className="btn-row" style={{ marginTop: 12 }}>
+            <button className="btn btn-primary" onClick={() => dispatch({ type: "acceptGoal", to: offer.to, reason: offer.reason })}>Change to {fmtGoal(offer.to)}</button>
+            <button className="btn btn-quiet" onClick={() => dispatch({ type: "keepGoal" })}>Keep {fmtGoal(offer.from)}</button>
+          </div>
+          <OtherInput placeholder="Other: e.g. make it 6" onSubmit={typedGoal} hint={hint} />
+        </>
+      )}
+    </div>
   );
 }
 
-const MONTH_NAMES = Array.from({ length: 12 }, (_, m) => new Date(2000, m, 1).toLocaleDateString(undefined, { month: "long" }));
+// ---------------------------------------------------------------------------------------------
+// Month
 
 /**
- * Past weeks one month at a time, picked with a Year and a Month dropdown
- * (only months with data are listed). It opens on the latest month. The
- * month shows its trophies and streaks, then a calendar: a row per week, a
- * flame on each day the app was opened (days in a row joined into a band),
- * and a trophy at the end of each week that reached its goal.
+ * Past weeks one month at a time, the latest month first; the arrows step to an earlier or
+ * later month (only months with data). The month shows its trophies and streaks, then a
+ * calendar: a row per week, a flame on each day the app was opened (days in a row joined into
+ * a band), and a trophy at the end of each week that reached its goal.
  */
-function MonthByMonth() {
+function MonthView() {
   const { ctx } = useStore();
-  const [pick, setPick] = useState<string | null>(null);
+  const [back, setBack] = useState(0);
   const months = useMemo(
     () => {
       // With the backend, the months come added up already; otherwise they are added up here.
@@ -359,35 +467,27 @@ function MonthByMonth() {
   );
   if (!months.length) {
     return (
-      <section className="section">
-        <h2>Month by month</h2>
+      <div className="pg-page">
+        <PeriodHead unit="month" label="Month by month" />
         <p className="small muted">Nothing here yet. Check back after your first full week.</p>
-      </section>
+      </div>
     );
   }
 
-  const p = months.find((m) => m.key === pick) ?? months[0];
-  const years = [...new Set(months.map((m) => m.year))];
-  const inYear = months.filter((m) => m.year === p.year).sort((a, b) => a.month - b.month);
+  // Newest first.
+  const step = Math.min(back, months.length - 1);
+  const p = months[step];
   const ordered = [...p.weeks].sort((a, b) => a.start.getTime() - b.start.getTime());
 
   return (
-    <section className="section">
-      <h2>Month by month</h2>
-      <div className="pg-month-pick">
-        <label>
-          <span className="cl-label">Year</span>
-          <select className="cl-select" value={p.year} onChange={(e) => setPick(months.find((m) => m.year === Number(e.target.value))!.key)}>
-            {years.map((y) => <option key={y} value={y}>{y}</option>)}
-          </select>
-        </label>
-        <label>
-          <span className="cl-label">Month</span>
-          <select className="cl-select" value={p.key} onChange={(e) => setPick(e.target.value)}>
-            {inYear.map((m) => <option key={m.key} value={m.key}>{MONTH_NAMES[m.month]}{m.partial ? " (so far)" : ""}</option>)}
-          </select>
-        </label>
-      </div>
+    <div className="pg-page">
+      <PeriodHead
+        unit="month"
+        label={p.label}
+        sub={p.partial ? "So far" : undefined}
+        earlier={step < months.length - 1 ? () => setBack(step + 1) : undefined}
+        later={step > 0 ? () => setBack(step - 1) : undefined}
+      />
       <div className="pg-cal-card">
         <div className="week-list-head">
           <b>{p.label}{p.partial && <span className="muted" style={{ fontWeight: 400 }}> · so far</span>}</b>
@@ -401,7 +501,7 @@ function MonthByMonth() {
         <RewardCalendar weeks={ordered} month={{ year: p.year, month: p.month }} />
       </div>
       <RewardKey />
-    </section>
+    </div>
   );
 }
 

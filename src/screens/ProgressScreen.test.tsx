@@ -1,66 +1,85 @@
 /**
- * Progress shows one page at a time: This week (with how rewards work), Day by day (with
- * logging a workout), Last week and Month by month. The VO2 max card and the row of buttons
- * stay on top, and the tab opens on This week.
+ * Progress shows one view at a time, picked with a Week | Month switch under the VO2 max card.
+ * Week opens on this week: a bar for each day, the trophy and streak, changing the plan,
+ * logging a workout, and how rewards work. Arrows step to earlier weeks and months; there is
+ * no earlier week for a new visitor, and nothing later than this week.
  */
+import type { ReactElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
-import { StoreProvider } from "../state/store";
-import { PROGRESS_PAGES, ProgressPage, ProgressScreen, type ProgressPageId } from "./ProgressScreen";
+import { DemoFrameContext } from "../demo/frame";
+import { StoreProvider, initialState } from "../state/store";
+import { PROGRESS_VIEWS, ProgressPage, ProgressScreen, type ProgressView } from "./ProgressScreen";
 
-/** The page as a new visitor's first paint draws it: no past weeks yet. */
-const page = (id: ProgressPageId) => renderToStaticMarkup(<StoreProvider><ProgressPage page={id} /></StoreProvider>);
-const screen = () => renderToStaticMarkup(<StoreProvider><ProgressScreen /></StoreProvider>);
+/** A page as a new visitor's first paint draws it: no past weeks yet. */
+const draw = (el: ReactElement) => renderToStaticMarkup(<StoreProvider>{el}</StoreProvider>);
+/** The same page for a demo user with past weeks, drawn the way a demo flow draws the phone. */
+const drawFor = (persona: string, el: ReactElement) => renderToStaticMarkup(
+  <StoreProvider>
+    <DemoFrameContext.Provider value={{ screen: "progress", state: initialState(persona), view: {}, ms: 0 }}>{el}</DemoFrameContext.Provider>
+  </StoreProvider>,
+);
+const page = (view: ProgressView) => draw(<ProgressPage view={view} />);
 
 const LOG = "Log a workout Fitbit missed";
 const FOOTNOTE = "MET-hours = MET value × minutes ÷ 60";
 
-describe("the pages of Progress", () => {
-  it("has four, in this order", () => {
-    expect(PROGRESS_PAGES.map((p) => p.label)).toEqual(["This week", "Day by day", "Last week", "Month by month"]);
+describe("the views of Progress", () => {
+  it("are Week and Month, in this order", () => {
+    expect(PROGRESS_VIEWS.map((v) => v.label)).toEqual(["Week", "Month"]);
   });
 
-  it("opens on This week, with the VO2 max card above the buttons", () => {
-    const html = screen();
-    expect(html).toMatch(/aria-pressed="true"[^>]*>This week</);
-    for (const other of ["Day by day", "Last week", "Month by month"]) expect(html).toMatch(new RegExp(`aria-pressed="false"[^>]*>${other}<`));
+  it("opens on Week, with the VO2 max card above the switch", () => {
+    const html = draw(<ProgressScreen />);
+    expect(html).toMatch(/aria-pressed="true"[^>]*>Week</);
+    expect(html).toMatch(/aria-pressed="false"[^>]*>Month</);
     expect(html.indexOf("VO2 max")).toBeGreaterThan(-1);
-    expect(html.indexOf("VO2 max")).toBeLessThan(html.indexOf("pg-tabs"));
+    expect(html.indexOf("VO2 max")).toBeLessThan(html.indexOf("pg-switch"));
     expect(html).toContain("<h2>This week</h2>");
-    expect(html).not.toContain("<h2>Day by day</h2>");
-    expect(html).not.toContain("<h2>Last week</h2>");
-    expect(html).not.toContain("<h2>Month by month</h2>");
   });
+});
 
-  it("This week ends with how rewards work, and has no day list", () => {
+describe("Week", () => {
+  it("this week has a bar per day, the plan, the trophy and streak, logging a workout and how rewards work", () => {
     const html = page("week");
-    expect(html).toContain("MET-hours</span>");
+    expect(html.match(/class="day-col[ "]/g)).toHaveLength(7);
+    expect(html).toContain("Update my goals");
     expect(html).toContain("to this week&#x27;s trophy");
     expect(html).toContain(" in a row</b>");
-    expect(html.indexOf("<h2>How rewards work</h2>")).toBeGreaterThan(html.indexOf(" in a row</b>"));
-    expect(html).not.toContain(LOG);
-    expect(html).not.toContain(FOOTNOTE);
-  });
-
-  it("Day by day has the seven days, the button to log a workout and the MET-hours note", () => {
-    const html = page("days");
-    expect(html.match(/<li class="day /g)).toHaveLength(7);
-    expect(html).toContain("Update my goals");
     expect(html).toContain(LOG);
     expect(html).toContain(FOOTNOTE);
-    expect(html).not.toContain("How rewards work");
+    expect(html.indexOf("<h2>How rewards work</h2>")).toBeGreaterThan(html.indexOf(LOG));
   });
 
-  it("Last week says when the first recap comes, before there is one", () => {
-    const html = page("last");
-    expect(html).toContain("<h2>Last week</h2>");
-    expect(html).toContain("Your first recap arrives on Sunday, after your first full week.");
-    expect(html).not.toContain("How rewards work");
+  it("no day is picked until one is tapped", () => {
+    const html = page("week");
+    expect(html).not.toContain('aria-pressed="true"');
+    expect(html).not.toContain("day-detail");
   });
 
-  it("Month by month says so when there is nothing to show yet", () => {
-    const html = page("months");
-    expect(html).toContain("<h2>Month by month</h2>");
+  it("a new visitor has no earlier week, and nothing comes after this week", () => {
+    const html = page("week");
+    expect(html).toMatch(/aria-label="Earlier week" disabled=""/);
+    expect(html).toMatch(/aria-label="Later week" disabled=""/);
+  });
+
+  it("a user with past weeks can step back to them", () => {
+    const html = drawFor("sam", <ProgressPage view="week" />);
+    expect(html).not.toMatch(/aria-label="Earlier week" disabled=""/);
+    expect(html).toMatch(/aria-label="Later week" disabled=""/);
+  });
+});
+
+describe("Month", () => {
+  it("says so when there is nothing to show yet", () => {
+    const html = page("month");
     expect(html).toContain("Nothing here yet. Check back after your first full week.");
+  });
+
+  it("opens on the latest month, with nothing later, and a calendar", () => {
+    const html = drawFor("sam", <ProgressPage view="month" />);
+    expect(html).toMatch(/aria-label="Later month" disabled=""/);
+    expect(html).toContain("pg-cal-card");
+    expect(html).not.toContain("<select");
   });
 });

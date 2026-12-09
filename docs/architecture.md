@@ -771,6 +771,56 @@ the left side's list, chart and buttons. The tests draw pages to text, so what n
 checked there by hand: playing in time, the tapped button's mark, the page moving to the right
 place, taps being ignored, and no request being sent while a flow is on.
 
+## Done: the backend page
+
+*See the backend →* in the demo controls opens *How the backend works* in the website's place
+(`src/backendPage/`): a diagram of the backend, a card for each box with pseudocode in numbered
+steps, the real code of each step, and one example workout followed from Fitbit to Memory. The
+README says what a visitor sees. The page is frontend only: it asks nothing of the backend, so it
+is the same with the backend, without it, and on the hosted demo.
+
+**Opening and closing change nothing.** `App.tsx` keeps the demo as it is underneath, out of sight
+and out of reach, and puts the page over it; the page's code is only loaded when it is first
+opened. Opening takes one step in the browser's history, so the browser's Back button leaves the
+page too; a reload starts in the demo. Nothing is dispatched to the app's state and nothing is sent
+to Memory.
+
+**The real code is a copy, taken from one commit.** `npm run snapshot:backend`
+(`scripts/snapshot-backend-code.mjs`) copies every `.py` of `backend/app` as it is in the latest
+commit that touched that folder into `src/backendPage/snapshot/app/`, and writes which commit and
+date that was to `snapshot/manifest.json`. The page reads its lines from the copy and
+*See on GitHub ↗* opens the same commit, so the line numbers on the page and behind the link are
+always the same. The copy does not follow the backend: after a change to `backend/app` the page
+keeps showing the older code until the script is run again. The script refuses while `backend/app`
+has changes that are not committed, and warns when the commit is not on a remote branch yet (the
+link opens once it is pushed).
+
+**A step finds its code by text, not by line number.** Each step in `boxes.ts` names a file, the
+functions or stretches to show, and the lines to light, each by how the line starts or what it
+contains (`code.ts` turns that into rows with their real numbers; a function's long opening comment
+is folded into one row). So renewing the copy moves the numbers by itself. What it can't do by
+itself is keep the pseudocode true: after renewing, run the tests. `code.test.ts` fails for every
+step that no longer finds its lines, and for the numbers the pseudocode quotes that it checks
+against the copy (3.5 MET, top 5, 20 seconds, …). Read those steps again against the new code, and
+look over the other steps of any function that changed.
+
+| To change | Edit |
+|---|---|
+| A box's name, description, *Used in*, pseudocode, or the code a step shows and lights | `src/backendPage/boxes.ts` |
+| The example workout in its three forms, and the two notes between them | `src/backendPage/journey.ts` |
+| The diagram | `src/backendPage/Diagram.tsx` |
+| What a press changes (a box, a step, a part, back to the diagram) | `src/backendPage/view.ts` |
+| The page's title, introduction, hint card and layout | `src/backendPage/BackendPage.tsx`, and `.bp-*` in `src/styles.css` |
+| Which commit's code is shown | run `npm run snapshot:backend` |
+
+**Tests** (`src/backendPage/*.test.ts(x)`): the page drawn in each of its states (the hint card,
+each box's card, each step's code, each part of the workout's journey); what each press changes;
+every step finding its code, with lit lines; the pseudocode's numbers against the copy; and the
+example workout held to the real rules (the simpler JSON is what `fitbit_data.py` makes of the raw
+JSON, the row is what the frontend sends to Memory for it, and its columns are the table's). The
+tests draw pages to text, so what needs a browser is checked there by hand: the lit lines scrolling
+into view, the keyboard, and the browser's Back button.
+
 ## Guardrails to keep
 
 - Only suggest activities that aren't marked inaccessible or ruled out today (the code filters options before Jev sees them; the verifier re-checks). Liked activities, learned from accepted suggestions, rank higher but don't limit the options.

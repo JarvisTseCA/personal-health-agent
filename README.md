@@ -274,16 +274,33 @@ welcome page; and five from the team's persona sheet, who skip onboarding: *Maya
 *Alex* short windows, *Jordan* two long days → goal raised on Sunday, *Sam* rotating shifts, *Priya* trains
 regularly → goal raise). With the backend each demo user has a Memory of their own, so switching away and
 back finds a named user's chat and settings as they were; *Fresh start* starts over each time. The controls
-come in four blocks under small titles. *User and day*: the demo user, *Skip onboarding* (a new user straight
-to Today; after that *Back to onboarding* takes its place, and starts *Fresh start* over at the welcome page)
-and *Pretend today is*. *Start over*: *Restart check-in* and *Reset demo* (every demo user, back to
-*Fresh start*). The last two blocks are to read only. *Suggestions from* says where Today's picks come from:
-the activity table with the backend, the app's own list of activities without it. *Backend status* is a box
-with a line each for the backend, Jev (live or mock), Chat's replies (ChatGPT or the placeholder) and Fitbit
-(real or simulated); without the backend it has one line, *Not running*. Under the four blocks is the small
-print: Fitbit data and VO2 max readings are simulated unless a real Fitbit is connected through the backend.
-How a feature works in use is shown by the demo flows on the left side; while one plays, the controls are
-dimmed and can't be used.
+come in four blocks under small titles. *Setup* says which user and which day: *Scenario* lists
+*Fresh start – New user* first and then the five demo users, each with the kind of user after the name
+(*Maya – Time-starved starter*), and *Pretend today is* picks the day. *Shortcuts* are the buttons that jump
+somewhere: *Skip onboarding* (a new user straight to Today; after that *Back to onboarding* takes its place,
+and starts *Fresh start* over at the welcome page), *Restart check-in* and *Reset demo* (every demo user,
+back to *Fresh start*). The last two blocks are to read. *Suggestions from* says where Today's picks come
+from: the activity table with the backend, the app's own list of activities without it. *Backend status* is
+a box with a line each for the backend, Jev (live or mock), Chat's replies (ChatGPT or the placeholder) and
+Fitbit (real or simulated); without the backend it has one line, *Not running*. Under the box,
+*See the backend →* opens the backend page. Under the four blocks is the small print: Fitbit data and VO2
+max readings are simulated unless a real Fitbit is connected through the backend. How a feature works in
+use is shown by the demo flows on the left side; while one plays, the controls are dimmed and can't be used.
+
+**The backend page** (*See the backend →* in the demo controls): the whole website gives way to
+*How the backend works*. On the left is a diagram, read from left to right: the app, the backend's three
+parts with a box for each thing it does (*Connect*: *Fitbit sync*; *Suggest*: *Daily suggestion* and *Chat*;
+*Memory*: *Save user data*), and what the backend talks to (*Fitbit*, *Jev*, *ChatGPT*, *Database*). A click
+on a box opens its card on the right: what the box does, where the demo uses it, and how it works, as
+pseudocode in numbered steps. *See the real code →*, or a click on a step, puts the backend's own code for
+that step in the diagram's place: the lines that do the step are lit, every line has its real number in the
+file, and *See on GitHub ↗* opens the same lines. The cards of *Fitbit sync* and *Fitbit* also show
+*One workout's journey*: one example walk as Google sends it, as the backend passes it on, and as the row
+Memory stores. *VO₂ Max Pal* in the diagram, or the browser's Back button, leads back to the demo, which is
+as it was left: opening and closing the page changes nothing about the user and writes nothing to Memory.
+The page asks nothing of the backend, so it is the same on the hosted demo. The code it shows is a copy
+kept in the frontend, taken from one commit; it does not follow later changes to the backend until
+`npm run snapshot:backend` renews it ([docs/architecture.md](docs/architecture.md#done-the-backend-page)).
 
 **The left side** (on desktop) follows the page the phone is on. Its heading is the page's name (First
 steps, Today, Progress, Chat or Settings), with two or three sentences on that page under it, and then the
@@ -910,6 +927,7 @@ later decision changes an earlier one, the earlier row says so instead of being 
 | Dec 8, 2026 | Progress, demo | **Five more Progress flows, and flows that follow the numbers.** Log a workout Fitbit missed · Last week and next week's goal · Earn this week's trophy · Month by month · VO2 max and your training. A flow keeps the old numbers on screen a moment before they count to the new ones; the week's first day, and a new week, go through the days one by one; Chat's charts and the VO2 max line draw in; a flashed part of the page stays about three seconds. | Progress had one flow, and in the others the numbers changed before a visitor could see what changed them. |
 | Dec 8, 2026 | Chat | **A long message wraps in the message box.** The box grows with what is typed, up to four lines, and scrolls after that; Enter sends and Shift+Enter starts a new line. In a demo the blinking cursor follows the letters onto the next line. | A demo question ran past the box's right edge, so its end couldn't be read. |
 | Dec 8, 2026 | Demo controls | **The demo controls only control; how a feature works is shown on the left.** Five buttons are gone: *First log-in: plan the week*, *Open Progress*, *Simulate a calendar edit*, *Simulate a Fitbit sync* and *Show the how-to video example*. *Start today's check-in over* is now *Restart check-in*. What is left sits in four blocks under small titles: *User and day*, *Start over*, *Suggestions from* and *Backend status*. *Back to onboarding* is new: it takes *Skip onboarding*'s place once *Fresh start* is past onboarding. *Suggestions from* is no longer a choice: it says where picks come from. *Jev prompt*, *Verifier checks* and *What the agent sees* are gone from the backend's block; a status box says what the backend is running on (Jev live or mock, who writes Chat's replies, Fitbit real or simulated). The small print (*Demo build. Fitbit data and VO2 max readings are simulated…*) moved from the bottom of the left side to under these blocks. | The left side's demo flows show the same things, and some of what the panel showed no longer matched the app. How the backend is shown will be redone as a whole. After *Skip onboarding* the only ways back were resetting the whole demo, or picking another demo user and then *Fresh start* again. |
+| Dec 8, 2026 | Demo controls, backend page | **A page about the backend, and the first two blocks of the demo controls renamed.** *See the backend →*, under the status box, opens *How the backend works* in the website's place: a diagram of the backend's parts, a card for each box with pseudocode in numbered steps, the real code of each step with its lines lit and a link to the same lines on GitHub, and one example walk followed from Fitbit's JSON to Memory's row. The real code is a copy taken from one commit and kept in the frontend (`npm run snapshot:backend` renews it), so the page needs no backend. In the demo controls the first block is now *Setup* (*Scenario*, *Pretend today is*) and the second *Shortcuts* (the onboarding button, *Restart check-in*, *Reset demo*); *Scenario* lists *Fresh start* first and says after each name what kind of user it is. | Someone watching the demo had nowhere to see what the backend looks like; the status box only says what it is running on. The page had to work on the hosted demo too, where there may be no backend to ask. In the demo controls, where the onboarding button sat, the two titles, and the order and names in *Scenario* were not clear enough. |
 
 Still open:
 
@@ -986,6 +1004,9 @@ src/
   screens/        One file per screen / bottom sheet
   components/     Flame, trophy and month calendar, VO2 max card, video card, AI notice, week bars,
                   time options, icons, sheet, demo panel, side panel (the left side)
+  backendPage/    The backend page ("See the backend" in the demo controls): the diagram, each box's
+                  text, pseudocode and the code each step shows (boxes.ts), the example workout
+                  (journey.ts), and snapshot/, a copy of the backend's code taken from one commit
   demo/           The demo flows the left side plays on the phone: each page's flows (flows/), how
                   their images are made with the app's own reducer (reel.ts), the player, the
                   rhythm they play to (rhythm.ts, reveal.ts), the finger, and the layer that shows
@@ -993,6 +1014,7 @@ src/
 docs/architecture.md   How to add the LLM and database
 docs/testing-and-hosting.md   How the team tests the app and hosts the backend
 scripts/phase3_walkthrough.py   Drives the app in a browser through every persona, place and decline
+scripts/snapshot-backend-code.mjs   Renews the backend page's copy of the code (npm run snapshot:backend)
 render.yaml            Render setup for hosting the backend
 ```
 

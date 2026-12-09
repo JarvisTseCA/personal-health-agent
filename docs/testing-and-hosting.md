@@ -132,7 +132,8 @@ writes every pick to `walkthrough.json` (git-ignored). It exits with an error if
    - the median and slowest wait
 4. For a few picks, read Jev's answers in the backend's terminal (the whole prompt and answer with
    `LOG_LEVEL=DEBUG` in `.env`). Do they make sense for the persona, the place and the energy?
-   The demo controls no longer show them (Dec 8, 2026); how the backend is shown will be redone.
+   The demo controls no longer show them (Dec 8, 2026). The backend page (*See the backend →*) shows
+   how a pick is made, in pseudocode and code; it does not show one pick's prompt and answer.
 5. Decide the fallback wait (open question 2 in the plan). It's 10 s now, `TABLE_WAIT_MS` in
    `src/state/suggestSource.ts`. If the slowest live picks are near it, raise it or speed up
    the backend.

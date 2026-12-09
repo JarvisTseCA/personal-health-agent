@@ -243,7 +243,7 @@ export const PERSONAS: DemoPersona[] = [
   {
     id: "fresh",
     name: "Fresh start",
-    blurb: "New user: no history, nothing recorded this week. The first log-in button starts here.",
+    blurb: "New user: no history, nothing recorded this week. Starts at onboarding.",
     goal: 7.5,
     enjoyed: ["cycling", "dancing"],
     access: { cycling: "have", dancing: "have" },

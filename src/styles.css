@@ -583,6 +583,27 @@ input[type="range"] { width: 100%; accent-color: var(--ink); height: 32px; }
 /* A demo flow is on the phone: these controls are for the app underneath, and wait. */
 .demo-panel.is-away { opacity: .4; }
 .demo-panel h2 { font-size: var(--t-lg); font-weight: 700; }
+/* The title's row: the title at the left, the small QR button at the right end. */
+.demo-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.demo-head .icon-btn { border-color: var(--line-strong); }
+.demo-head .icon-btn:hover { background: var(--wash); }
+/* The live demo's QR code, large, in the middle of the website over a dimmed page. */
+.qr-backdrop {
+  position: fixed; inset: 0; z-index: 90; display: grid; place-items: center; padding: 20px;
+  background: rgba(31, 27, 58, .55); animation: fade 160ms ease-out;
+}
+.qr-dialog {
+  position: relative; width: min(440px, 100%); max-height: 100%; overflow: auto;
+  display: flex; flex-direction: column; align-items: center; gap: 14px;
+  padding: 24px 24px 22px; border-radius: 24px; background: var(--surface);
+  box-shadow: 0 30px 60px -20px rgba(31, 27, 58, .6); text-align: center;
+}
+.qr-dialog h2 { font-size: var(--t-xl); font-weight: 800; padding: 0 44px; }
+.qr-close { position: absolute; top: 14px; right: 14px; }
+.qr-close:hover { background: var(--wash); }
+/* As large as the dialog and the screen allow, always whole and square. */
+.qr-code { display: block; width: min(100%, 62dvh); height: auto; aspect-ratio: 1; border-radius: 16px; }
+.qr-address { font-family: "Chivo Mono", ui-monospace, monospace; font-size: var(--t-sm); color: var(--ink-2); overflow-wrap: anywhere; }
 .demo-panel .group { display: flex; flex-direction: column; gap: 8px; }
 .demo-panel label { font-size: var(--t-sm); color: var(--ink-2); }
 .demo-panel select { min-height: 40px; border-radius: 10px; border: 1.5px solid var(--line-strong); background: var(--surface); padding: 0 10px; }

@@ -75,6 +75,13 @@ export const ArrowIcon = ({ dir = "up", ...p }: P & { dir?: "up" | "down" }) => 
 export const CloseIcon = (p: P) => (
   <svg viewBox="0 0 24 24" {...base} {...p} aria-hidden><path d="M6 6l12 12M18 6L6 18" /></svg>
 );
+/** The live demo's QR code: three corner squares and a few dots */
+export const QrIcon = (p: P) => (
+  <svg viewBox="0 0 24 24" {...base} {...p} aria-hidden>
+    <rect x="4" y="4" width="6" height="6" rx="1" /><rect x="14" y="4" width="6" height="6" rx="1" /><rect x="4" y="14" width="6" height="6" rx="1" />
+    <path d="M14 14h2v2M20 14v2M14 20h2M18 18h2v2" />
+  </svg>
+);
 export const PencilIcon = (p: P) => (
   <svg viewBox="0 0 24 24" {...base} {...p} aria-hidden>
     <path d="M14.5 5.5l4 4" /><path d="M4 20l1-4.5L16 4.5a1.4 1.4 0 0 1 2 0l1.5 1.5a1.4 1.4 0 0 1 0 2L8.5 19z" />

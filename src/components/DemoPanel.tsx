@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { PERSONAS } from "../data/mockFitbit";
+import { PERSONAS, type DemoPersona } from "../data/mockFitbit";
 import { backendHealth, type BackendHealth } from "../services/backend";
 import { fitbitStatus, type FitbitStatus } from "../services/fitbit";
 import { personaProfile, useStore } from "../state/store";
@@ -13,6 +13,11 @@ import { isHidden } from "../state/screens";
 export const SMALL_PRINT = "Demo build. Fitbit data and VO2 max readings are simulated unless a real Fitbit is connected through the backend.";
 /** Shown for the moment the page is still asking the backend. */
 const CHECKING = "Checking…";
+
+/** Scenario's choices in the order it lists them: Fresh start (a new user, the one a visitor starts as) first, then the demo users with a name. */
+export const SCENARIOS: DemoPersona[] = [...PERSONAS.filter((p) => p.id === "fresh"), ...PERSONAS.filter((p) => p.id !== "fresh")];
+/** A choice as Scenario words it: the name, then the kind of user. */
+export const scenarioLabel = (p: Pick<DemoPersona, "name" | "type">) => `${p.name} – ${p.type}`;
 
 const FROM_TABLE = "The activity table (backend)";
 const FROM_OWN_LIST = "The app's own list of activities";
@@ -53,9 +58,9 @@ export function BackendStatus({ backend, fitbit }: { backend: BackendHealth | nu
 }
 
 /**
- * Presenter controls shown beside the phone on wide screens. Not part of the app itself: it sets
- * up the user on the phone (which demo user, which day, starting over), and under that it says,
- * to read only, where suggestions come from and what the backend is running on.
+ * Presenter controls shown beside the phone on wide screens. Not part of the app itself: Setup
+ * picks the user on the phone and the day, Shortcuts jump past onboarding or start over, and
+ * under those it says, to read only, where suggestions come from and what the backend is running on.
  *
  * `away`: a demo flow is on the phone (the left side of the website plays it). The controls
  * are about the app underneath, which is out of sight, so they are dimmed and can't be used
@@ -85,7 +90,7 @@ export function DemoPanel({ go, away = false }: { go: (s: Screen) => void; away?
       <h2>Demo controls</h2>
 
       <section>
-        <h3>User and day</h3>
+        <h3>Setup</h3>
         <div className="group">
           <label htmlFor="persona">Scenario</label>
           <select id="persona" value={state.personaId} onChange={(e) => {
@@ -93,14 +98,10 @@ export function DemoPanel({ go, away = false }: { go: (s: Screen) => void; away?
             // Picked from onboarding: a demo user with a name skips it and lands on Today.
             if (!state.onboarded) go("today");
           }}>
-            {PERSONAS.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
+            {SCENARIOS.map((p) => <option key={p.id} value={p.id}>{scenarioLabel(p)}</option>)}
           </select>
           <p className="hint">{PERSONAS.find((p) => p.id === state.personaId)?.blurb}</p>
         </div>
-        {/* One place, two ways: past onboarding without going through it, and back to its start. Only Fresh start goes through onboarding. */}
-        {!state.onboarded
-          ? <button className="btn btn-quiet" onClick={skipOnboarding}>Skip onboarding</button>
-          : state.personaId === "fresh" && <button className="btn btn-quiet" onClick={backToOnboarding}>Back to onboarding</button>}
         <div className="group">
           <label htmlFor="today">Pretend today is</label>
           <select id="today" value={state.todayIndex} onChange={(e) => dispatch({ type: "setToday", index: Number(e.target.value) })}>
@@ -110,7 +111,11 @@ export function DemoPanel({ go, away = false }: { go: (s: Screen) => void; away?
       </section>
 
       <section>
-        <h3>Start over</h3>
+        <h3>Shortcuts</h3>
+        {/* One place, two ways: past onboarding without going through it, and back to its start. Only Fresh start goes through onboarding. */}
+        {!state.onboarded
+          ? <button className="btn btn-quiet" onClick={skipOnboarding}>Skip onboarding</button>
+          : state.personaId === "fresh" && <button className="btn btn-quiet" onClick={backToOnboarding}>Back to onboarding</button>}
         <button className="btn btn-quiet" disabled={!state.onboarded} onClick={() => { dispatch({ type: "restartDay" }); go("today"); }}>Restart check-in</button>
         {!isHidden("summary") && <button className="btn btn-quiet" disabled={!state.onboarded} onClick={() => { dispatch({ type: "overlay", overlay: null }); go("summary"); }}>Open Summary</button>}
         <button className="btn btn-quiet" onClick={() => { dispatch({ type: "reset" }); go("onboarding"); }}>Reset demo</button>

@@ -1,7 +1,8 @@
 /**
  * The right side of the website: the presenter's controls, in four blocks under small titles.
- * The first two are controls (the demo user and the day, starting over). The last two are to
- * read only (where suggestions come from, what the backend is running on).
+ * The first two are controls: Setup (the demo user and the day) and Shortcuts (past onboarding
+ * or back to it, the check-in again, the whole demo again). The last two are to read only
+ * (where suggestions come from, what the backend is running on).
  *
  * These tests draw the panel to text. What it asks the backend once it is on the page (its
  * effects) needs a browser; what it then says is checked here through the two pieces that say it.
@@ -17,7 +18,7 @@ import { numbersLike } from "../services/numbers.testkit";
 import { isHidden } from "../state/screens";
 import { initialState, personaProfile, reducer, StoreProvider } from "../state/store";
 import type { AppState } from "../state/types";
-import { BackendStatus, DemoPanel, SMALL_PRINT, suggestionsFrom } from "./DemoPanel";
+import { BackendStatus, DemoPanel, SCENARIOS, scenarioLabel, SMALL_PRINT, suggestionsFrom } from "./DemoPanel";
 
 afterEach(() => showNumbers(null, null));
 
@@ -64,29 +65,47 @@ describe("the demo controls", () => {
   it("come in four blocks under their titles, in this order", () => {
     for (const html of panels()) {
       expect(blocks(html)).toHaveLength(4);
-      expect(titles(html)).toEqual(["User and day", "Start over", "Suggestions from", "Backend status"]);
-      expect(blocks(html).map(titles)).toEqual([["User and day"], ["Start over"], ["Suggestions from"], ["Backend status"]]);
+      expect(titles(html)).toEqual(["Setup", "Shortcuts", "Suggestions from", "Backend status"]);
+      expect(blocks(html).map(titles)).toEqual([["Setup"], ["Shortcuts"], ["Suggestions from"], ["Backend status"]]);
     }
   });
 
-  it("User and day: the demo user, skipping onboarding, and the pretend day", () => {
-    const [first] = blocks(panel());
-    const at = (text: string) => first.indexOf(text);
-    expect(first).toContain('<label for="persona">Scenario</label>');
-    expect(first).toContain('<label for="today">Pretend today is</label>');
-    expect(at("Scenario")).toBeGreaterThan(-1);
-    expect(at("Skip onboarding")).toBeGreaterThan(at("Scenario"));
-    expect(at("Pretend today is")).toBeGreaterThan(at("Skip onboarding"));
-    expect(buttons(first)).toEqual(["Skip onboarding"]);
-    // Every demo user can be picked, and so can every day of the week.
-    for (const p of PERSONAS) expect(first).toContain(`>${p.name}</option>`);
-    expect(first.match(/<option\b/g)).toHaveLength(PERSONAS.length + 7);
-  });
-
-  it("Start over: the check-in again, or the whole demo", () => {
+  it("Setup: the demo user and the pretend day, and nothing to press", () => {
     for (const html of panels()) {
-      expect(buttons(blocks(html)[1])).toEqual(["Restart check-in", ...openSummary, "Reset demo"]);
+      const [first] = blocks(html);
+      expect(first).toContain('<label for="persona">Scenario</label>');
+      expect(first).toContain('<label for="today">Pretend today is</label>');
+      expect(first.indexOf("Scenario")).toBeGreaterThan(-1);
+      expect(first.indexOf("Pretend today is")).toBeGreaterThan(first.indexOf("Scenario"));
+      expect(buttons(first)).toEqual([]);
+      // Every demo user can be picked, and so can every day of the week.
+      expect(first.match(/<option\b/g)).toHaveLength(PERSONAS.length + 7);
     }
+  });
+
+  it("Scenario lists Fresh start first, and says after each name what kind of user it is", () => {
+    const listed = [...blocks(panel())[0].matchAll(/<option value="([a-z]+)"[^>]*>([^<]+)<\/option>/g)].map(([, id, text]) => [id, text]);
+    expect(listed).toEqual([
+      ["fresh", "Fresh start – New user"],
+      ["maya", "Maya – Time-starved starter"],
+      ["alex", "Alex – Busy habit builder"],
+      ["jordan", "Jordan – Weekend warrior"],
+      ["sam", "Sam – Shift-work regular"],
+      ["priya", "Priya – Dedicated trainer"],
+    ]);
+    // Every demo user is listed once, under its own name and kind.
+    expect(SCENARIOS.map((p) => p.id).sort()).toEqual(PERSONAS.map((p) => p.id).sort());
+    for (const p of PERSONAS) expect(scenarioLabel(p)).toBe(`${p.name} – ${p.type}`);
+    // Only what Scenario lists changed: the demo users themselves keep their order and their names.
+    expect(PERSONAS[0].id).toBe("maya");
+    expect(PERSONAS.find((p) => p.id === "fresh")!.name).toBe("Fresh start");
+  });
+
+  it("Shortcuts: past onboarding or back to it first, then the check-in again, then the whole demo", () => {
+    const [fresh, past, named] = panels().map((html) => buttons(blocks(html)[1]));
+    expect(fresh).toEqual(["Skip onboarding", "Restart check-in", ...openSummary, "Reset demo"]);
+    expect(past).toEqual(["Back to onboarding", "Restart check-in", ...openSummary, "Reset demo"]);
+    expect(named).toEqual(["Restart check-in", ...openSummary, "Reset demo"]);
   });
 
   it("Skip onboarding is there until onboarding is done, and Restart check-in waits for it", () => {
@@ -116,19 +135,18 @@ describe("the demo controls", () => {
     expect(buttons(past)).toEqual(["Back to onboarding", "Restart check-in", ...openSummary, "Reset demo"]);
     expect(button(past, "Back to onboarding")).not.toContain("disabled");
     expect(button(past, "Restart check-in")).not.toContain("disabled");
-    // In the same place: between the demo user and the pretend day.
-    const [first] = blocks(past);
-    expect(buttons(first)).toEqual(["Back to onboarding"]);
-    expect(first.indexOf("Back to onboarding")).toBeGreaterThan(first.indexOf("Scenario"));
-    expect(first.indexOf("Pretend today is")).toBeGreaterThan(first.indexOf("Back to onboarding"));
+    // In the same place: first in Shortcuts.
+    const [first, second] = blocks(past);
+    expect(buttons(second)[0]).toBe("Back to onboarding");
+    expect(panel()).not.toContain("Back to onboarding");
     // Scenario still says Fresh start, which is why it can't be picked there again.
-    expect(first).toMatch(/<option value="fresh" selected="">Fresh start<\/option>/);
+    expect(first).toMatch(/<option value="fresh" selected="">Fresh start – New user<\/option>/);
   });
 
   it("a demo user with a name has neither: they never go through onboarding", () => {
     for (const p of PERSONAS.filter((x) => x.id !== "fresh")) {
       const html = panel(reducer(initialState(), { type: "loadPersona", personaId: p.id }));
-      expect(buttons(blocks(html)[0])).toEqual([]);
+      expect(buttons(blocks(html)[1])).toEqual(["Restart check-in", ...openSummary, "Reset demo"]);
       expect(html).not.toContain("Back to onboarding");
       expect(html).not.toContain("Skip onboarding");
     }

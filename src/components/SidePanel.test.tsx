@@ -103,8 +103,7 @@ describe("the left side of the website", () => {
 
   it("knows which page a screen of the phone belongs to", () => {
     expect(PAGES.map(pageOf)).toEqual(PAGES);
-    // Hidden for now, so nothing opens them; if one is ever shown, Today's introduction stands in.
-    expect(pageOf("summary")).toBe("today");
+    // Hidden for now, so nothing opens it; if it is ever shown, Today's introduction stands in.
     expect(pageOf("showcase")).toBe("today");
   });
 });

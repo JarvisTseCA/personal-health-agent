@@ -5,14 +5,13 @@ import { SidePanel } from "./components/SidePanel";
 import { DemoLayer } from "./demo/DemoLayer";
 import { useDemo } from "./demo/DemoProvider";
 import { pageOf } from "./demo/pages";
-import { BeachIcon, ChatIcon, ProgressIcon, GearIcon, SummaryIcon, TodayIcon } from "./components/Icons";
+import { BeachIcon, ChatIcon, ProgressIcon, GearIcon, TodayIcon } from "./components/Icons";
 import { ChatScreen } from "./screens/ChatScreen";
 import { Onboarding } from "./screens/Onboarding";
 import { PreferencesSheet } from "./screens/PreferencesSheet";
 import { ProgressScreen } from "./screens/ProgressScreen";
 import { SettingsScreen } from "./screens/SettingsScreen";
 import { ShowcaseScreen } from "./screens/ShowcaseScreen";
-import { SummaryScreen } from "./screens/SummaryScreen";
 import { fmt } from "./lib/met";
 import { TodayScreen } from "./screens/TodayScreen";
 import { useStore } from "./state/store";
@@ -24,19 +23,25 @@ const TABS: Array<{ id: Screen; label: string; Icon: ComponentType<{ className?:
   { id: "today", label: "Today", Icon: TodayIcon },
   { id: "progress", label: "Progress", Icon: ProgressIcon },
   { id: "chat", label: "Chat", Icon: ChatIcon },
-  { id: "summary", label: "Summary", Icon: SummaryIcon },
   { id: "settings", label: "Settings", Icon: GearIcon },
 ];
 
-const SCREENS: Screen[] = ["onboarding", "today", "progress", "chat", "summary", "showcase", "settings"];
-/** Old links: Week and Medals are now part of Progress; Coach is now Chat; Clinician is now Summary. */
-const RENAMED: Record<string, Screen> = { week: "progress", medals: "progress", coach: "chat", clinician: "summary" };
+const SCREENS: Screen[] = ["onboarding", "today", "progress", "chat", "showcase", "settings"];
+/**
+ * Old links: Week and Medals are now part of Progress; Coach is now Chat. The Summary page is gone
+ * (2026-12-09): its old links (#summary, and #clinician before that) name no screen, so they open Today.
+ */
+const RENAMED: Record<string, Screen> = { week: "progress", medals: "progress", coach: "chat" };
+
+/** The screen a link's name stands for (the part after #); null when it names none that can be opened. */
+export function screenNamed(name: string): Screen | null {
+  const h = (RENAMED[name] ?? name) as Screen;
+  return SCREENS.includes(h) && !isHidden(h) ? h : null;
+}
 
 /** Screen lives in the URL hash (#progress) so links and refreshes keep your place. */
 function readHash(): Screen | null {
-  const raw = window.location.hash.replace(/^#\/?/, "");
-  const h = (RENAMED[raw] ?? raw) as Screen;
-  return SCREENS.includes(h) && !isHidden(h) ? h : null;
+  return screenNamed(window.location.hash.replace(/^#\/?/, ""));
 }
 
 function Clock() {
@@ -126,7 +131,6 @@ export function PhoneBody({ screen, go }: { screen: Screen; go: (to: Screen) => 
           {active === "onboarding" && <Onboarding onDone={() => go("today")} />}
           {active === "today" && <TodayScreen go={go} openPrefs={() => dispatch({ type: "overlay", overlay: "prefs" })} />}
           {active === "progress" && <ProgressScreen />}
-          {active === "summary" && <SummaryScreen go={go} />}
           {active === "showcase" && <ShowcaseScreen />}
           {active === "settings" && <SettingsScreen />}
         </main>
@@ -151,7 +155,7 @@ export function PhoneBody({ screen, go }: { screen: Screen; go: (to: Screen) => 
         </nav>
       )}
 
-      {overlay === "prefs" && <PreferencesSheet onClose={close} openSummary={() => { close(); go("summary"); }} openSettings={() => { close(); go("settings"); }} />}
+      {overlay === "prefs" && <PreferencesSheet onClose={close} openSettings={() => { close(); go("settings"); }} />}
 
       {state.toast && (
         <div className="toast" role="status">

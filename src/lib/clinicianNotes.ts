@@ -8,7 +8,7 @@
  *  - moderate only / avoid vigorous → nothing at 6 MET or more
  *  - strength training → strength picks get a boost (if strength is on the list)
  * The weekly goal is never changed by a note: the user changes it on Progress.
- * Removing a note (Summary or Preferences) undoes its effect.
+ * Removing a note (in Preferences) undoes its effect.
  */
 
 export interface ClinicianNote {

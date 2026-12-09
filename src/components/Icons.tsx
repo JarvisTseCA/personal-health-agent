@@ -75,12 +75,6 @@ export const ArrowIcon = ({ dir = "up", ...p }: P & { dir?: "up" | "down" }) => 
 export const CloseIcon = (p: P) => (
   <svg viewBox="0 0 24 24" {...base} {...p} aria-hidden><path d="M6 6l12 12M18 6L6 18" /></svg>
 );
-/** Summary tab: a clipboard with a small chart */
-export const SummaryIcon = (p: P) => (
-  <svg viewBox="0 0 24 24" {...base} {...p} aria-hidden>
-    <rect x="5" y="4.5" width="14" height="16" rx="2" /><path d="M9 3h6v3H9z" /><path d="M8.5 16.5v-2.5M12 16.5v-5M15.5 16.5v-3.5" />
-  </svg>
-);
 export const PencilIcon = (p: P) => (
   <svg viewBox="0 0 24 24" {...base} {...p} aria-hidden>
     <path d="M14.5 5.5l4 4" /><path d="M4 20l1-4.5L16 4.5a1.4 1.4 0 0 1 2 0l1.5 1.5a1.4 1.4 0 0 1 0 2L8.5 19z" />

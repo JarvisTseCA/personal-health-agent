@@ -323,7 +323,7 @@ export interface TodayState {
   nudged: boolean;
 }
 
-export type Screen = "onboarding" | "today" | "progress" | "chat" | "summary" | "showcase" | "settings";
+export type Screen = "onboarding" | "today" | "progress" | "chat" | "showcase" | "settings";
 export type Overlay = null | "prefs";
 
 export interface AppState {
@@ -364,7 +364,7 @@ export interface AppState {
   suggestSource?: SuggestSource;
   /** Activity-table rows the backend has suggested, by code, so a reload still knows them */
   tableActivities?: Record<string, TableActivity>;
-  /** "Something hurts" reports, for the Summary tab's things to mention */
+  /** "Something hurts" reports, counted for the summary's things to mention (services/summary.ts) */
   painReports: number;
   overlay: Overlay;
   toast: string | null;

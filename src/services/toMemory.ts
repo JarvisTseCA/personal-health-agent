@@ -49,7 +49,7 @@ function workoutOf(s: Session, weekSunday: string): MemoryWorkout {
     date: addDays(weekSunday, s.dayIndex),
     // Only activities from the activity table have a code here, as in the app's own table request.
     activity_code: isTableId(s.variantId) ? codeOfTableId(s.variantId) : null,
-    // The family's name ("Walking" for every kind of walk): the Summary page groups by it.
+    // The family's name ("Walking" for every kind of walk): the summary's activity mix groups by it.
     activity_name: family.name,
     met: variant.met,
     duration_min: s.durationMin,

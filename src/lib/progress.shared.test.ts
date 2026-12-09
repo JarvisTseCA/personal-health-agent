@@ -1,6 +1,6 @@
 /**
  * The numbers that reach back past this week, against the shared examples: the streak, the
- * trophies, what each past week added up to, the goal offer, and the Summary page's averages.
+ * trophies, what each past week added up to, the goal offer, and the four-week summary's averages.
  *
  * The app and the backend each have their own copy of these calculations: here it is
  * src/lib/rewards.ts, src/lib/goal.ts, src/services/context.ts and src/services/summary.ts,

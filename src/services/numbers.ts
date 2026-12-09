@@ -8,7 +8,7 @@
  *
  *    contextFromNumbers()   → AgentContext (context.ts): this week, today, streak, trophies,
  *                             past weeks, goal offer, VO2 max
- *    summaryFromNumbers()   → the Summary page (summary.ts)
+ *    summaryFromNumbers()   → the four-week summary (summary.ts; no page shows it since the Summary page was removed)
  *    periodsFromNumbers()   → the month view on Progress (periods.ts)
  *
  * buildAgentContext(), buildSummary() and Progress ask numbersFor() first. It answers null
@@ -143,7 +143,7 @@ export function contextFromNumbers(state: AppState, n: Numbers): AgentContext {
   };
 }
 
-// --- The Summary page ----------------------------------------------------------------------------
+// --- The four-week summary -----------------------------------------------------------------------
 
 /** The color the app draws an activity in: its table row's, or the activity family of that name. */
 function colorOf(code: string | null, name: string): string {
@@ -155,7 +155,7 @@ function colorOf(code: string | null, name: string): string {
   return ACTIVITIES.find((f) => f.name === name)?.color ?? DEFAULT_COLOR;
 }
 
-/** The numbers behind the Summary page. The "things to mention" are sentences, written by summary.ts. */
+/** The four-week summary's numbers. The "things to mention" are sentences, written by summary.ts. */
 export function summaryFromNumbers(n: Numbers): Omit<Summary, "mention"> {
   const s = n.summary;
   return {

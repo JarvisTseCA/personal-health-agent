@@ -7,7 +7,6 @@ import { numbersFor } from "../services/numbers";
 import { DAY_NAMES_LONG } from "../lib/met";
 import type { Screen, SuggestSource } from "../state/types";
 import { suggestSourceOf } from "../state/suggestSource";
-import { isHidden } from "../state/screens";
 
 /** The small print: what in this build is simulated. Last in the panel, under what the backend runs on. */
 export const SMALL_PRINT = "Demo build. Fitbit data and VO2 max readings are simulated unless a real Fitbit is connected through the backend.";
@@ -123,7 +122,6 @@ export function DemoPanel({ go, away = false, seeBackend }: { go: (s: Screen) =>
           ? <button className="btn btn-quiet" onClick={skipOnboarding}>Skip onboarding</button>
           : state.personaId === "fresh" && <button className="btn btn-quiet" onClick={backToOnboarding}>Back to onboarding</button>}
         <button className="btn btn-quiet" disabled={!state.onboarded} onClick={() => { dispatch({ type: "restartDay" }); go("today"); }}>Restart check-in</button>
-        {!isHidden("summary") && <button className="btn btn-quiet" disabled={!state.onboarded} onClick={() => { dispatch({ type: "overlay", overlay: null }); go("summary"); }}>Open Summary</button>}
         <button className="btn btn-quiet" onClick={() => { dispatch({ type: "reset" }); go("onboarding"); }}>Reset demo</button>
       </section>
 

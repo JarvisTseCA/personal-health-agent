@@ -68,7 +68,7 @@ export const PAGE_INTRO: Record<DemoPage, string> = {
     "Changes here are used from the next suggestion on.",
 };
 
-/** The page a screen of the phone belongs to. Summary and Showcase are hidden for now and have no page of their own: Today's stands in. */
+/** The page a screen of the phone belongs to. Showcase is hidden for now and has no page of its own: Today's stands in. */
 export function pageOf(screen: Screen): DemoPage {
   return screen === "onboarding" || screen === "progress" || screen === "chat" || screen === "settings" ? screen : "today";
 }

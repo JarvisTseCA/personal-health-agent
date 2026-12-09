@@ -248,8 +248,8 @@ export class Reel {
 export interface FlowScript {
   id: string;
   page: DemoPage;
-  /** The group it is listed in on its page (demo/pages.ts) */
-  group: FlowGroup;
+  /** The group it is listed in on its page (demo/pages.ts). Missing: a flow of its own, above the page's groups. */
+  group?: FlowGroup;
   title: string;
   user: string;
   day: number;

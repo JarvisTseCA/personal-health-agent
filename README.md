@@ -306,11 +306,12 @@ kept in the frontend, taken from one commit; it does not follow later changes to
 
 **The left side** (on desktop) follows the page the phone is on. Its heading is the page's name (First
 steps, Today, Progress, Chat or Settings), with two or three sentences on that page under it, and then the
-page's **demo flows**, twenty-three in all. Each flow is a light purple tile, two to a row, in groups,
+page's **demo flows**, twenty-four in all. Each flow is a light purple tile, two to a row, in groups,
 each under a title with a small line icon (there is no "Demo flows" title):
 
 - *First steps*, Getting started: A new user's first visit · What a health condition changes
-- *Today*, Check-in (before a workout): A new user's first day · Check-in and suggestion · The calendar
+- *Today*, on its own above the groups: **Full sequence** (a new week, the check-in and its suggestion, then
+  the workout synced, every button tapped, in about 23 seconds). Check-in (before a workout): A new user's first day · Check-in and suggestion · The calendar
   block changed · A new week begins · A day off. Fitbit sync (after one): Sync Fitbit after a workout · An
   unplanned workout from Fitbit
 - *Progress*, Actions: How a workout shows up here · Log a workout Fitbit missed · Last week and next
@@ -934,6 +935,7 @@ later decision changes an earlier one, the earlier row says so instead of being 
 | Dec 8, 2026 | Demo controls, backend page | **A page about the backend, and the first two blocks of the demo controls renamed.** *See the backend →*, under the status box, opens *How the backend works* in the website's place: a diagram of the backend's parts, a card for each box with pseudocode in numbered steps, the real code of each step with its lines lit and a link to the same lines on GitHub, and one example walk followed from Fitbit's JSON to Memory's row. The real code is a copy taken from one commit and kept in the frontend (`npm run snapshot:backend` renews it), so the page needs no backend. In the demo controls the first block is now *Setup* (*Scenario*, *Pretend today is*) and the second *Shortcuts* (the onboarding button, *Restart check-in*, *Reset demo*); *Scenario* lists *Fresh start* first and says after each name what kind of user it is. | Someone watching the demo had nowhere to see what the backend looks like; the status box only says what it is running on. The page had to work on the hosted demo too, where there may be no backend to ask. In the demo controls, where the onboarding button sat, the two titles, and the order and names in *Scenario* were not clear enough. |
 | Dec 9, 2026 | Left side, demo | **Two flows play quicker.** *A new user's first visit* takes about 15 seconds instead of 29. In *A new week begins*, *Set each day's time again* goes straight to Friday's *Off* instead of through every day, and takes under 6 seconds instead of 17; its other steps keep the steady rhythm. A flow can now set a pace for its images (`Reel.at`), and the finger's glide and press shorten with a quicker tap, never under 0.75 s. | The two flows were too long to watch: onboarding is a row of simple pages, and a new week's days repeated what *A new user's first day* already shows. |
 | Dec 9, 2026 | Progress | **Progress opens on Month, and *How rewards work* moved there.** The tab opens on *Month* instead of *Week*. *How rewards work* is shown only under *Month*, after the calendar, also before the first full week. The MET-hours note (*MET-hours = MET value × minutes ÷ 60…*) ends both views, and in *Week* every week, not only this one. The VO2 max card's label reads *Your VO2 max (estimated with Fitbit data)*. The demo flows still show *Week*, since they are about the week on show. | The month's calendar of flames and trophies is where streaks and trophies show, so the rules belong next to it. The MET-hours note explains the numbers in both views. The VO2 max number is Fitbit's estimate, not a measurement. |
+| Dec 9, 2026 | Left side, demo | **Full sequence on Today.** One tile above *Check-in*, in no group, plays a whole loop for Sam on a Sunday: last week's recap and *Keep 7.5*, Friday *Off* and *Looks good*, *Keep 30 min*, *Outside*, *Normal*, *Let's start*, then *Sync Fitbit (demo)*, the workout logged and the week's numbers updated. Every button is tapped. It plays at 0.4 of the steady rhythm (`FULL_SEQUENCE_PACE`), about 23 seconds, under the 25-second limit. | One tile that shows the whole daily loop, a new week through a synced workout, for someone who has only a moment. |
 
 Still open:
 

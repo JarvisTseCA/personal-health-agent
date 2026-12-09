@@ -7,7 +7,7 @@ import { fmt, intensityOf } from "../../lib/met";
 import { buildAgentContext } from "../../services/context";
 import { flowsFor } from "../flows";
 import { paced, RHYTHM } from "../rhythm";
-import { NEW_WEEK_DAYS_PACE } from "./today";
+import { FULL_SEQUENCE_PACE, NEW_WEEK_DAYS_PACE } from "./today";
 import { buttons, flow as build, phone, said } from "../testkit";
 import type { DemoFlow } from "../types";
 
@@ -24,8 +24,9 @@ const first = (id: string, step: number) => flow(id).steps[step].frames[0];
 const last = (id: string, step: number) => flow(id).steps[step].frames.at(-1)!;
 
 describe("Today's demo flows", () => {
-  it("are these seven, in this order", () => {
+  it("are these eight, in this order", () => {
     expect(flowsFor("today").map((f) => f.title)).toEqual([
+      "Full sequence",
       "A new user's first day",
       "Check-in and suggestion",
       "Sync Fitbit after a workout",
@@ -160,6 +161,27 @@ describe("Today's demo flows", () => {
     // The toast is gone once the user answers.
     expect(first(id, 2).state.toast).toBeNull();
     expect(first(id, 3).state.today.current!.lead.durationMin).toBe(10);
+  });
+
+  it("the full sequence: a new week, the check-in and its suggestion, then the workout synced, every button tapped, in under 25 seconds", () => {
+    const id = "today-full-sequence";
+    expect(flowsFor("today")[0].id).toBe(id);
+    expect(flowsFor("today")[0].group).toBeUndefined();
+    expect(labels(id)).toEqual([
+      "A new week: last week's recap", "Friday off this week", "Today's check-in", "A suggestion",
+      "Fitbit syncs: the workout is logged", "This week's numbers update",
+    ]);
+    const f = flow(id);
+    const frames = f.steps.flatMap((s) => s.frames);
+    expect(frames.map((x) => x.view.tap).filter(Boolean)).toEqual(["Keep 7.5", "Off", "Looks good", "Keep 30 min", "Outside", "Normal", "Let's start", "Sync Fitbit (demo)"]);
+    expect(said(first(id, 0))[0]).toMatch(/^Last week you did /);
+    expect(last(id, 1).state.plan[5]).toBe("off");
+    expect(said(first(id, 2))).toContain("Your week is set: 7.5 MET-hours over 6 days. Now, today.");
+    expect(first(id, 3).state.today.current).toBeTruthy();
+    expect(said(first(id, 4))[said(first(id, 4)).length - 3]).toMatch(/^Fitbit synced: .*so I logged it\.$/);
+    expect(last(id, 5).state.sessions).toHaveLength(first(id, 0).state.sessions.length + 1);
+    expect(frames.every((x) => x.pace === FULL_SEQUENCE_PACE)).toBe(true);
+    expect(frames.reduce((t, x) => t + x.ms, 0)).toBeLessThan(25_000);
   });
 
   it("a new week: last week's recap, the goal kept, the days set again", () => {

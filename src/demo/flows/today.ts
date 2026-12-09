@@ -211,6 +211,49 @@ const newWeek: FlowScript = {
   },
 };
 
+/**
+ * The whole loop in one go, under 25 seconds, with every button tapped (Jarvis, 2026-12-09): a new week begins (last week's
+ * recap, the goal kept, Friday off), today's check-in and its suggestion, then the workout synced
+ * from Fitbit. Each part as in its own flow, at a quicker pace and with fewer stops.
+ */
+export const FULL_SEQUENCE_PACE = 0.4;
+
+const fullSequence: FlowScript = {
+  id: "today-full-sequence",
+  page: "today",
+  title: "Full sequence",
+  user: "sam",
+  day: 0,
+  film: (start) => {
+    const first = opened(start);
+    const r = new Reel(first, "today").at(FULL_SEQUENCE_PACE);
+    r.act({ type: "weekRecap", dayKey: first.today.dayKey, text: recapText(first) ?? "" });
+    const [keep, to] = setupGoalOptions(r.state)[0];
+    // A new week: the recap and the goal, kept.
+    r.step("A new week: last week's recap", { focus: "text:Last week" }).tap(keep);
+    r.act({ type: "setupGoal", label: keep, to });
+    // Friday off, then "Looks good" at once: the row shows Off as the finger moves on.
+    r.step("Friday off this week").tap(SLOT_LABEL.off, { mark: dayRow(5), within: dayRow(5) });
+    r.act({ type: "setSlot", day: 5, slot: "off" }).tap(SETUP_PLAN_DONE);
+    // Today's check-in and its suggestion: every button tapped, as in "Check-in and suggestion".
+    r.act({ type: "setupPlanDone", label: SETUP_PLAN_DONE });
+    r.step("Today's check-in").tap(keepTimeLabel(r.state));
+    r.act(tapped.keepTime());
+    r.shot().tap(PLACE_LABEL.outside);
+    r.act(tapped.place("outside"));
+    r.shot().tap(ENERGY_LABEL.normal);
+    r.act(tapped.energy("normal"));
+    r.step("A suggestion").tap("Let's start");
+    r.act(tapped.start(r.state));
+    // The workout, synced from Fitbit.
+    r.shot().tap("Sync Fitbit (demo)");
+    r.act({ type: "sync" });
+    r.step("Fitbit syncs: the workout is logged", { focus: "text:Fitbit synced" });
+    r.step("This week's numbers update", { focus: "top" });
+    return r;
+  },
+};
+
 const dayOff: FlowScript = {
   id: "today-day-off",
   page: "today",
@@ -226,4 +269,4 @@ const dayOff: FlowScript = {
   },
 };
 
-export const TODAY_FLOWS: FlowScript[] = [firstDay, checkIn, syncPlanned, syncUnplanned, calendar, newWeek, dayOff];
+export const TODAY_FLOWS: FlowScript[] = [fullSequence, firstDay, checkIn, syncPlanned, syncUnplanned, calendar, newWeek, dayOff];

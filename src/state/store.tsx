@@ -86,7 +86,7 @@ export function initialState(personaId = "fresh"): AppState {
   return Today.startDay(base);
 }
 
-/** The profile a persona has once past onboarding (picked in Scenario, or "Skip onboarding"), under the persona's own name. */
+/** The profile a persona has once past onboarding (picked in Persona, or "Skip onboarding"), under the persona's own name. */
 export function personaProfile(state: AppState): UserProfile {
   const p = PERSONAS.find((x) => x.id === state.personaId) ?? PERSONAS[0];
   return { ...state.profile, name: personaUserName(p), enjoyed: p.enjoyed, access: p.access, fitbitConnected: true, equipment: p.equipment, pickedCodes: undefined };

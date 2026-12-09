@@ -276,7 +276,7 @@ welcome page; and five from the team's persona sheet, who skip onboarding: *Maya
 *Alex* short windows, *Jordan* two long days → goal raised on Sunday, *Sam* rotating shifts, *Priya* trains
 regularly → goal raise). With the backend each demo user has a Memory of their own, so switching away and
 back finds a named user's chat and settings as they were; *Fresh start* starts over each time. The controls
-come in four blocks under small titles. *Setup* says which user and which day: *Scenario* lists
+come in four blocks under small titles. *Setup* says which user and which day: *Persona* lists
 *Fresh start – New user* first and then the five demo users, each with the kind of user after the name
 (*Maya – Time-starved starter*), and *Pretend today is* picks the day. *Shortcuts* are the buttons that jump
 somewhere: *Skip onboarding* (a new user straight to Today; after that *Back to onboarding* takes its place,
@@ -938,6 +938,7 @@ later decision changes an earlier one, the earlier row says so instead of being 
 | Dec 9, 2026 | Left side, demo | **Full sequence on Today.** One tile above *Check-in*, in no group, plays a whole loop for Sam on a Sunday: last week's recap and *Keep 7.5*, Friday *Off* and *Looks good*, *Keep 30 min*, *Outside*, *Normal*, *Let's start*, then *Sync Fitbit (demo)*, the workout logged and the week's numbers updated. Every button is tapped. It plays at 0.4 of the steady rhythm (`FULL_SEQUENCE_PACE`), about 23 seconds, under the 25-second limit. | One tile that shows the whole daily loop, a new week through a synced workout, for someone who has only a moment. |
 | Dec 9, 2026 | Left side, demo | ***Full sequence* is a group of its own.** It has a title with a route icon (Tabler `route`) above its tile, like *Check-in* and *Fitbit sync*, and comes first on Today. Its tile is now called *A new week, check-in and Fitbit sync*. (An icon inside the tile, tried the same day, was dropped.) | Every other section has its icon and name above its tiles; the tile names what the flow goes through. |
 | Dec 9, 2026 | Left side, demo | **In the full sequence the first pick is turned down.** The finger presses Today's *Other* box, *Not today, I'm too tired* is typed in letter by letter and sent; the coach answers *Let's take it easier* with a lighter pick (30 min of easy cycling, 4.3 MET, gives way to a walk, 3.8 MET), which is started and synced. The decline is saved with its reason. Demo flows can now type into Today's *Other* box as well as Chat's (`Reel.type(text, "today")`). The flow plays at 0.28 of the steady rhythm to stay under 25 seconds (about 24). | To show that the coach listens: a no with a reason changes what it suggests next. *I'm too tired* alone doesn't read as a no, so the line starts with *Not today*. |
+| Dec 9, 2026 | Demo controls | ***Scenario* is now *Persona*.** The first choice under *Setup* picks which demo user the app shows. | Each choice is a person (Fresh start, Maya, Alex…), so *Persona* says what is picked. |
 
 Still open:
 

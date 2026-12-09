@@ -3,7 +3,7 @@
  * numbers, and the app shows them. This is the other of the app's two ways to run; without
  * the backend (the online demo) the store works as it always has and none of this is used.
  *
- * Each demo user (Demo controls, "Scenario") is a user of their own in Memory, and which one the
+ * Each demo user (Demo controls, "Persona") is a user of their own in Memory, and which one the
  * app is showing is kept there too. So opening the app carries on with the same demo user.
  *
  * Opening a demo user's Memory:

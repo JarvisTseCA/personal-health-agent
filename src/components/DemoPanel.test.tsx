@@ -1,0 +1,222 @@
+/**
+ * The right side of the website: the presenter's controls, in four blocks under small titles.
+ * The first two are controls (the demo user and the day, starting over). The last two are to
+ * read only (where suggestions come from, what the backend is running on).
+ *
+ * These tests draw the panel to text. What it asks the backend once it is on the page (its
+ * effects) needs a browser; what it then says is checked here through the two pieces that say it.
+ */
+import { renderToStaticMarkup } from "react-dom/server";
+import { afterEach, describe, expect, it } from "vitest";
+import { PERSONAS } from "../data/mockFitbit";
+import { DemoFrameContext } from "../demo/frame";
+import type { DemoFrame } from "../demo/types";
+import type { BackendHealth } from "../services/backend";
+import { showNumbers } from "../services/numbers";
+import { numbersLike } from "../services/numbers.testkit";
+import { isHidden } from "../state/screens";
+import { initialState, reducer, StoreProvider } from "../state/store";
+import type { AppState } from "../state/types";
+import { BackendStatus, DemoPanel, suggestionsFrom } from "./DemoPanel";
+
+afterEach(() => showNumbers(null, null));
+
+/** What the page shows, as text: "app's" and not "app&#x27;s". */
+const asRead = (html: string) => html.replace(/&#x27;/g, "'").replace(/&quot;/g, '"').replace(/&amp;/g, "&");
+
+/**
+ * The panel as HTML. Without a state it is a new visitor's: Fresh start, at onboarding. A page
+ * drawn to text can't take steps, so another user's state is handed in the way a demo image's is.
+ */
+function panel(state?: AppState, away = false): string {
+  const drawn = <DemoPanel go={() => {}} away={away} />;
+  const frame = state && ({ screen: "today", state, view: {}, ms: 0 } satisfies DemoFrame);
+  return asRead(renderToStaticMarkup(
+    <StoreProvider>{frame ? <DemoFrameContext.Provider value={frame}>{drawn}</DemoFrameContext.Provider> : drawn}</StoreProvider>,
+  ));
+}
+
+/** Alex: a demo user with a name, past onboarding. */
+const alex = () => reducer(initialState(), { type: "loadPersona", personaId: "alex" });
+
+/** The four blocks, in the order they come. */
+const blocks = (html: string) => [...html.matchAll(/<section\b[^>]*>.*?<\/section>/gs)].map(([all]) => all);
+const titles = (html: string) => [...html.matchAll(/<h3>([^<]+)<\/h3>/g)].map(([, title]) => title);
+const buttons = (html: string) => [...html.matchAll(/<button\b[^>]*>(.*?)<\/button>/gs)].map(([, inner]) => inner.replace(/<[^>]+>/g, "").trim());
+/** The opening tag of the button with this text. */
+function button(html: string, text: string): string {
+  const found = html.match(new RegExp(`<button\\b[^>]*>${text}</button>`));
+  if (!found) throw new Error(`No button called ${text}`);
+  return found[0];
+}
+
+/** Summary is hidden for now (state/screens.ts); its button comes back with it. */
+const openSummary = isHidden("summary") ? [] : ["Open Summary"];
+
+describe("the demo controls", () => {
+  it("come in four blocks under their titles, in this order", () => {
+    for (const html of [panel(), panel(alex())]) {
+      expect(blocks(html)).toHaveLength(4);
+      expect(titles(html)).toEqual(["User and day", "Start over", "Suggestions from", "Backend status"]);
+      expect(blocks(html).map(titles)).toEqual([["User and day"], ["Start over"], ["Suggestions from"], ["Backend status"]]);
+    }
+  });
+
+  it("User and day: the demo user, skipping onboarding, and the pretend day", () => {
+    const [first] = blocks(panel());
+    const at = (text: string) => first.indexOf(text);
+    expect(first).toContain('<label for="persona">Scenario</label>');
+    expect(first).toContain('<label for="today">Pretend today is</label>');
+    expect(at("Scenario")).toBeGreaterThan(-1);
+    expect(at("Skip onboarding")).toBeGreaterThan(at("Scenario"));
+    expect(at("Pretend today is")).toBeGreaterThan(at("Skip onboarding"));
+    expect(buttons(first)).toEqual(["Skip onboarding"]);
+    // Every demo user can be picked, and so can every day of the week.
+    for (const p of PERSONAS) expect(first).toContain(`>${p.name}</option>`);
+    expect(first.match(/<option\b/g)).toHaveLength(PERSONAS.length + 7);
+  });
+
+  it("Start over: the check-in again, or the whole demo", () => {
+    for (const html of [panel(), panel(alex())]) {
+      expect(buttons(blocks(html)[1])).toEqual(["Restart check-in", ...openSummary, "Reset demo"]);
+    }
+  });
+
+  it("Skip onboarding is there until onboarding is done, and Restart check-in waits for it", () => {
+    const fresh = panel();
+    expect(buttons(fresh)).toEqual(["Skip onboarding", "Restart check-in", ...openSummary, "Reset demo"]);
+    expect(button(fresh, "Restart check-in")).toContain("disabled");
+    expect(button(fresh, "Reset demo")).not.toContain("disabled");
+
+    const named = panel(alex());
+    expect(buttons(named)).toEqual(["Restart check-in", ...openSummary, "Reset demo"]);
+    expect(button(named, "Restart check-in")).not.toContain("disabled");
+  });
+
+  it("say under Scenario what the demo user is like: Fresh start starts at onboarding", () => {
+    const fresh = PERSONAS.find((p) => p.id === "fresh")!;
+    expect(fresh.blurb).toBe("New user: no history, nothing recorded this week. Starts at onboarding.");
+    expect(panel()).toContain(`<p class="hint">${fresh.blurb}</p>`);
+    expect(panel(alex())).toContain(`<p class="hint">${PERSONAS.find((p) => p.id === "alex")!.blurb}</p>`);
+    for (const p of PERSONAS) expect(p.blurb).not.toMatch(/first log-in/i);
+  });
+
+  it("no longer have the buttons that showed a feature, nor what the backend block used to show", () => {
+    const gone = [
+      "First log-in", "Open Progress", "Simulate a calendar edit", "Simulate a Fitbit sync", "how-to video",
+      "Jev prompt", "Verifier checks", "What the agent sees", "Current pick from", "a second agent runs these checks",
+      "Start today's check-in over",
+    ];
+    for (const html of [panel(), panel(alex())]) {
+      for (const text of gone) expect(html).not.toContain(text);
+    }
+  });
+
+  it("the two blocks to read have nothing to press or choose", () => {
+    for (const html of [panel(), panel(alex())]) {
+      const [, , from, status] = blocks(html);
+      for (const block of [from, status]) {
+        expect(block).toContain('class="to-read"');
+        expect(block).not.toMatch(/<(button|select|input|textarea|a|label|summary)\b/);
+        expect(block).not.toMatch(/\b(role|tabindex|onclick|href)=/i);
+      }
+    }
+  });
+
+  it("are dimmed and can't be used while a demo flow is on the phone", () => {
+    const away = panel(alex(), true).match(/<aside\b[^>]*>/)![0];
+    expect(away).toContain("is-away");
+    expect(away).toContain("inert");
+    const here = panel(alex()).match(/<aside\b[^>]*>/)![0];
+    expect(here).not.toContain("is-away");
+    expect(here).not.toContain("inert");
+  });
+
+  it("with the backend, say that suggestions come from the activity table", () => {
+    const user = alex();
+    showNumbers(user, numbersLike(user, "2026-11-29"));
+    expect(blocks(panel(user))[2]).toContain('<p class="readout">The activity table (backend)</p>');
+  });
+});
+
+describe("Suggestions from", () => {
+  const connected: BackendHealth = { ok: true, jev: "mock", model: "jev-latest", chat_writer: "placeholder" };
+  const TABLE = "The activity table (backend)";
+  const OWN_LIST = "The app's own list of activities";
+
+  it("with the backend: the activity table, whatever the app's own setting says", () => {
+    expect(suggestionsFrom({ withBackend: true, backend: connected, source: "table" })).toBe(TABLE);
+    expect(suggestionsFrom({ withBackend: true, backend: connected, source: "library" })).toBe(TABLE);
+    // The app is on Memory before the panel's own question to the backend is answered.
+    expect(suggestionsFrom({ withBackend: true, backend: undefined, source: "table" })).toBe(TABLE);
+  });
+
+  it("without the backend: the app's own list, also when an old save still says the table", () => {
+    expect(suggestionsFrom({ withBackend: false, backend: null, source: "library" })).toBe(OWN_LIST);
+    expect(suggestionsFrom({ withBackend: false, backend: null, source: "table" })).toBe(OWN_LIST);
+  });
+
+  it("a backend answers but Memory couldn't be opened: what the app is set to ask", () => {
+    expect(suggestionsFrom({ withBackend: false, backend: connected, source: "table" })).toBe(TABLE);
+    expect(suggestionsFrom({ withBackend: false, backend: connected, source: "library" })).toBe(OWN_LIST);
+  });
+
+  it("says it is checking for the moment the page is still asking", () => {
+    expect(suggestionsFrom({ withBackend: false, backend: undefined, source: "library" })).toBe("Checking…");
+  });
+});
+
+describe("Backend status", () => {
+  const mock: BackendHealth = { ok: true, jev: "mock", model: "jev-latest", chat_writer: "placeholder" };
+  const live: BackendHealth = { ok: true, jev: "live", model: "jev-latest", chat_writer: "ChatGPT gpt-6-luna" };
+  const box = (backend: BackendHealth | null | undefined, fitbit?: { configured: boolean; connected: boolean } | null) =>
+    asRead(renderToStaticMarkup(<BackendStatus backend={backend} fitbit={fitbit} />));
+  /** Each line of the box: its name on the left, its status on the right. */
+  const rows = (html: string) => [...html.matchAll(/<dt>([^<]*)<\/dt><dd>([^<]*)<\/dd>/g)].map(([, name, status]) => [name, status]);
+
+  it("with the backend, has four lines: the backend, Jev, Chat's replies and Fitbit", () => {
+    expect(rows(box(mock, { configured: false, connected: false }))).toEqual([
+      ["Backend", "Connected"], ["Jev", "Mock"], ["Chat replies", "Placeholder"], ["Fitbit", "Simulated"],
+    ]);
+    expect(rows(box(live, { configured: true, connected: true }))).toEqual([
+      ["Backend", "Connected"], ["Jev", "Live"], ["Chat replies", "ChatGPT"], ["Fitbit", "Real, connected"],
+    ]);
+  });
+
+  it("tells a real Fitbit that is connected from one that is only set up", () => {
+    const fitbit = (f: { configured: boolean; connected: boolean } | null | undefined) => rows(box(mock, f))[3];
+    expect(fitbit({ configured: true, connected: false })).toEqual(["Fitbit", "Real, not connected"]);
+    expect(fitbit({ configured: true, connected: true })).toEqual(["Fitbit", "Real, connected"]);
+    expect(fitbit({ configured: false, connected: false })).toEqual(["Fitbit", "Simulated"]);
+    // The backend didn't answer about Fitbit: nothing real is set up as far as the app knows.
+    expect(fitbit(null)).toEqual(["Fitbit", "Simulated"]);
+    // Still asking.
+    expect(fitbit(undefined)).toEqual(["Fitbit", "Checking…"]);
+  });
+
+  it("says Placeholder for Chat's replies when the backend names no writer", () => {
+    expect(rows(box({ ok: true, jev: "live", model: "jev-latest" }, null))[2]).toEqual(["Chat replies", "Placeholder"]);
+  });
+
+  it("names no model", () => {
+    const html = box(live, { configured: true, connected: true });
+    expect(html).not.toContain("jev-latest");
+    expect(html).not.toContain("gpt-6-luna");
+  });
+
+  it("without the backend, has one line and no names", () => {
+    const html = box(null);
+    expect(html).toBe('<p class="status-box">Not running. The app runs on its own in this browser.</p>');
+    expect(rows(html)).toEqual([]);
+  });
+
+  it("says it is checking for the moment the page is still asking", () => {
+    expect(box(undefined)).toBe('<p class="status-box">Checking…</p>');
+  });
+
+  it("has nothing to press", () => {
+    for (const html of [box(mock, null), box(null), box(undefined)]) {
+      expect(html).not.toMatch(/<(button|select|input|a|label)\b/);
+    }
+  });
+});

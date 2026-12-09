@@ -77,41 +77,44 @@ export function DemoPanel({ go, away = false }: { go: (s: Screen) => void; away?
     <aside className={`demo-panel${away ? " is-away" : ""}`} aria-label="Demo controls" {...(away ? { inert: "" } : {})}>
       <h2>Demo controls</h2>
 
-      <div className="group">
-        <label htmlFor="persona">Scenario</label>
-        <select id="persona" value={state.personaId} onChange={(e) => {
-          dispatch({ type: "loadPersona", personaId: e.target.value });
-          // Picked from onboarding: a demo user with a name skips it and lands on Today.
-          if (!state.onboarded) go("today");
-        }}>
-          {PERSONAS.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
-        </select>
-        <p className="hint">{PERSONAS.find((p) => p.id === state.personaId)?.blurb}</p>
-      </div>
-
-      <div className="group">
-        <label htmlFor="today">Pretend today is</label>
-        <select id="today" value={state.todayIndex} onChange={(e) => dispatch({ type: "setToday", index: Number(e.target.value) })}>
-          {DAY_NAMES_LONG.map((d, i) => <option key={d} value={i}>{d}</option>)}
-        </select>
-      </div>
-
-      <div className="group">
+      <section>
+        <h3>User and day</h3>
+        <div className="group">
+          <label htmlFor="persona">Scenario</label>
+          <select id="persona" value={state.personaId} onChange={(e) => {
+            dispatch({ type: "loadPersona", personaId: e.target.value });
+            // Picked from onboarding: a demo user with a name skips it and lands on Today.
+            if (!state.onboarded) go("today");
+          }}>
+            {PERSONAS.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
+          </select>
+          <p className="hint">{PERSONAS.find((p) => p.id === state.personaId)?.blurb}</p>
+        </div>
         {!state.onboarded && <button className="btn btn-quiet" onClick={skipOnboarding}>Skip onboarding</button>}
+        <div className="group">
+          <label htmlFor="today">Pretend today is</label>
+          <select id="today" value={state.todayIndex} onChange={(e) => dispatch({ type: "setToday", index: Number(e.target.value) })}>
+            {DAY_NAMES_LONG.map((d, i) => <option key={d} value={i}>{d}</option>)}
+          </select>
+        </div>
+      </section>
+
+      <section>
+        <h3>Start over</h3>
         <button className="btn btn-quiet" disabled={!state.onboarded} onClick={() => { dispatch({ type: "restartDay" }); go("today"); }}>Restart check-in</button>
         {!isHidden("summary") && <button className="btn btn-quiet" disabled={!state.onboarded} onClick={() => { dispatch({ type: "overlay", overlay: null }); go("summary"); }}>Open Summary</button>}
         <button className="btn btn-quiet" onClick={() => { dispatch({ type: "reset" }); go("onboarding"); }}>Reset demo</button>
-      </div>
+      </section>
 
-      <div className="group">
+      <section className="to-read">
         <h3>Suggestions from</h3>
         <p className="readout">{suggestionsFrom({ withBackend, backend, source: suggestSourceOf(state) })}</p>
-      </div>
+      </section>
 
-      <div className="group">
+      <section className="to-read">
         <h3>Backend status</h3>
         <BackendStatus backend={backend} fitbit={fitbit} />
-      </div>
+      </section>
     </aside>
   );
 }

@@ -589,12 +589,16 @@ input[type="range"] { width: 100%; accent-color: var(--ink); height: 32px; }
 .demo-panel.is-away { opacity: .4; }
 .demo-panel h2 { font-size: var(--t-lg); font-weight: 700; }
 .demo-panel .group { display: flex; flex-direction: column; gap: 8px; }
-.demo-panel label { font-weight: 700; font-size: var(--t-sm); }
+.demo-panel label { font-size: var(--t-sm); color: var(--ink-2); }
 .demo-panel select { min-height: 40px; border-radius: 10px; border: 1.5px solid var(--line-strong); background: var(--surface); padding: 0 10px; }
 .demo-panel .btn { min-height: 40px; font-size: var(--t-sm); justify-content: flex-start; }
 .demo-panel .hint { font-size: var(--t-xs); color: var(--ink-2); }
-/* To read only: where suggestions come from and what the backend is running on. Nothing here can be pressed. */
-.demo-panel h3 { font-size: var(--t-sm); font-weight: 700; color: var(--ink-2); }
+/* Four blocks, each under a small title: two of controls, then two to read. */
+.demo-panel section { display: flex; flex-direction: column; gap: 10px; }
+.demo-panel h3 { font-size: var(--t-sm); font-weight: 700; }
+/* To read only: where suggestions come from and what the backend is running on. Nothing here can be
+   pressed, and a line sets the two apart from the controls above. */
+.demo-panel section:not(.to-read) + .to-read { border-top: 1px solid var(--line-strong); padding-top: 18px; }
 .demo-panel .readout { font-size: var(--t-sm); }
 .status-box { margin: 0; border: 1px solid var(--line-strong); border-radius: 10px; font-size: var(--t-sm); }
 p.status-box { padding: 8px 10px; }

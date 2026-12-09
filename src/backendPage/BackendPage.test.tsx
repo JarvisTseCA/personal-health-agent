@@ -7,7 +7,7 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import {
-  BACK_TO_DIAGRAM, BackendPage, HINT_TEXT, HINT_TITLE, INTRO, SEE_CODE, SEE_ON_GITHUB, STEP_HINT, STEP_HINT_CHOSEN, TITLE,
+  BACK_TO_DEMO, BACK_TO_DIAGRAM, BackendPage, HINT_TEXT, HINT_TITLE, INTRO, SEE_CODE, SEE_ON_GITHUB, STEP_HINT, STEP_HINT_CHOSEN, TITLE,
 } from "./BackendPage";
 import { BOXES, boxOf, type BoxId } from "./boxes";
 import { codeFor, SNAPSHOT } from "./code";
@@ -51,9 +51,13 @@ describe("the backend page", () => {
     expect(html.indexOf(INTRO)).toBeLessThan(html.indexOf("<svg"));
   });
 
-  it("has no button of its own in a corner: the way back is on the diagram", () => {
+  it("has one button above the title, for phones and tablets: the way back to the demo, as on the diagram", () => {
+    // A wide screen hides it (styles.css): there the way back is on the diagram, always in sight.
     const html = page();
-    expect(html.slice(0, html.indexOf("<svg"))).not.toMatch(/<(button|a)\b/);
+    const before = html.slice(0, html.indexOf("<svg"));
+    expect(BACK_TO_DEMO).toBe("← Back to the demo");
+    expect(before.match(/<(button|a)\b/g)).toHaveLength(1);
+    expect(before).toContain(`<button type="button" class="btn btn-quiet small-btn bp-back-top">${BACK_TO_DEMO}</button><h1`);
   });
 
   it("has the diagram on the left and a card on the right", () => {

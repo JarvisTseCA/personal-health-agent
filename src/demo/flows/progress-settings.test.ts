@@ -165,6 +165,37 @@ describe("Last week and next week's goal", () => {
   });
 });
 
+describe("Last week and next week's goal: the branch", () => {
+  const id = "progress-last-week";
+
+  it("Keep the goal hangs on The goal suggestion, and is the only button there", () => {
+    expect(flow(id).steps[2].options?.map((o) => o.label)).toEqual(["Keep the goal"]);
+    expect(flow(id).steps[2].options?.[0].main).toBeUndefined();
+    for (const i of [0, 1, 3]) expect(flow(id).steps[i].options).toBeUndefined();
+  });
+
+  it("taps the app's own Keep 7.5: the goal stays 7.5, the offer is put away, and the page stays on last week", () => {
+    const piece = flow(id).steps[2].options![0];
+    expect(piece.frames.map((f) => f.view.tap)).toEqual(["Keep 7.5", undefined]);
+    for (const f of piece.frames) expect(f.view.progress?.back).toBe(1);
+    const [before, after] = piece.frames;
+    expect(before.state).toBe(first(id, 2).state);
+    expect(buttons(phone(before))).toContain("Keep 7.5");
+    expect(before.state.recapHandled).toBeFalsy();
+    expect(after.state.goal).toBe(7.5);
+    expect(after.state.goal).toBe(before.state.goal);
+    expect(after.state.recapHandled).toBe(true);
+    expect(after.state.goalSet).toEqual(before.state.goalSet);
+    const html = phone(after);
+    expect(read(html)).toContain("Your goal this week: 7.5 MET-hours");
+    expect(buttons(html)).not.toContain("Keep 7.5");
+    expect(buttons(html)).not.toContain("Change to 10");
+    expect(after.view.focus).toBe(".goal-offer");
+    // The flow's own way still takes the raise to 10.
+    expect(first(id, 3).state.goal).toBe(10);
+  });
+});
+
 describe("Earn this week's trophy", () => {
   const id = "progress-trophy";
 

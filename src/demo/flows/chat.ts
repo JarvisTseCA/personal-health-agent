@@ -10,10 +10,12 @@
  * What the user's answer to "Save it?" does is the app's own step (answerChatChanges), so the
  * Settings tab shows the change exactly as it would after a real one.
  */
+import { getVariant } from "../../lib/activities";
 import { fmt, fmtGoal } from "../../lib/met";
 import { saidText } from "../../services/chatChanges";
+import { creditOf } from "../../services/context";
 import { newId, type Action } from "../../state/store";
-import type { ChatAttached, ChatReply, ConfirmChanges, SyncOffer } from "../../state/types";
+import type { AppState, ChatAttached, ChatMessage, ChatReply, ConfirmChanges, SyncOffer } from "../../state/types";
 import { pastWeeksChart, thisWeekChart, vo2Chart, workoutsChart } from "../charts";
 import { opened, Reel, type FlowScript } from "../reel";
 
@@ -27,11 +29,26 @@ const replies = (text: string, reply: ChatReply, attached?: ChatAttached): Actio
   { type: "addMessage", message: { id: newId("a"), role: "agent", text, reply, ...(attached ? { attached } : {}) } }
 );
 
-/** A flow's first step: Chat as it opens with its greeting, the question typed in the box, then sent. */
-function asked(start: Parameters<FlowScript["film"]>[0], label: string, question: string): Reel {
+/**
+ * A flow's first step: Chat as it opens with its greeting, the question typed in the box, then sent.
+ * The branches of the step (if any) are filmed from Chat as it opens, before the question is typed.
+ */
+function asked(start: Parameters<FlowScript["film"]>[0], label: string, question: string, branches: Parameters<Reel["options"]> = []): Reel {
   const r = new Reel(opened(start), "chat");
-  r.step(label).type(question).tap("Send");
+  r.step(label);
+  if (branches.length) r.options(...branches);
+  r.type(question).tap("Send");
   return r.act(asks(question));
+}
+
+/** A branch of a flow's first step: its own question typed into the empty Chat, sent, and the agent's one fixed reply. */
+function askedInstead(question: string, answer: string, kind: ChatReply, first?: Action) {
+  return (side: Reel) => {
+    // Anything the question needs in place first happens off-screen.
+    if (first) side.act(first);
+    side.type(question).tap("Send");
+    side.act(asks(question), replies(answer, kind)).shot();
+  };
 }
 
 // --- 1. A question ---------------------------------------------------------------------------
@@ -80,6 +97,17 @@ export const SAVE_IT: ConfirmChanges = {
 };
 export const SAVE_IT_TEXT = `I can save this for you: ${SAVE_IT.phrases!.map((p) => p.text).join("; ")}. Save it?`;
 
+/**
+ * Two things Chat won't do, asked at the first step of "Change settings in Chat". The backend's own
+ * fixed sentences (chat_wording.csv: vigorous_stays_on, ask_goal_in_range), copied: both are about
+ * settings, so they come as "settings" replies.
+ */
+export const VIGOROUS_QUESTION = "Can I do vigorous workouts again?";
+export const VIGOROUS_STAYS_ON =
+  "I can't turn that off from Chat. When you no longer need to avoid vigorous exercise, you can switch off Health condition yourself in Preferences (the settings icon on Today).";
+export const GOAL_QUESTION = "Set my weekly goal to 50";
+export const ASK_GOAL_IN_RANGE = "Your weekly goal can be from 1 to 30 MET-hours. What would you like it to be?";
+
 const changeSettings: FlowScript = {
   id: "chat-settings",
   page: "chat",
@@ -88,7 +116,14 @@ const changeSettings: FlowScript = {
   user: USER,
   day: DAY,
   film: (start) => {
-    const r = asked(start, "Ask for two changes", CHANGE_REQUEST);
+    const r = asked(start, "Ask for two changes", CHANGE_REQUEST, [
+      {
+        label: "Turn off avoid vigorous",
+        // Chat only says this when Health condition is on, which Priya's is not: it is turned on first, off-screen.
+        film: askedInstead(VIGOROUS_QUESTION, VIGOROUS_STAYS_ON, "settings", { type: "updateProfile", patch: { hasHealthCondition: true } }),
+      },
+      { label: "A goal out of range", film: askedInstead(GOAL_QUESTION, ASK_GOAL_IN_RANGE, "settings") },
+    ]);
     r.act(replies(SAVE_IT_TEXT, "settings", SAVE_IT));
     const id = r.state.chat.at(-1)!.id;
     /** The user's answer, as the buttons under "Save it?" send it. */
@@ -206,6 +241,17 @@ export const NO_DATA_QUESTION = "What did I do today?";
 export const OFFER_SYNC_TEXT = "I don't have any workouts for that day yet. Want me to get the latest from your Fitbit?";
 export const OFFER_SYNC: SyncOffer = { kind: "offer_sync", yes: "Yes, sync", no: "No thanks", declined: "I don't have any data for that day yet." };
 
+/**
+ * What the agent says once the sync has brought in today's workout: the one it finds, in the demo's
+ * own words, with the numbers worked out in the app: its minutes, activity and time, and the
+ * MET-hours it counts until the user confirms what it was.
+ */
+export function afterSyncAnswer(state: AppState): string {
+  const synced = state.sessions.filter((s) => s.dayIndex === state.todayIndex && s.source === "fitbit").at(-1)!;
+  const { family } = getVariant(synced.variantId);
+  return `Today you did ${synced.durationMin} min of ${family.noun} at ${synced.startTime}. It counts as ${fmt(creditOf(state, synced))} MET-hours for now, until you confirm it on Today.`;
+}
+
 const noData: FlowScript = {
   id: "chat-no-data",
   page: "chat",
@@ -216,7 +262,30 @@ const noData: FlowScript = {
   film: (start) => {
     const r = asked(start, "Ask about a day with nothing recorded", NO_DATA_QUESTION);
     r.act(replies(OFFER_SYNC_TEXT, "data", OFFER_SYNC));
-    r.step("The agent offers to sync Fitbit");
+    const offerId = r.state.chat.at(-1)!.id;
+    /** The user's tap on the offer, as the Chat page sends it: their answer is a message of its own */
+    const answer = (to: "yes" | "no", text: string): Action => (
+      { type: "answerSyncOffer", id: offerId, answer: to, message: { id: newId("u"), role: "user", text, at: 0 } satisfies ChatMessage }
+    );
+    r.step("The agent offers to sync Fitbit").options(
+      {
+        label: OFFER_SYNC.yes,
+        film: (side) => {
+          side.tap(OFFER_SYNC.yes);
+          side.act(answer("yes", OFFER_SYNC.yes)).shot();
+          // The app syncs as on Today, then answers the question again with what came in.
+          side.act({ type: "sync" });
+          side.act(replies(afterSyncAnswer(side.state), "model")).shot();
+        },
+      },
+      {
+        label: OFFER_SYNC.no,
+        film: (side) => {
+          side.tap(OFFER_SYNC.no);
+          side.act(answer("no", OFFER_SYNC.no)).shot();
+        },
+      },
+    );
     return r;
   },
 };

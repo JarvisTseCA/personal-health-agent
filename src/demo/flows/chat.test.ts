@@ -3,16 +3,17 @@
  * draws for them.
  */
 import { describe, expect, it } from "vitest";
+import chatWording from "../../../backend/chat_content/chat_wording.csv?raw";
 import { fmt } from "../../lib/met";
 import { readConfirmChanges } from "../../services/chatChanges";
 import { readSyncOffer } from "../../services/chatCharts";
-import { buildAgentContext } from "../../services/context";
+import { buildAgentContext, creditOf } from "../../services/context";
 import { flowsFor } from "../flows";
 import { buttons, flow as build, phone } from "../testkit";
 import type { DemoFlow, DemoFrame } from "../types";
 import {
-  ANSWER, CHANGE_REQUEST, MONTH_QUESTION, NO_DATA_QUESTION, OFFER_SYNC, OFFER_SYNC_TEXT, QUESTION, SAVE_IT, SAVE_IT_TEXT,
-  VO2_QUESTION, WEEK_QUESTION, WORKOUTS_ANSWER, WORKOUTS_QUESTION,
+  afterSyncAnswer, ANSWER, ASK_GOAL_IN_RANGE, CHANGE_REQUEST, MONTH_QUESTION, NO_DATA_QUESTION, OFFER_SYNC, OFFER_SYNC_TEXT, QUESTION, SAVE_IT, SAVE_IT_TEXT,
+  VIGOROUS_STAYS_ON, VO2_QUESTION, WEEK_QUESTION, WORKOUTS_ANSWER, WORKOUTS_QUESTION,
 } from "./chat";
 
 /** Each flow made once, so two images of one moment can be told to be the same one. */
@@ -202,5 +203,121 @@ describe("Chat's demo flows", () => {
       expect(end.sessions).toEqual(begin.sessions);
       if (f.id !== "chat-settings") expect({ ...end, chat: [] }).toEqual({ ...begin, chat: [] });
     }
+  });
+});
+
+/** A row of the backend's wording file: `key,"the sentence"`. */
+const wording = (key: string): string => {
+  const row = chatWording.split("\n").find((line: string) => line.startsWith(`${key},`))!;
+  return row.slice(key.length + 1).replace(/^"|"$/g, "");
+};
+
+describe("Chat's branches", () => {
+  const branch = (id: string, step: number, label: string) => {
+    const found = flow(id).steps[step].options?.find((o) => o.label === label);
+    if (!found) throw new Error(`No branch "${label}" at step ${step} of ${id}`);
+    return found;
+  };
+
+  it("change settings: the first step has the two new branches, the last-but-one step keeps its three", () => {
+    const steps = flow("chat-settings").steps;
+    expect(steps[0].options?.map((o) => o.label)).toEqual(["Turn off avoid vigorous", "A goal out of range"]);
+    expect(steps[0].options?.some((o) => o.main)).toBe(false);
+    expect(steps[1].options?.map((o) => o.label)).toEqual(["Yes, save", "Edit", "No"]);
+    expect(labels("chat-settings")).toEqual(["Ask for two changes", "The agent lists the changes: Save it?", "Saved", "Settings shows the same changes"]);
+  });
+
+  it("the two sentences are the backend's own, word for word", () => {
+    expect(VIGOROUS_STAYS_ON).toBe(wording("vigorous_stays_on"));
+    expect(ASK_GOAL_IN_RANGE).toBe(wording("ask_goal_in_range"));
+  });
+
+  it.each([
+    ["Turn off avoid vigorous", "Can I do vigorous workouts again?", VIGOROUS_STAYS_ON],
+    ["A goal out of range", "Set my weekly goal to 50", ASK_GOAL_IN_RANGE],
+  ])("%s: starts from Chat as it opens, types its own question, sends it, and the fixed reply arrives", (label, question, answer) => {
+    const piece = branch("chat-settings", 0, label);
+    const [typed, sent, replied] = piece.frames;
+    expect(piece.frames).toHaveLength(3);
+    // The greeting is already there; the box is empty before the question is typed.
+    expect(typed.state.chat).toEqual([]);
+    expect(typed.view).toEqual({ point: "#chat-input", chat: { input: question } });
+    expect(phone(typed)).toContain(`>${question}</textarea>`);
+    expect(sent.view).toEqual({ chat: { input: question }, tap: "Send" });
+    expect(chat(replied)).toEqual([`user: ${question}`, `agent: ${answer}`]);
+    expect(replied.state.chat[1].reply).toBe("settings");
+    expect(replied.view.arrive?.map((a) => a.role)).toEqual(["user", "agent"]);
+    expect(phone(replied)).toContain(answer.replace(/'/g, "'"));
+    // Nothing was asked to be saved.
+    expect(replied.state.chat[1].attached).toBeUndefined();
+    expect(replied.state.goal).toBe(first("chat-settings", 0).state.goal);
+  });
+
+  it("Turn off avoid vigorous turns Health condition on first, off-screen, and keeps Priya; the other leaves it off", () => {
+    const [vigorous, goal] = flow("chat-settings").steps[0].options!;
+    expect(first("chat-settings", 0).state.profile.hasHealthCondition).toBe(false);
+    for (const f of vigorous.frames) expect(f.state.profile.hasHealthCondition).toBe(true);
+    for (const f of goal.frames) expect(f.state.profile.hasHealthCondition).toBe(false);
+    expect(vigorous.frames[0].state.profile.name).toBe("Priya");
+    // The flow's own way keeps Health condition off.
+    expect(last("chat-settings", 2).state.profile.hasHealthCondition).toBe(false);
+  });
+
+  it("a day without data: the step offers Yes, sync and No thanks, and the flow's own way still ends at the offer", () => {
+    const id = "chat-no-data";
+    expect(flow(id).steps[1].options?.map((o) => o.label)).toEqual(["Yes, sync", "No thanks"]);
+    expect(flow(id).steps[1].options?.some((o) => o.main)).toBe(false);
+    expect(flow(id).steps).toHaveLength(2);
+    expect(chat(first(id, 1))).toEqual([`user: ${NO_DATA_QUESTION}`, `agent: ${OFFER_SYNC_TEXT}`]);
+  });
+
+  it("Yes, sync: the user answers, the app syncs, and the agent answers the question again with the synced workout's own numbers", () => {
+    const id = "chat-no-data";
+    const piece = branch(id, 1, "Yes, sync");
+    const offered = first(id, 1);
+    expect(piece.frames.map((f) => f.view.tap)).toEqual(["Yes, sync", undefined, undefined]);
+    expect(piece.frames[0].state).toBe(offered.state);
+    expect(buttons(phone(piece.frames[0]))).toContain("Yes, sync");
+    const answered = piece.frames[1];
+    expect(chat(answered).slice(2)).toEqual(["user: Yes, sync"]);
+    expect(answered.state.sessions).toEqual(offered.state.sessions);
+    expect(answered.state.syncCount).toBe(offered.state.syncCount);
+    expect((answered.state.chat[1].attached as { answer?: string }).answer).toBe("yes");
+
+    const done = piece.frames[2];
+    // The sync brought in Fitbit's 32 min of cycling at 6:10 pm, counted at the careful guess until it is confirmed.
+    expect(done.state.syncCount).toBe(offered.state.syncCount + 1);
+    const synced = done.state.sessions.at(-1)!;
+    expect([synced.source, synced.dayIndex, synced.confirmed, synced.durationMin, synced.startTime]).toEqual(["fitbit", 4, false, 32, "6:10 pm"]);
+    const credit = fmt(creditOf(done.state, synced));
+    expect(credit).toBe("3.2");
+    expect(afterSyncAnswer(done.state)).toBe(`Today you did 32 min of cycling at 6:10 pm. It counts as ${credit} MET-hours for now, until you confirm it on Today.`);
+    expect(chat(done).slice(3)).toEqual([`agent: ${afterSyncAnswer(done.state)}`]);
+    expect(done.state.chat.at(-1)!.reply).toBe("model");
+    expect(done.state.chat.at(-1)!.attached).toBeUndefined();
+    expect(phone(done)).not.toContain("cc-svg");
+  });
+
+  it("the sentence after the sync takes its numbers from the state, not from the text", () => {
+    const id = "chat-no-data";
+    const piece = branch(id, 1, "Yes, sync");
+    const state = piece.frames[2].state;
+    const synced = state.sessions.at(-1)!;
+    const longer = { ...state, sessions: [...state.sessions.slice(0, -1), { ...synced, durationMin: 60 }] };
+    expect(afterSyncAnswer(longer)).toContain("60 min of cycling");
+    expect(afterSyncAnswer(longer)).not.toBe(afterSyncAnswer(state));
+  });
+
+  it("No thanks: the user answers, and the agent says it has no data for that day", () => {
+    const id = "chat-no-data";
+    const piece = branch(id, 1, "No thanks");
+    expect(piece.frames.map((f) => f.view.tap)).toEqual(["No thanks", undefined]);
+    const done = piece.frames.at(-1)!;
+    expect(chat(done).slice(2)).toEqual(["user: No thanks", "agent: I don't have any data for that day yet."]);
+    expect(done.state.chat.at(-1)!.reply).toBe("data");
+    expect(done.state.sessions).toEqual(first(id, 1).state.sessions);
+    expect(done.state.syncCount).toBe(first(id, 1).state.syncCount);
+    // The offer is answered, so its buttons are gone.
+    expect(buttons(phone(done))).not.toContain("Yes, sync");
   });
 });

@@ -174,6 +174,13 @@ const syncUnplanned: FlowScript = {
           side.act({ type: "confirm", answer: { familyId: "dancing" } }).shot();
         },
       },
+      {
+        label: "Not exercise",
+        film: (side) => {
+          side.tap("Not exercise");
+          side.act({ type: "confirm", answer: "not-exercise" }).shot();
+        },
+      },
     ).tap("Yes");
     // The sync already counts the workout at a careful guess; confirming it counts it in full
     // (Kate, 2026-12-07: say the numbers update after confirming, briefly).

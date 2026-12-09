@@ -137,13 +137,35 @@ describe("Today's demo flows", () => {
     expect(first(id, 3).view.focus).toBe("top");
   });
 
-  it("the unplanned workout has two answers: yes, or it was something else", () => {
+  it("the unplanned workout has three answers: yes, it was something else, or not exercise", () => {
     const step = flow("today-sync-unplanned").steps[1];
-    expect(step.options?.map((o) => o.label)).toEqual(["Yes", "It was something else"]);
+    expect(step.options?.map((o) => o.label)).toEqual(["Yes", "It was something else", "Not exercise"]);
     const other = step.options![1];
     expect(other.frames.map((f) => f.state.today.step)).toEqual(["confirm", "confirm-other", "confirm-other", "wrap"]);
     expect(other.frames.map((f) => f.view.tap)).toEqual(["Other…", undefined, "Dancing", undefined]);
     expect(said(other.frames.at(-1)!).some((t) => t.includes("MET-hours from dancing."))).toBe(true);
+  });
+
+  it("an unplanned workout has a third answer, Not exercise: the workout is removed and the week's numbers leave it out", () => {
+    const id = "today-sync-unplanned";
+    const step = flow(id).steps[1];
+    expect(step.options?.map((o) => o.label)).toEqual(["Yes", "It was something else", "Not exercise"]);
+    const piece = step.options![2];
+    expect(piece.frames.map((f) => f.view.tap)).toEqual(["Not exercise", undefined]);
+    expect(piece.frames[0].state).toBe(step.frames[0].state);
+    expect(buttons(phone(piece.frames[0]))).toContain("Not exercise");
+    const done = piece.frames.at(-1)!;
+    expect(said(done).slice(-2)).toEqual(["Not exercise", "Thanks, I've removed it."]);
+    expect(done.state.today.step).toBe("wrap");
+    // The synced workout is gone, and the week's total is what it was before the sync.
+    expect(done.state.sessions).toEqual(first(id, 0).state.sessions);
+    expect(step.frames[0].state.sessions).toHaveLength(done.state.sessions.length + 1);
+    expect(buildAgentContext(done.state).week.done).toBe(buildAgentContext(first(id, 0).state).week.done);
+    expect(buildAgentContext(done.state).week.done).toBeLessThan(buildAgentContext(step.frames[0].state).week.done);
+    // The way the flow itself takes, and its other answer, are as they were.
+    expect(labels(id)).toEqual(["Nothing is planned yet", "Fitbit syncs: is this the workout?", "Confirmed: it was cycling", "After confirming, the week's numbers update"]);
+    expect(step.options![0].main).toBe(true);
+    expect(step.options![1].frames.map((f) => f.state.today.step)).toEqual(["confirm", "confirm-other", "confirm-other", "wrap"]);
   });
 
   it("the calendar block changed: the check-in starts over and the suggestion fits the new time", () => {

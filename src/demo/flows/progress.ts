@@ -111,7 +111,13 @@ const lastWeek: FlowScript = {
     r.step("Last week's recap", { focus: THE_WEEK }, back).shot({ focus: ".pg-recap" }, back);
     const { offer } = buildAgentContext(r.state);
     // The finger alone points while it taps, so the card can light up again once it says the new goal.
-    r.step("The goal suggestion", { focus: ".goal-offer" }, back).tap(`Change to ${fmtGoal(offer.to)}`, { focus: undefined });
+    r.step("The goal suggestion", { focus: ".goal-offer" }, back).options({
+      label: "Keep the goal",
+      film: (side) => {
+        side.tap(`Keep ${fmtGoal(offer.from)}`, back);
+        side.act({ type: "keepGoal" }).shot({ focus: ".goal-offer" }, back);
+      },
+    }).tap(`Change to ${fmtGoal(offer.to)}`, { focus: undefined });
     r.act({ type: "acceptGoal", to: offer.to, reason: offer.reason });
     r.step("The new goal is set", { focus: ".goal-offer" }, back);
     return r;

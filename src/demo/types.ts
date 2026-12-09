@@ -117,6 +117,12 @@ export interface DemoStep {
   options?: DemoOption[];
 }
 
+/** One example of a flow that shows several: the name on its button, and its own steps. */
+export interface DemoExample {
+  label: string;
+  steps: DemoStep[];
+}
+
 export interface DemoFlow {
   id: string;
   /** The page whose list on the left side it is in */
@@ -126,4 +132,11 @@ export interface DemoFlow {
   user: string;
   day: number;
   steps: DemoStep[];
+  /**
+   * A flow that shows several examples of one thing has them here: each is a short run of its own
+   * from the same start. One is shown at a time, picked from a row of buttons above the steps;
+   * `steps` are that example's, and `example` says which it is (demo/player.ts, showExample).
+   */
+  examples?: DemoExample[];
+  example?: number;
 }

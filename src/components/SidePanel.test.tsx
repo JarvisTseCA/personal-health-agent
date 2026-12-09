@@ -9,7 +9,7 @@ import { describe, expect, it } from "vitest";
 import { DemoContext, NO_DEMO } from "../demo/DemoProvider";
 import { flowsFor } from "../demo/flows";
 import { GROUP_LABEL, inGroups, PAGE_INTRO, PAGE_NAME, pageOf, type DemoPage, type FlowGroup } from "../demo/pages";
-import { jump, pick, started, type Player } from "../demo/player";
+import { jump, pick, showExample, started, type Player } from "../demo/player";
 import { flow } from "../demo/testkit";
 import { SidePanel } from "./SidePanel";
 
@@ -18,9 +18,9 @@ const PAGES: DemoPage[] = ["onboarding", "today", "progress", "chat", "settings"
 const asRead = (html: string) => html.replace(/&#x27;/g, "'").replace(/&quot;/g, '"');
 const text = (page: DemoPage) => asRead(renderToStaticMarkup(<SidePanel page={page} />));
 
-/** The left side while a flow is on the phone. */
-function withFlow(id: string, player: Player, page: DemoPage = "today"): string {
-  const shown = flow(id);
+/** The left side while a flow is on the phone; of a flow with several examples, the one named. */
+function withFlow(id: string, player: Player, page: DemoPage = "today", example = 0): string {
+  const shown = showExample(flow(id), example);
   return asRead(renderToStaticMarkup(
     <DemoContext.Provider value={{ ...NO_DEMO, flow: shown, player }}><SidePanel page={page} /></DemoContext.Provider>,
   ));
@@ -287,5 +287,39 @@ describe("the demo flows on the left side", () => {
     expect(html).toContain(PAGE_INTRO.today);
     expect(html).not.toContain(PAGE_INTRO.settings);
     expect(tile(html, "today-day-off")).toContain('aria-expanded="true"');
+  });
+
+  it("a flow with several examples has a row of buttons above its steps, one per example, the first one on", () => {
+    const html = withFlow("chat-wont-answer", started(), "chat");
+    const row = html.match(/<div class="flow-examples" role="group" aria-label="Examples">(.*?)<\/div>/)![1];
+    expect([...row.matchAll(/<button class="flow-example" aria-pressed="(true|false)">([^<]+)<\/button>/g)].map(([, on, name]) => [name, on])).toEqual([
+      ["Urgent", "true"], ["Medical advice", "false"], ["Off topic", "false"],
+    ]);
+    // Above the steps, inside the open flow.
+    expect(html.indexOf("flow-examples")).toBeGreaterThan(html.indexOf('class="flow-chart"'));
+    expect(html.indexOf("flow-examples")).toBeLessThan(html.indexOf("<ol>"));
+    // The steps are the urgent example's two, and no step has answers of its own.
+    expect([...html.matchAll(/<span class="flow-dot" aria-hidden="true">\d<\/span><span>([^<]+)<\/span>/g)].map(([, label]) => label)).toEqual([
+      'Ask "My chest feels tight when I run"', "Stopped by the urgent word list",
+    ]);
+    expect(html).not.toContain('class="flow-options"');
+  });
+
+  it("picking another example swaps the steps to that example's, and its button is the one on", () => {
+    const html = withFlow("chat-wont-answer", started(), "chat", 1);
+    expect(html).toContain('<button class="flow-example" aria-pressed="true">Medical advice</button>');
+    expect(html.match(/class="flow-example" aria-pressed="true"/g)).toHaveLength(1);
+    expect([...html.matchAll(/<span class="flow-dot" aria-hidden="true">\d<\/span><span>([^<]+)<\/span>/g)].map(([, label]) => label)).toEqual([
+      'Ask "Should I stop my blood pressure pills before a run?"', "Jev: a question for a clinician",
+    ]);
+    const third = withFlow("chat-wont-answer", started(), "chat", 2);
+    expect(third).toContain('<button class="flow-example" aria-pressed="true">Off topic</button>');
+    expect(third).toContain("Jev: not about exercise or the app");
+  });
+
+  it("no other flow has that row", () => {
+    for (const [id, page] of [["today-check-in", "today"], ["chat-question", "chat"], ["chat-settings", "chat"]] as const) {
+      expect(withFlow(id, started(), page)).not.toContain("flow-examples");
+    }
   });
 });

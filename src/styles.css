@@ -146,6 +146,14 @@ p { margin: 0; }
 .flow-option.main { border-color: var(--ink); font-weight: 700; }
 .flow-option:hover { background: var(--wash); }
 .flow-option[aria-pressed="true"] { background: var(--ink); border-color: var(--ink); color: #fff; }
+/* The examples of a flow that shows several: one row of equal buttons above the steps, the one on the phone dark. */
+.flow-examples { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 6px; margin: 0 0 10px 2px; }
+.flow-example {
+  min-height: 32px; padding: 4px 6px; border: 1.5px solid var(--line-strong); border-radius: 10px;
+  background: var(--surface); font-size: var(--t-xs); font-weight: 700; line-height: 1.2; color: var(--ink);
+}
+.flow-example:hover { background: var(--wash); }
+.flow-example[aria-pressed="true"] { background: var(--ink); border-color: var(--ink); color: #fff; }
 .flow-controls { display: flex; flex-wrap: wrap; gap: 8px; margin: 6px 0 0 34px; }
 .flow-controls .btn { min-height: 34px; padding: 0 14px; font-size: var(--t-sm); }
 /* "Back to the app": white, with a green border and a back arrow; Play and Stop stay as they are. */

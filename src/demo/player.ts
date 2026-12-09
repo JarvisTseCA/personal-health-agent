@@ -6,6 +6,9 @@
  * step of the chart can be clicked: the phone shows its first image and playing stops. At a step
  * with a choice, another answer can be clicked: its short piece plays and stops at its end.
  * Play then goes back to that step and on along the flow's own way.
+ *
+ * A flow with several examples shows one of them at a time: picking another makes its steps the
+ * flow's own and plays it from its first image (showExample).
  */
 import type { DemoFlow, DemoFrame } from "./types";
 
@@ -19,6 +22,15 @@ export interface Player {
   playing: boolean;
   /** Playing stops on reaching this step: set when the flow's own answer was clicked at a choice */
   until?: number;
+}
+
+/**
+ * Another example of a flow that has several: the same flow with that example's steps as its own.
+ * The flow itself when it has no such example.
+ */
+export function showExample(flow: DemoFlow, example: number): DemoFlow {
+  const chosen = flow.examples?.[example];
+  return chosen ? { ...flow, steps: chosen.steps, example } : flow;
 }
 
 /** A flow just opened: playing from its first image. */

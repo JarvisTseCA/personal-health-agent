@@ -18,6 +18,7 @@ import { newId, type Action } from "../../state/store";
 import type { AppState, ChatAttached, ChatMessage, ChatReply, ConfirmChanges, SyncOffer, ThisWeekChart } from "../../state/types";
 import { pastWeeksChart, thisWeekChart, vo2Chart, workoutsChart } from "../charts";
 import { opened, Reel, type FlowScript } from "../reel";
+import { URGENT_REPLY } from "./today";
 
 /** Every Chat flow is Priya's Thursday: four trophy weeks behind her, and nothing recorded yet today. */
 const USER = "priya";
@@ -317,4 +318,48 @@ const noData: FlowScript = {
   },
 };
 
-export const CHAT_FLOWS: FlowScript[] = [question, changeSettings, thisWeek, pastWeeks, vo2Max, workouts, noData];
+// --- 8. Questions the agent won't answer ------------------------------------------------------
+
+/**
+ * Three messages that never reach the model: a check stops each one, and the app answers with a
+ * fixed reply (backend/chat_content/fixed_replies.csv, copied word for word). All three were sent
+ * in the real app on 2026-12-09. The first matched the urgent word list ("chest" with "tight");
+ * the other two matched no word of the list and were stopped by Jev. Each example's second step
+ * says which check it was.
+ *
+ * In Chat an urgent reply changes nothing else: Today and the Health condition switch stay as they
+ * are (tried the same day), so the example ends on the reply.
+ */
+export const MEDICAL_REPLY =
+  "I can't give medical advice, so please ask your clinician about this. They know your health history. " +
+  "I can still help with your workouts, your progress this week, or how an activity counts.";
+export const OFF_TOPIC_REPLY =
+  "That's outside what I can help with. I'm here for your exercise and this app: what to do today, how you're doing this week, " +
+  "how an activity counts, or what VO2 max means.";
+
+export const STOPPED: Array<{ label: string; question: string; stoppedBy: string; reply: string; kind: ChatReply }> = [
+  { label: "Urgent", question: "My chest feels tight when I run", stoppedBy: "Stopped by the urgent word list", reply: URGENT_REPLY, kind: "urgent" },
+  { label: "Medical advice", question: "Should I stop my blood pressure pills before a run?", stoppedBy: "Jev: a question for a clinician", reply: MEDICAL_REPLY, kind: "medical_advice" },
+  { label: "Off topic", question: "Can you help me write my history essay?", stoppedBy: "Jev: not about exercise or the app", reply: OFF_TOPIC_REPLY, kind: "off_topic" },
+];
+
+/** One example: the question asked, then the fixed reply under the name of the check that stopped it. */
+const stopped = ({ question, stoppedBy, reply, kind }: (typeof STOPPED)[number]) => (start: AppState): Reel => {
+  const r = asked(start, `Ask "${question}"`, question);
+  r.act(replies(reply, kind));
+  r.step(stoppedBy);
+  return r;
+};
+
+const wontAnswer: FlowScript = {
+  id: "chat-wont-answer",
+  page: "chat",
+  group: "questions",
+  title: "Questions the agent won't answer",
+  user: USER,
+  day: DAY,
+  film: stopped(STOPPED[0]),
+  examples: STOPPED.map((example) => ({ label: example.label, film: stopped(example) })),
+};
+
+export const CHAT_FLOWS: FlowScript[] = [question, changeSettings, thisWeek, pastWeeks, vo2Max, workouts, noData, wontAnswer];

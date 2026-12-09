@@ -8,7 +8,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
 import { FLOWS } from "./flows";
 import { DemoOnContext } from "./frame";
-import { frameOf, jump, pick, play, started, stop, tick, type Player } from "./player";
+import { frameOf, jump, pick, play, showExample, started, stop, tick, type Player } from "./player";
 import { buildFlow } from "./reel";
 import type { DemoFlow, DemoFrame } from "./types";
 
@@ -27,11 +27,13 @@ export interface Demo {
   jump: (step: number) => void;
   /** Play an answer of a step with a choice */
   pick: (step: number, option: number) => void;
+  /** Show another example of a flow that has several, from its first step */
+  example: (example: number) => void;
 }
 
 const nothing = () => {};
 /** No flow, and buttons that do nothing: what a page drawn without the provider gets. */
-export const NO_DEMO: Demo = { flow: null, player: null, frame: null, open: nothing, close: nothing, play: nothing, stop: nothing, jump: nothing, pick: nothing };
+export const NO_DEMO: Demo = { flow: null, player: null, frame: null, open: nothing, close: nothing, play: nothing, stop: nothing, jump: nothing, pick: nothing, example: nothing };
 
 export const DemoContext = createContext<Demo>(NO_DEMO);
 
@@ -84,6 +86,7 @@ export function DemoProvider({ children }: { children: ReactNode }) {
     stop: () => move((_flow, p) => stop(p)),
     jump: (step) => move((flow) => jump(flow, step)),
     pick: (step, option) => move((flow, p) => pick(flow, p, step, option)),
+    example: (k) => setShowing((now) => (now?.flow.examples?.[k] ? { flow: showExample(now.flow, k), player: started() } : now)),
   }), [showing, move]);
 
   return (

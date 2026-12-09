@@ -10,7 +10,9 @@
  * their places. The open tile shows a pause sign while the flow plays, and clicking it stops
  * the flow; once the flow stops or is over, it shows a play sign again, and clicking it plays
  * on (Kate, 2026-12-08). The step the phone is on is marked. Any step can be clicked to see it. A step
- * with a choice lists its answers, and each can be clicked to see where it leads. "Back to the
+ * with a choice lists its answers, and each can be clicked to see where it leads. A flow that
+ * shows several examples of one thing has a row of buttons above its steps, one per example: the
+ * steps are the picked example's, and picking another plays it from its start. "Back to the
  * app" gives the phone back as it was. While a flow is on the phone the left side stays with
  * that flow's page, also when the flow itself moves to another page.
  *
@@ -43,9 +45,27 @@ const chartId = (flowId: string) => `flow-chart-${flowId}`;
 /** The tile after which an open tile's chart goes: the last one of its row, two to a row. */
 const rowEnd = (open: number, count: number) => Math.min(open - (open % 2) + 1, count - 1);
 
+/**
+ * The examples of a flow that shows several, as a row of buttons: the one on the phone is the dark
+ * one. Nothing for a flow with one way through. The same row is in the play bar on small screens.
+ */
+export function FlowExamples({ flow, demo }: { flow: DemoFlow; demo: Demo }) {
+  if (!flow.examples) return null;
+  return (
+    <div className="flow-examples" role="group" aria-label="Examples">
+      {flow.examples.map((example, k) => (
+        <button key={k} className="flow-example" aria-pressed={k === (flow.example ?? 0)} onClick={() => demo.example(k)}>
+          {example.label}
+        </button>
+      ))}
+    </div>
+  );
+}
+
 function FlowChart({ flow, player, demo }: { flow: DemoFlow; player: Player; demo: Demo }) {
   return (
     <div className="flow-chart" id={chartId(flow.id)}>
+      <FlowExamples flow={flow} demo={demo} />
       <ol>
         {flow.steps.map((step, i) => {
           const now = i === player.step;

@@ -252,6 +252,12 @@ export interface FlowScript {
   user: string;
   day: number;
   film: (start: AppState) => Reel;
+  /**
+   * For a flow that shows several examples of one thing: the name on each one's button and the
+   * steps that make its images, each from the same start. The first is the one shown when the
+   * flow opens; `film` is not used then.
+   */
+  examples?: Array<{ label: string; film: (start: AppState) => Reel }>;
 }
 
 /** The flow's steps and images, made afresh. The same script gives the same flow every time. */
@@ -261,8 +267,13 @@ export function buildFlow(script: FlowScript): DemoFlow {
   // The app's own count of ids goes on afterwards from where it was.
   const before = Today.idsMark();
   try {
-    const steps = Today.withIds(MARK, () => script.film(start).steps);
-    return { id, page, title, user, day, steps };
+    // Every example counts its ids from the same mark, so each is the same whichever is made first.
+    const film = (make: FlowScript["film"]) => Today.withIds(MARK, () => make(start).steps);
+    if (script.examples?.length) {
+      const examples = script.examples.map((e) => ({ label: e.label, steps: film(e.film) }));
+      return { id, page, title, user, day, steps: examples[0].steps, examples, example: 0 };
+    }
+    return { id, page, title, user, day, steps: film(script.film) };
   } finally {
     Today.withIds(before, () => undefined);
   }

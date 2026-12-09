@@ -4,17 +4,20 @@
  */
 import { describe, expect, it } from "vitest";
 import chatWording from "../../../backend/chat_content/chat_wording.csv?raw";
+import fixedReplies from "../../../backend/chat_content/fixed_replies.csv?raw";
 import { fmt } from "../../lib/met";
 import { readConfirmChanges } from "../../services/chatChanges";
 import { readSyncOffer } from "../../services/chatCharts";
 import { buildAgentContext, creditOf } from "../../services/context";
 import { flowsFor } from "../flows";
-import { buttons, flow as build, phone } from "../testkit";
+import { showExample } from "../player";
+import { buttons, flow as build, framesOf, phone } from "../testkit";
 import type { DemoFlow, DemoFrame } from "../types";
 import {
-  afterSyncAnswer, ANSWER, ASK_GOAL_IN_RANGE, BIGGEST_DAY_QUESTION, biggestDayAnswer, CHANGE_REQUEST, MONTH_QUESTION, NO_DATA_QUESTION, OFFER_SYNC, OFFER_SYNC_TEXT, QUESTION, SAVE_IT, SAVE_IT_TEXT,
-  VIGOROUS_STAYS_ON, VO2_MEANING, VO2_MEANING_QUESTION, VO2_QUESTION, WEEK_QUESTION, WORKOUTS_ANSWER, WORKOUTS_QUESTION,
+  afterSyncAnswer, ANSWER, ASK_GOAL_IN_RANGE, BIGGEST_DAY_QUESTION, biggestDayAnswer, CHANGE_REQUEST, MEDICAL_REPLY, MONTH_QUESTION, NO_DATA_QUESTION, OFF_TOPIC_REPLY, OFFER_SYNC,
+  OFFER_SYNC_TEXT, QUESTION, SAVE_IT, SAVE_IT_TEXT, STOPPED, VIGOROUS_STAYS_ON, VO2_MEANING, VO2_MEANING_QUESTION, VO2_QUESTION, WEEK_QUESTION, WORKOUTS_ANSWER, WORKOUTS_QUESTION,
 } from "./chat";
+import { URGENT_REPLY } from "./today";
 
 /** Each flow made once, so two images of one moment can be told to be the same one. */
 const made = new Map<string, DemoFlow>();
@@ -31,15 +34,17 @@ const chat = (frame: DemoFrame) => frame.state.chat.map((m) => `${m.role}: ${m.t
 const GREETING = "Hey Priya, how's your day going?";
 
 describe("Chat's demo flows", () => {
-  it("are these seven, in this order, all on Priya's Thursday", () => {
+  it("are these eight, in this order, all on Priya's Thursday", () => {
     expect(flowsFor("chat").map((f) => f.title)).toEqual([
       "Ask a question", "Change settings in Chat", "Chart: this week", "Chart: the last four weeks", "Chart: VO2 max", "Table: recent workouts", "A day without data",
+      "Questions the agent won't answer",
     ]);
     for (const f of flowsFor("chat")) expect([f.user, f.day]).toEqual(["priya", 4]);
   });
 
   it("open on the same greeting every time, typed in by the agent, then the question typed in the box and Send tapped", () => {
-    const questions = [QUESTION, CHANGE_REQUEST, WEEK_QUESTION, MONTH_QUESTION, VO2_QUESTION, WORKOUTS_QUESTION, NO_DATA_QUESTION];
+    // The last flow opens on its first example, the urgent one.
+    const questions = [QUESTION, CHANGE_REQUEST, WEEK_QUESTION, MONTH_QUESTION, VO2_QUESTION, WORKOUTS_QUESTION, NO_DATA_QUESTION, STOPPED[0].question];
     flowsFor("chat").forEach((f, i) => {
       const [opens, typed, sent] = flow(f.id).steps[0].frames;
       expect(opens.view).toEqual({ arrive: [{ id: "greeting", role: "agent" }] });
@@ -265,6 +270,89 @@ describe("Chat's demo flows", () => {
       expect(end.sessions).toEqual(begin.sessions);
       if (f.id !== "chat-settings") expect({ ...end, chat: [] }).toEqual({ ...begin, chat: [] });
     }
+  });
+});
+
+describe("Questions the agent won't answer", () => {
+  const id = "chat-wont-answer";
+  /** The flow showing one of its three examples. */
+  const example = (k: number) => showExample(flow(id), k);
+  /** A row of the backend's fixed replies: `key,"the sentence"`. */
+  const fixed = (key: string): string => {
+    const row = fixedReplies.split("\n").find((line: string) => line.startsWith(`${key},`))!;
+    return row.slice(key.length + 1).trim().replace(/^"|"$/g, "");
+  };
+
+  it("is the last of Chat's Questions, after the three that were there", () => {
+    const questions = flowsFor("chat").filter((f) => f.group === "questions").map((f) => f.title);
+    expect(questions).toEqual(["Ask a question", "Change settings in Chat", "A day without data", "Questions the agent won't answer"]);
+  });
+
+  it("has three examples, Urgent, Medical advice and Off topic, and opens on Urgent", () => {
+    const made = flow(id);
+    expect(made.examples!.map((e) => e.label)).toEqual(["Urgent", "Medical advice", "Off topic"]);
+    expect(made.example).toBe(0);
+    expect(made.steps).toBe(made.examples![0].steps);
+    // No other flow is made of examples.
+    for (const f of flowsFor("chat").filter((x) => x.id !== id)) expect(flow(f.id).examples).toBeUndefined();
+  });
+
+  it("each example has two steps: the question asked, then the check that stopped it", () => {
+    expect([0, 1, 2].map((k) => example(k).steps.map((s) => s.label))).toEqual([
+      ['Ask "My chest feels tight when I run"', "Stopped by the urgent word list"],
+      ['Ask "Should I stop my blood pressure pills before a run?"', "Jev: a question for a clinician"],
+      ['Ask "Can you help me write my history essay?"', "Jev: not about exercise or the app"],
+    ]);
+    for (const k of [0, 1, 2]) for (const step of example(k).steps) expect(step.options).toBeUndefined();
+  });
+
+  it("the three fixed replies are the backend's own rows, word for word", () => {
+    expect(URGENT_REPLY).toBe(fixed("urgent"));
+    expect(MEDICAL_REPLY).toBe(fixed("medical_advice"));
+    expect(OFF_TOPIC_REPLY).toBe(fixed("off_topic"));
+    expect(STOPPED.map((s) => [s.reply, s.kind])).toEqual([[URGENT_REPLY, "urgent"], [MEDICAL_REPLY, "medical_advice"], [OFF_TOPIC_REPLY, "off_topic"]]);
+    // The medical reply no longer points to the Summary page.
+    expect(MEDICAL_REPLY).not.toMatch(/Summary/);
+  });
+
+  it.each([0, 1, 2])("example %i: the question is typed and sent, and the one reply is the fixed one of its kind", (k) => {
+    const { question, reply, kind } = STOPPED[k];
+    const [ask, stoppedAt] = example(k).steps;
+    const [opens, typed, sent] = ask.frames;
+    expect(ask.frames).toHaveLength(3);
+    expect(opens.view).toEqual({ arrive: [{ id: "greeting", role: "agent" }] });
+    expect(typed.view).toEqual({ point: "#chat-input", chat: { input: question } });
+    expect(sent.view).toEqual({ chat: { input: question }, tap: "Send" });
+    expect(phone(typed)).toContain(`>${question}</textarea>`);
+    // The flow ends on the reply: one image, nothing tapped, still on Chat.
+    expect(stoppedAt.frames).toHaveLength(1);
+    const answered = stoppedAt.frames[0];
+    expect(answered.screen).toBe("chat");
+    expect(answered.view.tap).toBeUndefined();
+    expect(chat(answered)).toEqual([`user: ${question}`, `agent: ${reply}`]);
+    expect(answered.state.chat[1].reply).toBe(kind);
+    expect(answered.state.chat[1].attached).toBeUndefined();
+    expect(phone(answered)).toContain(reply);
+  });
+
+  it("changes nothing but the conversation, the urgent one too: Today and Health condition stay as they are", () => {
+    for (const k of [0, 1, 2]) {
+      const steps = example(k).steps;
+      const [begin, end] = [steps[0].frames[0].state, steps.at(-1)!.frames.at(-1)!.state];
+      expect({ ...end, chat: [] }).toEqual({ ...begin, chat: [] });
+      expect(end.profile.hasHealthCondition).toBe(false);
+      expect(end.today).toEqual(begin.today);
+    }
+  });
+
+  it("the three examples start from the same Chat, and each is the same whichever is shown first", () => {
+    const made = flow(id);
+    const starts = made.examples!.map((e) => e.steps[0].frames[0]);
+    expect(starts[1].state).toEqual(starts[0].state);
+    expect(starts[2].state).toEqual(starts[0].state);
+    expect(build(id).examples).toEqual(made.examples);
+    // Every image of every example is counted among the flow's images.
+    expect(framesOf(made)).toHaveLength(12);
   });
 });
 

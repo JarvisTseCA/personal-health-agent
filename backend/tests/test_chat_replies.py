@@ -33,6 +33,11 @@ def test_the_file_in_the_repo_has_every_reply():
     assert all(text.strip() for text in replies.values())
 
 
+def test_no_reply_in_the_repo_points_to_the_summary_page():
+    """The app's Summary page was removed (2026-12-09), so no fixed reply may send the user to it."""
+    assert not any("Summary" in text for text in chat_replies.read_csv().values())
+
+
 def test_every_reply_the_two_checks_can_ask_for_is_one_the_file_must_have():
     """The keyword check and the Jev check name replies; none of them may be missing from REPLIES."""
     assert chat_rules.REPLY in chat_replies.REPLIES

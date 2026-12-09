@@ -12,8 +12,8 @@ import { flowsFor } from "../flows";
 import { buttons, flow as build, phone } from "../testkit";
 import type { DemoFlow, DemoFrame } from "../types";
 import {
-  afterSyncAnswer, ANSWER, ASK_GOAL_IN_RANGE, CHANGE_REQUEST, MONTH_QUESTION, NO_DATA_QUESTION, OFFER_SYNC, OFFER_SYNC_TEXT, QUESTION, SAVE_IT, SAVE_IT_TEXT,
-  VIGOROUS_STAYS_ON, VO2_QUESTION, WEEK_QUESTION, WORKOUTS_ANSWER, WORKOUTS_QUESTION,
+  afterSyncAnswer, ANSWER, ASK_GOAL_IN_RANGE, BIGGEST_DAY_QUESTION, biggestDayAnswer, CHANGE_REQUEST, MONTH_QUESTION, NO_DATA_QUESTION, OFFER_SYNC, OFFER_SYNC_TEXT, QUESTION, SAVE_IT, SAVE_IT_TEXT,
+  VIGOROUS_STAYS_ON, VO2_MEANING, VO2_MEANING_QUESTION, VO2_QUESTION, WEEK_QUESTION, WORKOUTS_ANSWER, WORKOUTS_QUESTION,
 } from "./chat";
 
 /** Each flow made once, so two images of one moment can be told to be the same one. */
@@ -132,7 +132,7 @@ describe("Chat's demo flows", () => {
 
   it("this week: the reply's numbers are the chart's, and the chart is drawn under it", () => {
     const id = "chat-this-week";
-    expect(labels(id)).toEqual(["Ask about this week", "A bar for each day, with the day's target"]);
+    expect(labels(id)).toEqual(["Ask about this week", "A bar for each day, with the day's target", "Ask a follow-up about the chart"]);
     const frame = first(id, 1);
     const reply = frame.state.chat[1];
     const ctx = buildAgentContext(frame.state);
@@ -142,6 +142,68 @@ describe("Chat's demo flows", () => {
     const html = phone(frame);
     expect(html).toContain("cc-svg");
     for (const day of ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"]) expect(html).toContain(`>${day}<`);
+  });
+
+  it("this week's follow-up: the biggest day and the next, with the numbers of the bars above, and the chart once more", () => {
+    const id = "chat-this-week";
+    const [typed, sent, answered] = flow(id).steps[2].frames;
+    expect(flow(id).steps[2].frames).toHaveLength(3);
+    expect(BIGGEST_DAY_QUESTION).toBe("Which day did I do the most this week?");
+    // The chart is still in the conversation while the question is typed and sent.
+    expect(typed.view).toEqual({ point: "#chat-input", chat: { input: BIGGEST_DAY_QUESTION } });
+    expect(sent.view).toEqual({ chat: { input: BIGGEST_DAY_QUESTION }, tap: "Send" });
+    for (const f of [typed, sent]) {
+      expect(f.state).toBe(first(id, 1).state);
+      expect(phone(f).match(/cc-svg/g)).toHaveLength(1);
+    }
+    expect(phone(typed)).toContain(`>${BIGGEST_DAY_QUESTION}</textarea>`);
+
+    const [, shown, question, answer] = answered.state.chat;
+    expect(chat(answered).slice(2)).toEqual([
+      `user: ${BIGGEST_DAY_QUESTION}`,
+      "agent: Monday was your biggest day so far, with 3.4 MET-hours; Tuesday was next with 2.3.",
+    ]);
+    expect(question.role).toBe("user");
+    expect(answer.reply).toBe("model");
+    // The day and the number are the tallest bar's, and the next day's the second tallest's.
+    const chart = shown.attached;
+    if (chart?.kind !== "chart" || chart.chart !== "this_week") throw new Error("not the chart");
+    const bars = chart.days.map((d) => d.done_met_hours);
+    const tallest = Math.max(...bars);
+    expect([chart.days[bars.indexOf(tallest)].day, tallest]).toEqual(["Mon", 3.4]);
+    expect(chart.days.find((d) => d.day === "Tue")!.done_met_hours).toBe(2.3);
+    expect(bars.filter((b) => b > 2.3)).toEqual([3.4]);
+    expect(answer.text).toBe(biggestDayAnswer(chart));
+    // Under the answer the same chart again: two charts in the conversation now.
+    expect(answer.attached).toEqual(chart);
+    expect(phone(answered).match(/cc-svg/g)).toHaveLength(2);
+    expect(answered.view.arrive?.map((a) => a.role)).toEqual(["user", "agent"]);
+  });
+
+  it("the answer about the biggest day follows the chart it is given", () => {
+    const chart = first("chat-this-week", 1).state.chat[1].attached;
+    if (chart?.kind !== "chart" || chart.chart !== "this_week") throw new Error("not the chart");
+    const other = { ...chart, days: chart.days.map((d) => (d.day === "Wed" ? { ...d, done_met_hours: 4.1 } : d)) };
+    expect(biggestDayAnswer(other)).toBe("Wednesday was your biggest day so far, with 4.1 MET-hours; Monday was next with 3.4.");
+  });
+
+  it("VO2 max's follow-up: what VO2 max means, in ChatGPT's own words, with no chart under it", () => {
+    const id = "chat-vo2-max";
+    const [typed, sent, answered] = flow(id).steps[2].frames;
+    expect(flow(id).steps[2].frames).toHaveLength(3);
+    expect(VO2_MEANING_QUESTION).toBe("What is VO2 max?");
+    expect(typed.view).toEqual({ point: "#chat-input", chat: { input: VO2_MEANING_QUESTION } });
+    expect(sent.view).toEqual({ chat: { input: VO2_MEANING_QUESTION }, tap: "Send" });
+    expect(VO2_MEANING).toBe(
+      "VO₂ max is an estimate of how much oxygen your body can use during hard exercise, relative to your body size. It’s one way to track changes in cardio fitness over time.",
+    );
+    expect(chat(answered).slice(2)).toEqual([`user: ${VO2_MEANING_QUESTION}`, `agent: ${VO2_MEANING}`]);
+    const answer = answered.state.chat.at(-1)!;
+    expect(answer.reply).toBe("model");
+    expect(answer.attached).toBeUndefined();
+    // The line of readings from before is still there, and it is the only chart.
+    for (const f of [typed, sent, answered]) expect(phone(f).match(/cc-svg/g)).toHaveLength(1);
+    expect(phone(answered)).toContain(VO2_MEANING);
   });
 
   it("the last four weeks: four bars, and the reply says how many reached the goal", () => {
@@ -160,7 +222,7 @@ describe("Chat's demo flows", () => {
 
   it("VO2 max: six monthly readings, and the reply says where it stands and how far it moved", () => {
     const id = "chat-vo2-max";
-    expect(labels(id)).toEqual(["Ask about VO2 max", "A line through the last six monthly readings"]);
+    expect(labels(id)).toEqual(["Ask about VO2 max", "A line through the last six monthly readings", "Ask what VO2 max means"]);
     const reply = first(id, 1).state.chat[1];
     const chart = reply.attached;
     if (chart?.kind !== "chart" || chart.chart !== "vo2_max") throw new Error("not the chart");

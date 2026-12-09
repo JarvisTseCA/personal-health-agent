@@ -11,11 +11,11 @@
  * Settings tab shows the change exactly as it would after a real one.
  */
 import { getVariant } from "../../lib/activities";
-import { fmt, fmtGoal } from "../../lib/met";
+import { DAY_NAMES_LONG, fmt, fmtGoal } from "../../lib/met";
 import { saidText } from "../../services/chatChanges";
 import { creditOf } from "../../services/context";
 import { newId, type Action } from "../../state/store";
-import type { AppState, ChatAttached, ChatMessage, ChatReply, ConfirmChanges, SyncOffer } from "../../state/types";
+import type { AppState, ChatAttached, ChatMessage, ChatReply, ConfirmChanges, SyncOffer, ThisWeekChart } from "../../state/types";
 import { pastWeeksChart, thisWeekChart, vo2Chart, workoutsChart } from "../charts";
 import { opened, Reel, type FlowScript } from "../reel";
 
@@ -49,6 +49,15 @@ function askedInstead(question: string, answer: string, kind: ChatReply, first?:
     side.type(question).tap("Send");
     side.act(asks(question), replies(answer, kind)).shot();
   };
+}
+
+/**
+ * A flow's last step, after its chart: one more question typed and sent, and the agent's answer.
+ * The chart stays in the conversation above it.
+ */
+function followUp(r: Reel, label: string, question: string, answer: string, attached?: ChatAttached): Reel {
+  r.begin(label).type(question).tap("Send");
+  return r.act(asks(question), replies(answer, "model", attached)).shot();
 }
 
 // --- 1. A question ---------------------------------------------------------------------------
@@ -166,6 +175,24 @@ export const VO2_QUESTION = "How is my VO2 max doing?";
 export const WORKOUTS_QUESTION = "What workouts have I done lately?";
 export const WORKOUTS_ANSWER = "Here are your workouts from the last two weeks, newest first.";
 
+/**
+ * The questions asked after a chart, and their answers: ChatGPT's own words in the real app on
+ * 2026-12-09, for Priya on her Thursday. The first names the tallest bar of the chart above it and
+ * the next one, so its days and numbers are read from that chart; the real app drew the chart again
+ * under it. The second explains VO2 max and came without a chart.
+ */
+export const BIGGEST_DAY_QUESTION = "Which day did I do the most this week?";
+export function biggestDayAnswer(chart: ThisWeekChart): string {
+  const [top, next] = chart.days
+    .map((d, i) => ({ name: DAY_NAMES_LONG[i], done: d.done_met_hours }))
+    .sort((a, b) => b.done - a.done);
+  return `${top.name} was your biggest day so far, with ${fmt(top.done)} MET-hours; ${next.name} was next with ${fmt(next.done)}.`;
+}
+export const VO2_MEANING_QUESTION = "What is VO2 max?";
+export const VO2_MEANING =
+  "VO₂ max is an estimate of how much oxygen your body can use during hard exercise, relative to your body size. " +
+  "It’s one way to track changes in cardio fitness over time.";
+
 const thisWeek: FlowScript = {
   id: "chat-this-week",
   page: "chat",
@@ -178,7 +205,7 @@ const thisWeek: FlowScript = {
     const chart = thisWeekChart(r.state);
     r.act(replies(`You're at ${fmt(chart.done_met_hours)} of ${fmtGoal(chart.goal_met_hours)} MET-hours this week. Here's each day, with a line at that day's target.`, "model", chart));
     r.step("A bar for each day, with the day's target");
-    return r;
+    return followUp(r, "Ask a follow-up about the chart", BIGGEST_DAY_QUESTION, biggestDayAnswer(chart), chart);
   },
 };
 
@@ -215,7 +242,7 @@ const vo2Max: FlowScript = {
     const moved = change > 0 ? `up ${fmtGoal(change)} since ${first.label}` : change < 0 ? `down ${fmtGoal(-change)} since ${first.label}` : `the same as in ${first.label}`;
     r.act(replies(`Your VO2 max is ${fmtGoal(latest.ml_kg_min)} mL/kg/min now, ${moved}. Here are your last six monthly readings.`, "model", chart));
     r.step("A line through the last six monthly readings");
-    return r;
+    return followUp(r, "Ask what VO2 max means", VO2_MEANING_QUESTION, VO2_MEANING);
   },
 };
 

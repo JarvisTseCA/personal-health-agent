@@ -835,20 +835,6 @@ export function showHow(state: AppState, typed?: string): AppState {
   return setToday(push(s, entry), { howShown: i + 1 });
 }
 
-/**
- * Demo control: the example conversation where the agent teaches a move with
- * a video. Replays today's check-in as "30 min, indoors with others, normal", keeps
- * the first pick that comes with a how-to video, and asks "Show me how".
- */
-export function videoExample(state: AppState): AppState {
-  let s = startDay(state);
-  s = answerTime(s, "30 min", 30);
-  s = answerPlace(s, "Indoors, with others", "indoors_with_others");
-  s = answerEnergy(s, "Normal", "normal");
-  for (let i = 0; i < 4 && !hasHowTo(s); i++) s = anotherOption(s);
-  return hasHowTo(s) ? showHow(s) : s;
-}
-
 /** Whether "Show me how" has anything to show for the current pick. */
 export function hasHowTo(state: AppState): boolean {
   const pick = state.today.accepted ?? state.today.current?.lead;

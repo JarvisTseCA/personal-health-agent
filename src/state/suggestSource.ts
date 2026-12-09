@@ -6,7 +6,7 @@
  *   in-app ranker's pick is shown instead.
  *
  * The build setting VITE_SUGGEST_SOURCE picks the default ("library" unless it says "table").
- * The demo controls can switch it for testing; that choice is saved with the app state.
+ * With the backend it is always "table": Memory sets it when the app opens (memorySession.ts).
  */
 import type { AppState, SuggestSource } from "./types";
 

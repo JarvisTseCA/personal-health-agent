@@ -55,9 +55,4 @@ describe("where the name comes from", () => {
     const s = reducer(initialState("alex"), { type: "updateProfile", patch: { name: "Kate" } });
     expect(s.profile.name).toBe("Kate");
   });
-
-  it("a new user's first log-in (demo) has no name", () => {
-    const named = reducer(initialState("maya"), { type: "updateProfile", patch: { name: "Maya" } });
-    expect(reducer(named, { type: "firstLogin" }).profile.name).toBe("");
-  });
 });

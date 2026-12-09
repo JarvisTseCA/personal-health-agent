@@ -20,7 +20,7 @@ import { openMemorySession, type MemorySession } from "./memorySession";
 import { jevLive, readTyped } from "../services/todayRead";
 import * as Today from "./today";
 import type { EquipmentProfile } from "../data/mockFitbit";
-import type { AppState, ChatAttached, ChatMessage, ChatReply, ClinicianNotes, Overlay, SuggestSource, UserProfile } from "./types";
+import type { AppState, ChatAttached, ChatMessage, ChatReply, ClinicianNotes, Overlay, UserProfile } from "./types";
 import { appDate, clampGoal } from "../lib/goalNote";
 import { DemoFrameContext, DemoOnContext } from "../demo/frame";
 
@@ -95,8 +95,6 @@ export function personaProfile(state: AppState): UserProfile {
 export type Action =
   | { type: "hydrate"; state: AppState }
   | { type: "completeOnboarding"; profile: UserProfile; plan: WeekPlan; setUpWeek?: boolean }
-  /** Demo: a new user's first log-in. Today starts with the agent setting the week's goal and plan. */
-  | { type: "firstLogin" }
   | { type: "setupGoal"; label: string; to: number }
   | { type: "setupPlanDone"; label: string }
   | { type: "updateProfile"; patch: Partial<UserProfile> }
@@ -149,7 +147,6 @@ export type Action =
   | { type: "forgetClinicianNote"; id: string }
   | { type: "setEquipment"; equipment: EquipmentProfile }
   | { type: "showHow" }
-  | { type: "videoExample" }
   | { type: "overlay"; overlay: Overlay }
   | { type: "toast"; text: string | null }
   // `unfinished`: the agent is still writing this message. It is shown as it grows; with the
@@ -171,7 +168,6 @@ export type Action =
   | { type: "suggestionFailed"; replaces: Suggestion }
   | { type: "retrySuggestion" }
   | { type: "commit"; state: AppState }
-  | { type: "setSuggestSource"; source: SuggestSource }
   | { type: "reset" };
 
 export function reducer(state: AppState, action: Action): AppState {
@@ -255,19 +251,12 @@ function reduce(state: AppState, action: Action): AppState {
       ];
       return Today.startDay({ ...state, todayIndex: action.index, sessions });
     }
-    case "firstLogin": {
-      // A new user (the "Fresh start" persona: no history, nothing this week), past onboarding, whose
-      // first Today conversation sets the week's goal and plan before the day's check-in.
-      // A user of their own, like every demo user: nothing of the one on screen before comes along.
-      const next = { ...initialState("fresh"), todayIndex: state.todayIndex, suggestSource: state.suggestSource };
-      return Today.startDay({ ...next, onboarded: true, profile: personaProfile(next), weekSetup: true, weekPlanned: undefined });
-    }
     case "loadPersona": {
       // "Fresh start" is a new user every time it is picked: back to onboarding's welcome page.
       if (action.personaId === "fresh") return { ...initialState("fresh"), suggestSource: state.suggestSource };
       // Every other demo user is past onboarding already, under their own name: straight to Today.
       // Each is a user of their own, so nothing of the one before comes along: not their settings, not
-      // their Chat conversation. Only the demo's own choices stay (the pretend day, where suggestions come from).
+      // their Chat conversation. Only the pretend day and where suggestions come from stay.
       // With the backend this is what a demo user starts from; after that Memory keeps theirs (memorySession.ts).
       const next = { ...initialState(action.personaId), todayIndex: state.todayIndex, suggestSource: state.suggestSource };
       return Today.startDay({ ...next, onboarded: true, profile: personaProfile(next) });
@@ -330,8 +319,6 @@ function reduce(state: AppState, action: Action): AppState {
       return { ...state, profile: { ...state.profile, equipment: action.equipment } };
     case "showHow":
       return Today.showHow(state);
-    case "videoExample":
-      return Today.videoExample(state);
     case "overlay":
       return { ...state, overlay: action.overlay };
     case "toast":
@@ -387,10 +374,8 @@ function reduce(state: AppState, action: Action): AppState {
       return Today.suggestionFailed(state, action.replaces);
     case "retrySuggestion":
       return Today.retrySuggestion(state);
-    case "setSuggestSource":
-      return { ...state, suggestSource: action.source };
     case "reset":
-      // The demo's choice of suggestion source stays; everything else starts over.
+      // Where suggestions come from stays; everything else starts over.
       return { ...initialState(), suggestSource: state.suggestSource };
   }
 }

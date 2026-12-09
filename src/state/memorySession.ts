@@ -177,13 +177,13 @@ export async function openMemorySession(o: Opening): Promise<{ state: AppState; 
       o.show(draft);
       return;
     }
-    // Another demo user, Reset, or "First log-in" (a new user, also when Fresh start is on screen): on to that user's own Memory.
-    if (prev.personaId !== draft.personaId || action.type === "reset" || action.type === "firstLogin") {
+    // Another demo user, or Reset (a new user, also when Fresh start is on screen): on to that user's own Memory.
+    if (prev.personaId !== draft.personaId || action.type === "reset") {
       const before = numbersFor(prev);
       try {
         useDemoUser(draft.personaId);
         // A demo user with a name carries on where they were. Fresh start is a new user every time,
-        // and so is what Reset and "First log-in" lead to: their Memory starts over.
+        // and so is what Reset leads to: their Memory starts over.
         const next = await openUser(() => draft, action.type === "loadPersona" && draft.personaId !== "fresh");
         // Which demo user is on screen is saved last, once their Memory is open: if any of this
         // fails, what a reload would open is still the demo user from before.

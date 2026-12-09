@@ -974,40 +974,6 @@ describe("each demo user has a Memory of their own", () => {
     expect(backend.shown).toBe("alex");
   });
 
-  it("First log-in while Fresh start is on screen is a new user too: Fresh start's Memory starts over", async () => {
-    const o = await visit();
-    const fresh = o.last();
-    await o.step({ type: "completeOnboarding", profile: { ...fresh.profile, name: "Kate" }, plan: fresh.plan, setUpWeek: true });
-    await o.step(say("Hello"));
-    expect(chatOf("fresh")).toEqual(["Hello"]);
-
-    await o.step({ type: "firstLogin" });
-
-    expect(o.last().personaId).toBe("fresh");
-    expect(o.last().onboarded).toBe(true);
-    expect(o.last().weekSetup).toBe(true);
-    expect(o.last().chat).toEqual([]);
-    expect(backend.shown).toBe("fresh");
-    expect(chatOf("fresh")).toEqual([]);
-    expect(backend.users.fresh.who.name).not.toBe("Kate");
-    expect((backend.users.fresh.other as OtherOfApp).app?.onboarded).toBe(true);
-  });
-
-  it("First log-in from a demo user with a name leaves that user's Memory as it was", async () => {
-    const o = await visit();
-    await o.step(pick("maya"));
-    await o.step(say("Maya's question"));
-
-    await o.step({ type: "firstLogin" });
-
-    expect(o.last().personaId).toBe("fresh");
-    expect(backend.shown).toBe("fresh");
-    expect(chatOf("fresh")).toEqual([]);
-    expect(chatOf("maya")).toEqual(["Maya's question"]);
-    await o.step(pick("maya"));
-    expect(o.last().chat.map((m) => m.text)).toEqual(["Maya's question"]);
-  });
-
   it("a Reset that doesn't go through empties nobody's Memory", async () => {
     const o = await visit();
     await o.step(pick("maya"));

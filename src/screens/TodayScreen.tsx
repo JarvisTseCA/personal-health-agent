@@ -186,7 +186,8 @@ export function TodayScreen({ go, openPrefs }: { go: (s: Screen) => void; openPr
   const arrived = useArrivals(t.entries.map((e) => e.id));
   /** In a demo flow, the image's messages play in one by one, and what follows them waits. */
   const reveal = useDemoReveal();
-  const demoFocus = useDemoView()?.focus;
+  const demoView = useDemoView();
+  const demoFocus = demoView?.focus;
   useEffect(() => {
     // Each beat keeps the latest in view, unless the image brings something else into view.
     if (reveal.beat && !demoFocus) end.current?.scrollIntoView({ behavior: "smooth", block: "end" });
@@ -477,6 +478,7 @@ export function TodayScreen({ go, openPrefs }: { go: (s: Screen) => void; openPr
             label="Type your own answer"
             initial={editing?.text}
             onSubmit={(text) => void typed.submit(text)}
+            demoText={demoView ? demoView.today?.input ?? "" : undefined}
           />
         )}
         </div>

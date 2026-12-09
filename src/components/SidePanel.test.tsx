@@ -274,7 +274,8 @@ describe("the demo flows on the left side", () => {
     const shown = flow("today-check-in");
     const html = withFlow("today-check-in", started());
     expect(html).toMatch(/class="flow-option main">Let's start<\/button><button class="flow-option" aria-pressed="false">Remind me later<\/button><button class="flow-option" aria-pressed="false">Give me another option<\/button>/);
-    expect(html.match(/class="flow-options"/g)).toHaveLength(1);
+    // Four steps have answers: the time, how you feel, the suggestion, and the accepted plan.
+    expect(html.match(/class="flow-options"/g)).toHaveLength(4);
     const side = withFlow("today-check-in", pick(shown, started(), 3, 1));
     expect(side).toContain('class="flow-option" aria-pressed="true">Remind me later</button>');
     expect(side.match(/aria-pressed="true"/g)).toHaveLength(1);

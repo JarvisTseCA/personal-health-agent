@@ -215,6 +215,15 @@ export class Reel {
   }
 
   /**
+   * Something typed into Today's check-in box, the way `type` does in Chat: the finger presses
+   * the box, then the text is typed letter by letter, with a moment after the last one.
+   */
+  typeToday(text: string): this {
+    const { tap: _tap, ...before } = this.frames?.at(-1)?.view ?? {};
+    return this.shot({ ms: TAP_TIME + typingTime(text) + RHYTHM.typed }, { ...before, point: ".other-input input", today: { input: text } });
+  }
+
+  /**
    * The step under way has more than one way on. `main` is the one the flow itself takes; each of
    * the others plays a short piece of its own, made by `film` from the phone as it is now.
    */

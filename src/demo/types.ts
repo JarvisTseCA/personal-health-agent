@@ -36,6 +36,11 @@ export interface ChatView {
   picking?: boolean[];
 }
 
+/** Today keeps one thing on its own page (screens/TodayScreen.tsx): what is typed in its check-in box, not sent yet. */
+export interface TodayView {
+  input?: string;
+}
+
 /**
  * Progress keeps what it shows on its own page (screens/ProgressScreen.tsx): which view, which
  * week or month, the day whose bar is tapped, and the sheet to log a workout. An image of Progress
@@ -82,6 +87,7 @@ export interface DemoView {
   mark?: string;
   onboarding?: OnboardingView;
   chat?: ChatView;
+  today?: TodayView;
   progress?: ProgressView;
 }
 

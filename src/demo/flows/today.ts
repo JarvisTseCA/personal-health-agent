@@ -5,8 +5,9 @@
  */
 import { DAY_NAMES_LONG } from "../../lib/met";
 import { SLOT_LABEL, START_PLAN, type DaySlot } from "../../lib/plan";
+import { DECLINE_LABEL, type DeclineReason } from "../../lib/suggest";
 import { DEFAULT_PROFILE, reducer } from "../../state/store";
-import { keepTimeLabel, recapText, SETUP_PLAN_DONE, setupGoalOptions } from "../../state/today";
+import { CHANGE_TIME_LABEL, keepTimeLabel, recapText, SETUP_PLAN_DONE, setupGoalOptions } from "../../state/today";
 import type { UserProfile } from "../../state/types";
 import { ENERGY_LABEL, opened, PLACE_LABEL, Reel, tapped, type FlowScript } from "../reel";
 import { RHYTHM } from "../rhythm";
@@ -18,6 +19,16 @@ export const NEW_USER: UserProfile = {
   fitbitConnected: true,
   categoryPrefs: { Bicycling: "like", Dancing: "like" },
 };
+
+/**
+ * What the app answers when a typed message is read as urgent: the backend's own fixed reply
+ * (backend/chat_content/fixed_replies.csv, "urgent"), copied.
+ */
+export const URGENT_REPLY =
+  "This sounds serious, and it's more than I can help with. If it's happening now or you feel you're in danger, please call 911 right away. " +
+  "Otherwise, please talk to a clinician before you exercise again.";
+/** What the user types into Today's check-in box in the urgent branch */
+export const URGENT_TEXT = "My chest hurts";
 
 /** A day's row in the week's plan (components/PlanDays.tsx), for going through the week one day at a time. */
 const dayRow = (day: number) => `.plan-grid [data-day="${DAY_NAMES_LONG[day]}"]`;
@@ -68,11 +79,26 @@ const checkIn: FlowScript = {
   day: 1,
   film: (start) => {
     const r = new Reel(opened(start), "today");
-    r.step("Confirm today's time").tap(keepTimeLabel(r.state));
+    // At the first step, "Off" is in the list that "Pick a different time" opens.
+    r.step("Confirm today's time").options({
+      label: "Take today off",
+      film: (side) => {
+        side.tap(CHANGE_TIME_LABEL);
+        side.act({ type: "confirmTime", keep: false }).shot().tap("Off");
+        side.act({ type: "dayOff" }).shot();
+      },
+    }).tap(keepTimeLabel(r.state));
     r.act(tapped.keepTime());
     r.step("Where you'll exercise").tap(PLACE_LABEL.outside);
     r.act(tapped.place("outside"));
-    r.step("How you feel").tap(ENERGY_LABEL.normal);
+    // Typed into the check-in box, the message is read as urgent: the check-in ends there.
+    r.step("How you feel").options({
+      label: "Type something urgent",
+      film: (side) => {
+        side.typeToday(URGENT_TEXT).tap("Send");
+        side.act({ type: "todayQuestion", text: URGENT_TEXT, read: { topic: "urgent", reply: URGENT_REPLY } }).shot();
+      },
+    }).tap(ENERGY_LABEL.normal);
     r.act(tapped.energy("normal"));
     r.step("A suggestion").options(
       { label: "Let's start", main: true },
@@ -93,7 +119,16 @@ const checkIn: FlowScript = {
       },
     ).tap("Let's start");
     r.act(tapped.start(r.state));
-    r.step("Accepted");
+    // After "Let's start", "Change of plans" asks what is in the way.
+    const changeOfPlans = (reason: DeclineReason) => (side: Reel) => {
+      side.tap("Change of plans");
+      side.act({ type: "decline" }).shot().tap(DECLINE_LABEL[reason]);
+      side.act({ type: "reason", reason }).shot();
+    };
+    r.step("Accepted").options(
+      { label: "Change of plans: no time", film: changeOfPlans("no-time") },
+      { label: "Change of plans: something hurts", film: changeOfPlans("hurts") },
+    );
     return r;
   },
 };

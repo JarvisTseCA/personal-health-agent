@@ -42,6 +42,21 @@ export function inGroups<F extends { group?: FlowGroup }>(flows: F[]): Array<{ g
   return groups;
 }
 
+/** The five pages, in the order the app's own steps and tabs come. */
+export const PAGES: DemoPage[] = ["onboarding", "today", "progress", "chat", "settings"];
+
+/**
+ * What each page's button is called in the row of page buttons that the demo flows start with on
+ * phones and tablets (components/SidePanel.tsx): the tabs' own names, and "Onboarding".
+ */
+export const PAGE_BUTTON: Record<DemoPage, string> = {
+  onboarding: "Onboarding",
+  today: "Today",
+  progress: "Progress",
+  chat: "Chat",
+  settings: "Settings",
+};
+
 /** What the left side calls each page, at its top: the tab's own name, and "First steps" for onboarding (as README calls it). */
 export const PAGE_NAME: Record<DemoPage, string> = {
   onboarding: "First steps",

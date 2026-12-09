@@ -18,14 +18,21 @@
  *
  * The page's name is at the top and the small print at the bottom, level with the phone's top and
  * bottom edges, whatever the page or the open flow (styles.css). Flows that don't fit scroll.
+ *
+ * On phones and tablets (under 1080px) this is the "Demo flows" part, one of three that show one
+ * at a time (SwitchBar.tsx). There it starts with a row of page buttons, since the app's own page
+ * is out of sight: they pick whose flows are listed, the app's own page to begin with. Anything
+ * pressed here that changes what the phone shows also brings the app back in sight (`onShow`).
+ * The steps of the flow that is playing are also above the app there (PlayBar.tsx), made of the
+ * same pieces as the chart here: the examples, a step's answers, and the controls.
  */
-import { Fragment, useEffect, useRef, type ComponentType } from "react";
+import { Fragment, useEffect, useMemo, useRef, useState, type ComponentType } from "react";
 import { useDemo, type Demo } from "../demo/DemoProvider";
 import { flowsFor } from "../demo/flows";
-import { GROUP_LABEL, inGroups, PAGE_INTRO, PAGE_NAME, type DemoPage, type FlowGroup } from "../demo/pages";
+import { GROUP_LABEL, inGroups, PAGE_BUTTON, PAGE_INTRO, PAGE_NAME, PAGES, type DemoPage, type FlowGroup } from "../demo/pages";
 import type { Player } from "../demo/player";
 import type { FlowScript } from "../demo/reel";
-import type { DemoFlow } from "../demo/types";
+import type { DemoFlow, DemoStep } from "../demo/types";
 import { ArrowBackUpIcon, ChartLineIcon, EyeIcon, FlagIcon, HandFingerIcon, MessageCircleIcon, PauseIcon, PlayIcon, SettingsIcon, SyncIcon, TodayIcon } from "./Icons";
 
 /** The small line icon before each group's title. */
@@ -62,6 +69,39 @@ export function FlowExamples({ flow, demo }: { flow: DemoFlow; demo: Demo }) {
   );
 }
 
+/** The answers of a step with a choice, as buttons. Nothing for a step with one way on. */
+export function FlowOptions({ step, index, player, demo }: { step: DemoStep; index: number; player: Player; demo: Demo }) {
+  if (!step.options) return null;
+  const now = index === player.step;
+  return (
+    <div className="flow-options" role="group" aria-label={`Answers at "${step.label}"`}>
+      {step.options.map((option, k) => (
+        // The flow's own answer goes on along the flow. Each other answer is on while its piece is on the phone.
+        <button
+          key={k}
+          className={`flow-option${option.main ? " main" : ""}`}
+          aria-pressed={option.main ? undefined : now && player.option === k}
+          onClick={() => demo.pick(index, k)}
+        >
+          {option.label}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+/** Stop while the flow plays, Play once it has stopped, and the way back to the app beside either. */
+export function FlowControls({ player, demo }: { player: Player; demo: Demo }) {
+  return (
+    <div className="flow-controls">
+      {player.playing
+        ? <button className="btn btn-quiet small-btn" onClick={demo.stop}>Stop</button>
+        : <button className="btn btn-primary small-btn" onClick={demo.play}>Play</button>}
+      <button className="btn small-btn flow-back" onClick={demo.close}><ArrowBackUpIcon />Back to the app</button>
+    </div>
+  );
+}
+
 function FlowChart({ flow, player, demo }: { flow: DemoFlow; player: Player; demo: Demo }) {
   return (
     <div className="flow-chart" id={chartId(flow.id)}>
@@ -75,31 +115,12 @@ function FlowChart({ flow, player, demo }: { flow: DemoFlow; player: Player; dem
                 <span className="flow-dot" aria-hidden>{i + 1}</span>
                 <span>{step.label}</span>
               </button>
-              {step.options && (
-                <div className="flow-options" role="group" aria-label={`Answers at "${step.label}"`}>
-                  {step.options.map((option, k) => (
-                    // The flow's own answer goes on along the flow. Each other answer is on while its piece is on the phone.
-                    <button
-                      key={k}
-                      className={`flow-option${option.main ? " main" : ""}`}
-                      aria-pressed={option.main ? undefined : now && player.option === k}
-                      onClick={() => demo.pick(i, k)}
-                    >
-                      {option.label}
-                    </button>
-                  ))}
-                </div>
-              )}
+              <FlowOptions step={step} index={i} player={player} demo={demo} />
             </li>
           );
         })}
       </ol>
-      <div className="flow-controls">
-        {player.playing
-          ? <button className="btn btn-quiet small-btn" onClick={demo.stop}>Stop</button>
-          : <button className="btn btn-primary small-btn" onClick={demo.play}>Play</button>}
-        <button className="btn small-btn flow-back" onClick={demo.close}><ArrowBackUpIcon />Back to the app</button>
-      </div>
+      <FlowControls player={player} demo={demo} />
     </div>
   );
 }
@@ -123,10 +144,47 @@ function FlowTile({ flow, open, playing, demo }: { flow: FlowScript; open: boole
   );
 }
 
-export function SidePanel({ page }: { page: DemoPage }) {
-  const demo = useDemo();
+/** After `act`, also `then`: for the buttons that change what the phone shows. */
+const and = <A extends unknown[]>(act: (...args: A) => void, then: () => void) => (...args: A) => {
+  act(...args);
+  then();
+};
+
+/**
+ * `page` is the page the app is on. `onShow` is called whenever something pressed here changes
+ * what the phone shows (a flow opened, played, moved to a step or an answer, or closed): on a
+ * small screen that brings the app back in sight.
+ */
+export function SidePanel({ page, onShow }: { page: DemoPage; onShow?: () => void }) {
+  const live = useDemo();
+  const demo = useMemo<Demo>(() => {
+    if (!onShow) return live;
+    return {
+      ...live,
+      open: and(live.open, onShow), close: and(live.close, onShow), play: and(live.play, onShow),
+      jump: and(live.jump, onShow), pick: and(live.pick, onShow), example: and(live.example, onShow),
+    };
+  }, [live, onShow]);
   const { flow, player } = demo;
-  const shown = flow?.page ?? page;
+
+  // The page picked with the page buttons (small screens only). It holds while the app stays on
+  // the page it was picked on; the app moving to another page puts the buttons back on that page.
+  const [picked, setPicked] = useState<{ page: DemoPage; on: DemoPage } | null>(null);
+  useEffect(() => {
+    // The buttons are not there on a wide screen: nothing stays picked when the window grows.
+    const wide = window.matchMedia?.("(min-width: 1081px)");
+    if (!wide) return;
+    const forget = () => {
+      if (wide.matches) setPicked(null);
+    };
+    wide.addEventListener("change", forget);
+    return () => wide.removeEventListener("change", forget);
+  }, []);
+  // Once the app has moved to another page the pick is forgotten: it does not come back with the page.
+  useEffect(() => {
+    setPicked((was) => (was && was.on !== page ? null : was));
+  }, [page]);
+  const shown = (picked?.on === page ? picked.page : null) ?? flow?.page ?? page;
   const flows = flowsFor(shown);
   const groups = inGroups(flows);
 
@@ -166,6 +224,11 @@ export function SidePanel({ page }: { page: DemoPage }) {
 
   return (
     <section className="desk-intro" aria-label="About this page">
+      <div className="flow-pages" role="group" aria-label="Demo flows of which page">
+        {PAGES.map((p) => (
+          <button key={p} className="flow-page" aria-pressed={p === shown} onClick={() => setPicked({ page: p, on: page })}>{PAGE_BUTTON[p]}</button>
+        ))}
+      </div>
       <h1>{PAGE_NAME[shown]}</h1>
       <p className="desk-intro-text" aria-live="polite">{PAGE_INTRO[shown]}</p>
       {flows.length > 0 && (

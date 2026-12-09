@@ -8,7 +8,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import { DemoContext, NO_DEMO } from "../demo/DemoProvider";
 import { flowsFor } from "../demo/flows";
-import { GROUP_LABEL, inGroups, PAGE_INTRO, PAGE_NAME, pageOf, type DemoPage, type FlowGroup } from "../demo/pages";
+import { GROUP_LABEL, inGroups, PAGE_BUTTON, PAGE_INTRO, PAGE_NAME, pageOf, PAGES as ALL_PAGES, type DemoPage, type FlowGroup } from "../demo/pages";
 import { jump, pick, showExample, started, type Player } from "../demo/player";
 import { flow } from "../demo/testkit";
 import { SidePanel } from "./SidePanel";
@@ -278,7 +278,7 @@ describe("the demo flows on the left side", () => {
     expect(html.match(/class="flow-options"/g)).toHaveLength(4);
     const side = withFlow("today-check-in", pick(shown, started(), 3, 1));
     expect(side).toContain('class="flow-option" aria-pressed="true">Remind me later</button>');
-    expect(side.match(/aria-pressed="true"/g)).toHaveLength(1);
+    expect(side.match(/class="flow-option" aria-pressed="true"/g)).toHaveLength(1);
     expect(side).toMatch(/aria-current="step"[^>]*><span class="flow-dot" aria-hidden="true">4<\/span>/);
   });
 
@@ -321,5 +321,34 @@ describe("the demo flows on the left side", () => {
     for (const [id, page] of [["today-check-in", "today"], ["chat-question", "chat"], ["chat-settings", "chat"]] as const) {
       expect(withFlow(id, started(), page)).not.toContain("flow-examples");
     }
+  });
+});
+
+describe("the page buttons the demo flows start with on phones and tablets", () => {
+  /** The row's buttons: what each is called, and whether it is the one picked. */
+  const pageButtons = (html: string) => {
+    const row = html.match(/<div class="flow-pages" role="group" aria-label="Demo flows of which page">(.*?)<\/div>/)![1];
+    return [...row.matchAll(/<button class="flow-page" aria-pressed="(true|false)">([^<]+)<\/button>/g)].map(([, on, name]) => [name, on === "true"] as const);
+  };
+
+  it("are these five, in this order, before the page's name", () => {
+    expect(ALL_PAGES).toEqual(PAGES);
+    expect(PAGES.map((p) => PAGE_BUTTON[p])).toEqual(["Onboarding", "Today", "Progress", "Chat", "Settings"]);
+    const html = text("today");
+    expect(pageButtons(html).map(([name]) => name)).toEqual(["Onboarding", "Today", "Progress", "Chat", "Settings"]);
+    expect(html.indexOf("flow-pages")).toBeLessThan(html.indexOf("<h1>"));
+  });
+
+  it("start on the page the app is on", () => {
+    for (const page of PAGES) {
+      expect(pageButtons(text(page)).filter(([, on]) => on).map(([name]) => name)).toEqual([PAGE_BUTTON[page]]);
+    }
+    // Onboarding's button says Onboarding; the name under it stays "First steps".
+    expect(text("onboarding")).toContain("<h1>First steps</h1>");
+  });
+
+  it("are on the flow's own page while a flow is on the phone", () => {
+    const html = withFlow("chat-question", started(), "today");
+    expect(pageButtons(html).filter(([, on]) => on).map(([name]) => name)).toEqual(["Chat"]);
   });
 });

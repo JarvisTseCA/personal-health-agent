@@ -68,7 +68,8 @@ p { margin: 0; }
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 
 /* ------------------------------------------------------------------
-   Desk layout: intro | phone | demo controls (desktop only)
+   Desk layout: intro | phone | demo controls, side by side from 1080px wide
+   (narrower screens show one of the three at a time: "Phones and tablets", further down)
 ------------------------------------------------------------------- */
 .desk {
   min-height: 100%;
@@ -134,8 +135,8 @@ p { margin: 0; }
   background: var(--surface); border: 2px solid var(--line-strong); color: var(--ink-2);
   font-family: var(--font-display); font-size: var(--t-xs); font-weight: 700;
 }
-.flow-chart li.past .flow-dot { border-color: var(--good); color: var(--good); }
-.flow-chart li.now .flow-dot { background: var(--ink); border-color: var(--ink); color: #fff; }
+:is(.flow-chart, .play-dots) li.past .flow-dot { border-color: var(--good); color: var(--good); }
+:is(.flow-chart, .play-dots) li.now .flow-dot { background: var(--ink); border-color: var(--ink); color: #fff; }
 .flow-chart li.now .flow-step { color: var(--ink); font-weight: 700; }
 /* The answers of a step with a choice, under it. The flow's own answer is the dark one. */
 .flow-options { display: flex; flex-wrap: wrap; gap: 6px; margin: 4px 0 4px 34px; }
@@ -242,20 +243,7 @@ p { margin: 0; }
 }
 .screen::-webkit-scrollbar { display: none; }
 
-@media (max-width: 1080px) {
-  .desk { grid-template-columns: var(--phone-w) minmax(240px, 320px); }
-  .desk-intro { display: none; }
-}
-@media (max-width: 760px) {
-  body { background: var(--paper); }
-  .desk { display: block; padding: 0; }
-  .demo-panel { display: none; }
-  .phone {
-    width: 100%; height: 100dvh; border: 0; border-radius: 0; box-shadow: none;
-  }
-  .status-bar { display: none; }
-  .screen { padding-top: max(16px, env(safe-area-inset-top)); }
-}
+/* Phones and tablets have their own layout, further down: "Phones and tablets". */
 
 /* ------------------------------------------------------------------
    Tab bar
@@ -585,7 +573,7 @@ input[type="range"] { width: 100%; accent-color: var(--ink); height: 32px; }
 @keyframes fade { from { opacity: 0; } }
 
 /* ------------------------------------------------------------------
-   Demo panel (desktop only)
+   Demo panel (beside the phone on wide screens; its own part on phones and tablets)
 ------------------------------------------------------------------- */
 .demo-panel { align-self: center; display: flex; flex-direction: column; gap: 18px; max-height: var(--phone-h); }
 /* A demo flow is on the phone: these controls are for the app underneath, and wait. */
@@ -1075,6 +1063,132 @@ p.status-box { padding: 8px 10px; }
 /* Today's "Fitbit synced at …" line under the date */
 .fitbit-synced { display: flex; align-items: baseline; gap: 8px; margin-top: 4px; }
 .fitbit-synced .link-btn { font-size: var(--t-xs); padding: 0; }
+
+/* ------------------------------------------------------------------
+   Phones and tablets (under 1080px wide): the three parts of the website, the demo flows, the
+   app and the demo controls, show one at a time under a bar that switches between them
+   (components/SwitchBar.tsx). Under 760px the app fills the screen without the phone's frame;
+   from 760px it keeps the frame, in the middle. While a demo flow plays, its steps are in a bar
+   above the app (components/PlayBar.tsx). From 1080px none of this is there.
+------------------------------------------------------------------- */
+.switch-bar, .play-bar, .flow-pages { display: none; }
+/* The app's part. On a wide screen it lays out nothing: the phone is the desk's own middle column. */
+.stage { display: contents; }
+
+@media (max-width: 1080px) {
+  /* The bar stays at the top; each part scrolls by itself under it. */
+  body { overflow: hidden; }
+  .desk {
+    height: 100vh; height: 100dvh; min-height: 0;
+    grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr);
+    justify-content: stretch; align-items: stretch; gap: 0; padding: 0;
+  }
+  .switch-bar {
+    grid-row: 1; grid-column: 1; z-index: 50;
+    display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px;
+    padding: calc(6px + env(safe-area-inset-top)) max(8px, env(safe-area-inset-right)) 6px max(8px, env(safe-area-inset-left));
+    background: var(--surface); border-bottom: 1px solid var(--line);
+  }
+  .switch-tab {
+    min-height: 44px; padding: 0 6px; border: 0; border-radius: 12px; background: none;
+    font-family: var(--font-display); font-size: var(--t-sm); font-weight: 700; color: var(--ink-2); white-space: nowrap;
+  }
+  .switch-tab[aria-pressed="true"] { background: var(--ink); color: #fff; }
+
+  /* The three parts share the room under the bar. The two not picked stay as they are, out of
+     sight and out of reach, so coming back finds each where it was left, scrolled as it was. */
+  .desk > .desk-intro, .desk > .stage, .desk > .demo-panel {
+    grid-row: 2; grid-column: 1; align-self: stretch; min-width: 0; min-height: 0; height: auto; max-height: none;
+    overflow-y: auto; visibility: hidden;
+  }
+  .desk[data-pane="flows"] > .desk-intro, .desk[data-pane="app"] > .stage, .desk[data-pane="controls"] > .demo-panel { visibility: visible; }
+
+  /* Demo flows: the page buttons, then what a wide screen has on its left, in one column. */
+  .desk > .desk-intro { display: block; padding: 16px max(16px, calc((100vw - 560px) / 2)) 28px; }
+  .desk-intro-text { max-width: none; }
+  .flows { display: block; }
+  .flows-list { overflow: visible; padding: 0; margin: 0; }
+  /* All five in sight on a phone; on a narrower one the row scrolls sideways. */
+  .flow-pages { display: flex; gap: 4px; margin: 0 -8px 18px; padding: 0 0 2px; overflow-x: auto; scrollbar-width: none; }
+  .flow-pages::-webkit-scrollbar { display: none; }
+  .flow-page {
+    flex: 1 0 auto; min-height: 40px; padding: 0 8px; border: 1.5px solid var(--line-strong); border-radius: 999px;
+    background: var(--surface); font-size: 13px; font-weight: 700; color: var(--ink); white-space: nowrap;
+  }
+  .flow-page[aria-pressed="true"] { background: var(--ink); border-color: var(--ink); color: #fff; }
+  /* Sized for a finger: the tiles, the steps of an open flow, its answers and its examples. */
+  .flow-tile { min-height: 52px; }
+  .flow-step { min-height: 40px; align-items: center; }
+  .flow-step > span:last-child { padding-top: 0; }
+  .flow-chart ol > li:not(:last-child)::before { top: 33px; }
+  .flow-option { min-height: 40px; padding: 4px 14px; font-size: var(--t-sm); }
+  .flow-example { min-height: 40px; font-size: var(--t-sm); }
+  .flow-controls .btn { min-height: 40px; }
+
+  /* Demo controls: what a wide screen has on its right, in one column. */
+  .desk > .demo-panel { padding: 20px max(16px, calc((100vw - 480px) / 2)) 28px; }
+  .demo-panel > * { flex: none; }
+  .demo-panel .btn, .demo-panel select { min-height: 44px; }
+  .demo-head .icon-btn { width: 44px; height: 44px; }
+
+  /* The app: the phone in its frame, in the middle, with the play bar above it. On a screen too
+     low for it the frame gets shorter, down to a height that still fits a page; then the part scrolls. */
+  .desk > .stage { display: flex; flex-direction: column; align-items: center; gap: 12px; padding: 16px; }
+  .stage > :first-child { margin-top: auto; }
+  .stage > :last-child { margin-bottom: auto; }
+  .stage .phone { flex: 0 1 var(--phone-h); height: auto; min-height: min(520px, var(--phone-h)); }
+
+  /* The play bar: the flow's name and controls, a dot per step, the current step's name, and
+     its examples and answers. As low as it can be: the app's page is right under it. On a tablet
+     it is a wide, low card above the phone's frame: the name, the dots and the controls in one
+     row, the step's name and its buttons in the next. */
+  .play-bar {
+    flex: none; width: min(680px, 100%); padding: 10px 14px; background: var(--surface); border: 1px solid var(--line); border-radius: 18px;
+    display: grid; grid-template-columns: minmax(0, auto) minmax(0, 1fr) auto; align-items: center; gap: 6px 16px;
+  }
+  .play-head { display: contents; }
+  .play-title { grid-column: 1; grid-row: 1; max-width: 200px; min-width: 0; font-size: var(--t-sm); font-weight: 800; line-height: 1.15; }
+  .play-bar .flow-controls { grid-column: 3; grid-row: 1; }
+  .play-dots { grid-column: 2; grid-row: 1; }
+  .play-now { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; min-width: 0; }
+  .play-bar .flow-controls { flex: none; flex-wrap: nowrap; margin: 0; gap: 6px; }
+  .play-bar .flow-controls .btn { min-height: 40px; padding: 0 12px; }
+  .play-bar .flow-controls .flow-back { padding-left: 10px; }
+  .play-dots { list-style: none; margin: 0 -4px; padding: 0 4px; display: flex; overflow-x: auto; scrollbar-width: none; }
+  .play-dots::-webkit-scrollbar { display: none; }
+  /* A line joins each dot to the next, green once the step is done, as in the list on a wide screen. */
+  .play-dots > li { position: relative; flex: 1 0 40px; max-width: 64px; display: flex; }
+  .play-dots > li:not(:last-child)::before {
+    content: ""; position: absolute; top: 19px; left: 30px; right: -10px; height: 2px; background: var(--line-strong);
+  }
+  .play-dots > li.past:not(:last-child)::before { background: var(--good); }
+  .play-dot { position: relative; width: 40px; height: 40px; padding: 0; border: 0; border-radius: 50%; background: none; display: grid; place-items: center; }
+  .play-dot .flow-dot { width: 30px; height: 30px; font-size: var(--t-sm); }
+  .play-step { font-size: var(--t-sm); font-weight: 700; line-height: 1.3; color: var(--ink); }
+  .play-bar .flow-examples { margin: 0; grid-auto-columns: auto; }
+  .play-bar .flow-examples .flow-example { padding: 4px 14px; }
+  .play-bar .flow-options { margin: 0; }
+
+  /* The live demo's QR code: whole on the screen, with room around it. */
+  .qr-backdrop { padding: 16px; }
+  .qr-dialog { padding: 20px 18px 18px; }
+}
+
+@media (max-width: 760px) {
+  /* A phone: the app fills the screen under the bar, without the frame; its own tab bar stays at the bottom. */
+  .desk > .stage { align-items: stretch; gap: 0; padding: 0; overflow: hidden; }
+  .stage > :first-child, .stage > :last-child { margin-top: 0; margin-bottom: 0; }
+  .stage .phone { flex: 1 1 0; width: 100%; min-height: 0; border: 0; border-radius: 0; box-shadow: none; }
+  .status-bar { display: none; }
+  .screen { padding-top: 16px; }
+  /* The play bar: from edge to edge under the switch bar, one thing under another. */
+  .play-bar { display: flex; flex-direction: column; align-items: stretch; gap: 6px; width: 100%; padding: 8px 12px 10px; border: 0; border-bottom: 1px solid var(--line); border-radius: 0; }
+  .play-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+  .play-title { max-width: none; }
+  .play-now { flex-direction: column; flex-wrap: nowrap; align-items: stretch; gap: 6px; }
+  .play-bar .flow-examples { grid-auto-columns: minmax(0, 1fr); }
+  .play-bar .flow-examples .flow-example { padding: 4px 6px; }
+}
 
 /* ------------------------------------------------------------------
    The backend page (src/backendPage/): it lies over the whole website, which stays as it is

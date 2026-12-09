@@ -80,6 +80,22 @@ describe("Week", () => {
     expect(html).toMatch(/aria-label="Later week" disabled=""/);
   });
 
+  it("every week ends with how MET-hours are counted: this week, last week and earlier ones", () => {
+    const back = (n: number) => renderToStaticMarkup(
+      <StoreProvider>
+        <DemoFrameContext.Provider value={{ screen: "progress", state: initialState("sam"), view: { progress: { back: n } }, ms: 0 }}>
+          <ProgressPage view="week" />
+        </DemoFrameContext.Provider>
+      </StoreProvider>,
+    );
+    for (const [n, heading] of [[0, "This week"], [1, "Last week"], [2, "Week of"]] as const) {
+      const html = back(n);
+      expect(html, heading).toContain(heading);
+      expect(html.match(new RegExp(FOOTNOTE.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "g")), heading).toHaveLength(1);
+      expect(html.indexOf(FOOTNOTE), heading).toBeGreaterThan(html.indexOf("pg-bars"));
+    }
+  });
+
   it("a user with past weeks can step back to them", () => {
     const html = drawFor("sam", <ProgressPage view="week" />);
     expect(html).not.toMatch(/aria-label="Earlier week" disabled=""/);

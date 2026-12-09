@@ -156,6 +156,8 @@ function WeekView() {
       />
       {/* A new key per week, so a tapped day doesn't carry over to another week. */}
       {week ? <PastWeekView key={step} week={week} newest={step === 1} /> : <ThisWeek key="now" />}
+      {/* Every week ends with how MET-hours are counted, this one and each before it. */}
+      <MetNote />
     </div>
   );
 }
@@ -340,7 +342,6 @@ function ThisWeek() {
       )}
 
       <button className="btn btn-quiet btn-block" style={{ marginTop: 12 }} onClick={() => setLog(true)}><PlusIcon />Log a workout Fitbit missed</button>
-      <MetNote />
       {log && <LogWorkoutSheet onClose={() => setLog(false)} />}
     </>
   );
@@ -636,7 +637,7 @@ function useCalendarReveal(card: RefObject<HTMLElement | null>, reveal: Progress
   }, [card, reveal]);
 }
 
-/** What a MET-hour is: at the end of Week and of Month, always (Jarvis, 2026-12-09). */
+/** What a MET-hour is: at the end of every week and every month, always (Jarvis, 2026-12-09). */
 function MetNote() {
   return (
     <p className="xs muted" style={{ marginTop: 14 }}>

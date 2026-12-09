@@ -164,7 +164,7 @@ export const ChartLineIcon = (p: P) => (
     <path d="M4 15l4 -6l4 2l4 -5l4 4" />
   </svg>
 );
-/** A route through several stops: Today's "Full sequence", the whole loop in one flow (Tabler `route`). */
+/** A route through several stops: Today's "Full sequence" group, the whole loop in one flow (Tabler `route`). */
 export const RouteIcon = (p: P) => (
   <svg viewBox="0 0 24 24" {...base} {...p} aria-hidden>
     <path d="M3 19a2 2 0 1 0 4 0a2 2 0 0 0 -4 0" />

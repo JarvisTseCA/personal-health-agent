@@ -221,8 +221,8 @@ export const FULL_SEQUENCE_PACE = 0.4;
 const fullSequence: FlowScript = {
   id: "today-full-sequence",
   page: "today",
-  title: "Full sequence",
-  icon: "route",
+  group: "full",
+  title: "A new week, check-in and Fitbit sync",
   user: "sam",
   day: 0,
   film: (start) => {

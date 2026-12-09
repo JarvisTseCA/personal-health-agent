@@ -26,7 +26,7 @@ const last = (id: string, step: number) => flow(id).steps[step].frames.at(-1)!;
 describe("Today's demo flows", () => {
   it("are these eight, in this order", () => {
     expect(flowsFor("today").map((f) => f.title)).toEqual([
-      "Full sequence",
+      "A new week, check-in and Fitbit sync",
       "A new user's first day",
       "Check-in and suggestion",
       "Sync Fitbit after a workout",
@@ -166,7 +166,7 @@ describe("Today's demo flows", () => {
   it("the full sequence: a new week, the check-in and its suggestion, then the workout synced, every button tapped, in under 25 seconds", () => {
     const id = "today-full-sequence";
     expect(flowsFor("today")[0].id).toBe(id);
-    expect(flowsFor("today")[0].group).toBeUndefined();
+    expect(flowsFor("today")[0].group).toBe("full");
     expect(labels(id)).toEqual([
       "A new week: last week's recap", "Friday off this week", "Today's check-in", "A suggestion",
       "Fitbit syncs: the workout is logged", "This week's numbers update",

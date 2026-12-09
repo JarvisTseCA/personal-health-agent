@@ -51,6 +51,7 @@ const PLAY = 'd="M8 5.5v13l11-6.5z"';
 const PAUSE = 'd="M9 4h-2a2 2 0 0 0 -2 2v12';
 const BACK_ARROW = 'd="M9 14l-4 -4l4 -4"';
 const GROUP_DRAWING: Record<FlowGroup, string> = {
+  full: 'd="M11 19h5.5a3.5 3.5 0 0 0 0 -7h-8a3.5 3.5 0 0 1 0 -7h4.5"',
   start: 'd="M5 5a5 5 0 0 1 7 0',
   checkin: 'd="M12 3v2M12 19v2',
   sync: 'd="M20 11a8 8 0 0 0-14.5-4.5L4 8"',
@@ -122,23 +123,11 @@ describe("the demo flows on the left side", () => {
       expect(one).toContain(PLAY);
       expect(one).not.toContain(PAUSE);
     }
-    expect(layout(html)).toEqual(inGroups(flows).flatMap((g) => [...(g.group ? [`# ${GROUP_LABEL[g.group]}`] : []), ...g.flows.map((f) => f.id)]));
+    expect(layout(html)).toEqual(inGroups(flows).flatMap((g) => [`# ${GROUP_LABEL[g.group!]}`, ...g.flows.map((f) => f.id)]));
     expect(html).not.toContain("flow-chart");
     expect(html).not.toContain("Back to the app");
     // The tiles come after the introduction.
     for (const f of flows) expect(html.indexOf(PAGE_INTRO.today)).toBeLessThan(html.indexOf(f.title));
-  });
-
-  it("gives the full sequence's tile a route icon across from its play sign, and no other tile an icon", () => {
-    const html = text("today");
-    const full = tile(html, "today-full-sequence");
-    expect(full).toMatch(/<span class="flow-tile-top"><span class="flow-tile-play"[^]*<\/span><svg[^>]*class="flow-tile-icon"/);
-    expect(full).toContain('d="M11 19h5.5a3.5 3.5 0 0 0 0 -7h-8a3.5 3.5 0 0 1 0 -7h4.5"');
-    for (const page of PAGES) {
-      for (const f of flowsFor(page).filter((x) => x.id !== "today-full-sequence")) {
-        expect(tile(text(page), f.id), f.id).not.toContain("flow-tile-icon");
-      }
-    }
   });
 
   it("shows no \"Demo flows\" title on any page, only group titles; it stays for screen readers", () => {
@@ -146,8 +135,7 @@ describe("the demo flows on the left side", () => {
       const html = text(page);
       expect(html, page).toContain('<h2 class="sr-only">Demo flows</h2>');
       expect(html, page).not.toContain("<h2>Demo flows</h2>");
-      // Every flow is in a group, but Today's "Full sequence", which stands on its own above them.
-      expect(flowsFor(page).filter((f) => !f.group).map((f) => f.id), page).toEqual(page === "today" ? ["today-full-sequence"] : []);
+      expect(flowsFor(page).every((f) => f.group), page).toBe(true);
     }
   });
 
@@ -160,15 +148,19 @@ describe("the demo flows on the left side", () => {
     expect([GROUP_LABEL.start, GROUP_LABEL.changes]).toEqual(["Getting started", "Changes"]);
   });
 
-  it("lists Today's flows in two groups: Check-in, before a workout, then Fitbit sync, after one; the full sequence above them", () => {
+  it("lists Today's flows in three groups: Full sequence, then Check-in, before a workout, then Fitbit sync, after one", () => {
     const html = text("today");
     expect(layout(html)).toEqual([
-      "today-full-sequence",
+      "# Full sequence", "today-full-sequence",
       "# Check-in", "today-first-day", "today-check-in", "today-calendar", "today-new-week", "today-day-off",
       "# Fitbit sync", "today-sync-planned", "today-sync-unplanned",
     ]);
+    expect(groupTitle(html, "full")).toContain(GROUP_DRAWING.full);
     expect(groupTitle(html, "checkin")).toContain(GROUP_DRAWING.checkin);
     expect(groupTitle(html, "sync")).toContain(GROUP_DRAWING.sync);
+    // The icon is on the group's title, above the tile, not inside it.
+    expect(tile(html, "today-full-sequence")).not.toContain(GROUP_DRAWING.full);
+    expect(tile(html, "today-full-sequence")).toContain('<span class="flow-tile-title">A new week, check-in and Fitbit sync</span>');
   });
 
   it("lists Chat's flows in two groups, Questions then Charts, each under its own title with its icon", () => {
@@ -213,10 +205,10 @@ describe("the demo flows on the left side", () => {
     // Left or right in its row, the chart comes after the row; a last tile alone has the row to itself.
     for (const [open, rowEnd] of [[0, 1], [1, 1], [2, 3], [3, 3], [4, 4]]) {
       const html = withFlow(checkIns[open], started());
-      expect(layout(html), checkIns[open]).toEqual([...full, "# Check-in", ...checkIns.slice(0, rowEnd + 1), "chart", ...checkIns.slice(rowEnd + 1), "# Fitbit sync", ...syncs]);
+      expect(layout(html), checkIns[open]).toEqual(["# Full sequence", ...full, "# Check-in", ...checkIns.slice(0, rowEnd + 1), "chart", ...checkIns.slice(rowEnd + 1), "# Fitbit sync", ...syncs]);
     }
-    // The full sequence's chart comes right under it, before the first group.
-    expect(layout(withFlow(full[0], started()))).toEqual([...full, "chart", "# Check-in", ...checkIns, "# Fitbit sync", ...syncs]);
+    // The full sequence's chart comes right under its tile, before the next group.
+    expect(layout(withFlow(full[0], started()))).toEqual(["# Full sequence", ...full, "chart", "# Check-in", ...checkIns, "# Fitbit sync", ...syncs]);
   });
 
   it("opens a chart inside its own group, under the tile's row, before the next group", () => {

@@ -22,12 +22,13 @@ import { useDemo, type Demo } from "../demo/DemoProvider";
 import { flowsFor } from "../demo/flows";
 import { GROUP_LABEL, inGroups, PAGE_INTRO, PAGE_NAME, type DemoPage, type FlowGroup } from "../demo/pages";
 import type { Player } from "../demo/player";
-import type { FlowIcon, FlowScript } from "../demo/reel";
+import type { FlowScript } from "../demo/reel";
 import type { DemoFlow } from "../demo/types";
 import { ArrowBackUpIcon, ChartLineIcon, EyeIcon, FlagIcon, HandFingerIcon, MessageCircleIcon, PauseIcon, PlayIcon, RouteIcon, SettingsIcon, SyncIcon, TodayIcon } from "./Icons";
 
 /** The small line icon before each group's title. */
 const GROUP_ICON: Record<FlowGroup, ComponentType<{ className?: string }>> = {
+  full: RouteIcon,
   start: FlagIcon,
   checkin: TodayIcon,
   sync: SyncIcon,
@@ -36,11 +37,6 @@ const GROUP_ICON: Record<FlowGroup, ComponentType<{ className?: string }>> = {
   charts: ChartLineIcon,
   actions: HandFingerIcon,
   views: EyeIcon,
-};
-
-/** The line icon a flow's own tile can carry (FlowScript.icon). */
-const FLOW_ICON: Record<FlowIcon, ComponentType<{ className?: string }>> = {
-  route: RouteIcon,
 };
 
 const chartId = (flowId: string) => `flow-chart-${flowId}`;
@@ -91,10 +87,9 @@ function FlowChart({ flow, player, demo }: { flow: DemoFlow; player: Player; dem
 
 /**
  * One flow: a light purple tile with a dark play button; dark while open, with a pause button
- * while it plays and a play button once it stops. A flow with an icon shows it across from the button.
+ * while it plays and a play button once it stops.
  */
 function FlowTile({ flow, open, playing, demo }: { flow: FlowScript; open: boolean; playing: boolean; demo: Demo }) {
-  const Icon = flow.icon && FLOW_ICON[flow.icon];
   return (
     <button
       className="flow-tile"
@@ -103,10 +98,7 @@ function FlowTile({ flow, open, playing, demo }: { flow: FlowScript; open: boole
       aria-controls={open ? chartId(flow.id) : undefined}
       onClick={() => (!open ? demo.open(flow.id) : playing ? demo.stop() : demo.play())}
     >
-      <span className="flow-tile-top">
-        <span className="flow-tile-play" aria-hidden>{playing ? <PauseIcon /> : <PlayIcon />}</span>
-        {Icon && <Icon className="flow-tile-icon" />}
-      </span>
+      <span className="flow-tile-play" aria-hidden>{playing ? <PauseIcon /> : <PlayIcon />}</span>
       <span className="flow-tile-title">{flow.title}</span>
     </button>
   );

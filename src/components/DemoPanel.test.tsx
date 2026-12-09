@@ -17,7 +17,7 @@ import { numbersLike } from "../services/numbers.testkit";
 import { isHidden } from "../state/screens";
 import { initialState, personaProfile, reducer, StoreProvider } from "../state/store";
 import type { AppState } from "../state/types";
-import { BackendStatus, DemoPanel, suggestionsFrom } from "./DemoPanel";
+import { BackendStatus, DemoPanel, SMALL_PRINT, suggestionsFrom } from "./DemoPanel";
 
 afterEach(() => showNumbers(null, null));
 
@@ -98,6 +98,17 @@ describe("the demo controls", () => {
     const named = panel(alex());
     expect(buttons(named)).toEqual(["Restart check-in", ...openSummary, "Reset demo"]);
     expect(button(named, "Restart check-in")).not.toContain("disabled");
+  });
+
+  it("the small print comes last, under the four blocks: what in this build is simulated", () => {
+    expect(SMALL_PRINT).toBe("Demo build. Fitbit data and VO2 max readings are simulated unless a real Fitbit is connected through the backend.");
+    for (const html of [...panels(), panel(alex(), true)]) {
+      expect(html.endsWith(`</section><p class="small-print">${SMALL_PRINT}</p></aside>`)).toBe(true);
+      expect(html.split(SMALL_PRINT)).toHaveLength(2);
+      // Text to read: not one of the blocks, and nothing to press in it.
+      expect(blocks(html)).toHaveLength(4);
+      expect(blocks(html).join("")).not.toContain("Demo build.");
+    }
   });
 
   it("Back to onboarding takes Skip onboarding's place once Fresh start is past onboarding", () => {

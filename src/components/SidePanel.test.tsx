@@ -88,13 +88,17 @@ describe("the left side of the website", () => {
     expect(PAGE_INTRO.chat).toContain("Ask anything about your exercise.");
   });
 
-  it("keeps the small print last, without the sentence about scripted replies", () => {
-    const html = text("today");
-    expect(html).toMatch(/<p class="team">Demo build. Fitbit data and VO2 max readings are simulated unless a real Fitbit is connected through the backend.<\/p><\/section>$/);
-    expect(html).not.toContain("scripted");
-    // Also with a flow open: the chart comes before it.
+  it("has no small print: what is simulated is said under the demo controls, on the right", () => {
+    for (const page of PAGES) {
+      const html = text(page);
+      expect(html).not.toContain("Demo build.");
+      expect(html).not.toContain("simulated");
+      expect(html).not.toContain("scripted");
+    }
+    // Also with a flow open: its chart is the last thing on the left side.
     const open = withFlow("today-day-off", started());
-    expect(open.indexOf("flow-chart")).toBeLessThan(open.indexOf("Demo build."));
+    expect(open).toContain("flow-chart");
+    expect(open).not.toContain("Demo build.");
   });
 
   it("knows which page a screen of the phone belongs to", () => {
@@ -121,11 +125,8 @@ describe("the demo flows on the left side", () => {
     expect(layout(html)).toEqual(inGroups(flows).flatMap((g) => [`# ${GROUP_LABEL[g.group!]}`, ...g.flows.map((f) => f.id)]));
     expect(html).not.toContain("flow-chart");
     expect(html).not.toContain("Back to the app");
-    // The tiles sit between the introduction and the small print.
-    for (const f of flows) {
-      expect(html.indexOf(PAGE_INTRO.today)).toBeLessThan(html.indexOf(f.title));
-      expect(html.indexOf(f.title)).toBeLessThan(html.indexOf("Demo build."));
-    }
+    // The tiles come after the introduction.
+    for (const f of flows) expect(html.indexOf(PAGE_INTRO.today)).toBeLessThan(html.indexOf(f.title));
   });
 
   it("shows no \"Demo flows\" title on any page, only group titles; it stays for screen readers", () => {

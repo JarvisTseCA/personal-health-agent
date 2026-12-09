@@ -9,6 +9,8 @@ import type { Screen, SuggestSource } from "../state/types";
 import { suggestSourceOf } from "../state/suggestSource";
 import { isHidden } from "../state/screens";
 
+/** The small print: what in this build is simulated. Last in the panel, under what the backend runs on. */
+export const SMALL_PRINT = "Demo build. Fitbit data and VO2 max readings are simulated unless a real Fitbit is connected through the backend.";
 /** Shown for the moment the page is still asking the backend. */
 const CHECKING = "Checking…";
 
@@ -123,6 +125,7 @@ export function DemoPanel({ go, away = false }: { go: (s: Screen) => void; away?
         <h3>Backend status</h3>
         <BackendStatus backend={backend} fitbit={fitbit} />
       </section>
+      <p className="small-print">{SMALL_PRINT}</p>
     </aside>
   );
 }

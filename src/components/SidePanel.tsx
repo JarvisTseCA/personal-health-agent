@@ -175,7 +175,6 @@ export function SidePanel({ page }: { page: DemoPage }) {
           </div>
         </div>
       )}
-      <p className="team">Demo build. Fitbit data and VO2 max readings are simulated unless a real Fitbit is connected through the backend.</p>
     </section>
   );
 }

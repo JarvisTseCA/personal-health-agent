@@ -32,11 +32,26 @@ export function PlayBar() {
     row.scrollTo({ left: dot.offsetLeft - (row.clientWidth - dot.offsetWidth) / 2, behavior: still ? "auto" : "smooth" });
   }, [at, flow]);
 
+  // On a phone the bar lies over the app (styles.css), whose page starts below it: the bar's
+  // bottom edge (its height and the room above it) goes to the app's part as --play-h, and leaves with the bar.
+  const bar = useRef<HTMLElement>(null);
+  const shown = !!flow && !!player;
+  useEffect(() => {
+    const el = bar.current;
+    const stage = el?.parentElement;
+    if (!el || !stage) return;
+    const set = () => stage.style.setProperty("--play-h", `${el.offsetTop + el.offsetHeight}px`);
+    set();
+    const watch = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(set);
+    watch?.observe(el);
+    return () => { watch?.disconnect(); stage.style.removeProperty("--play-h"); };
+  }, [shown]);
+
   if (!flow || !player) return null;
   const step = flow.steps[player.step];
 
   return (
-    <section className="play-bar" aria-label="The demo flow that is playing">
+    <section className="play-bar" ref={bar} aria-label="The demo flow that is playing">
       <div className="play-head">
         <h2 className="play-title">{flow.title}</h2>
         <FlowControls player={player} demo={demo} />

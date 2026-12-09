@@ -1087,13 +1087,13 @@ p.status-box { padding: 8px 10px; }
     grid-row: 1; grid-column: 1; z-index: 50;
     display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px;
     padding: calc(6px + env(safe-area-inset-top)) max(8px, env(safe-area-inset-right)) 6px max(8px, env(safe-area-inset-left));
-    background: var(--surface); border-bottom: 1px solid var(--line);
+    background: #D9D6E9;
   }
   .switch-tab {
     min-height: 44px; padding: 0 6px; border: 0; border-radius: 12px; background: none;
-    font-family: var(--font-display); font-size: var(--t-sm); font-weight: 700; color: var(--ink-2); white-space: nowrap;
+    font-family: var(--font-display); font-size: var(--t-sm); font-weight: 700; color: #3E3A5E; white-space: nowrap;
   }
-  .switch-tab[aria-pressed="true"] { background: var(--ink); color: #fff; }
+  .switch-tab[aria-pressed="true"] { background: var(--surface); color: var(--ink); }
 
   /* The three parts share the room under the bar. The two not picked stay as they are, out of
      sight and out of reach, so coming back finds each where it was left, scrolled as it was. */
@@ -1141,9 +1141,17 @@ p.status-box { padding: 8px 10px; }
   /* The play bar: the flow's name and controls, a dot per step, the current step's name, and
      its examples and answers. As low as it can be: the app's page is right under it. On a tablet
      it is a wide, low card above the phone's frame: the name, the dots and the controls in one
-     row, the step's name and its buttons in the next. */
+     row, the step's name and its buttons in the next.
+     The switch bar and the play bar are one sheet of misty lilac glass, on phones and tablets
+     alike. The switch bar is the glass's color; the play bar is the glass itself, round at every
+     corner, with a fine light edge and a soft shadow, so what lies under it shows faintly through
+     (the app's page on a phone, the desk around the phone on a tablet). What is picked is white;
+     Play stays the one dark button. */
   .play-bar {
-    flex: none; width: min(680px, 100%); padding: 10px 14px; background: var(--surface); border: 1px solid var(--line); border-radius: 18px;
+    flex: none; width: min(680px, 100%); padding: 10px 14px;
+    border: 1px solid rgba(255, 255, 255, .7); border-radius: 18px;
+    box-shadow: 0 8px 24px -10px rgba(31, 27, 58, .3);
+    background: rgba(208, 204, 228, .72); -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px);
     display: grid; grid-template-columns: minmax(0, auto) minmax(0, 1fr) auto; align-items: center; gap: 6px 16px;
   }
   .play-head { display: contents; }
@@ -1153,17 +1161,24 @@ p.status-box { padding: 8px 10px; }
   .play-now { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; min-width: 0; }
   .play-bar .flow-controls { flex: none; flex-wrap: nowrap; margin: 0; gap: 6px; }
   .play-bar .flow-controls .btn { min-height: 40px; padding: 0 12px; }
-  .play-bar .flow-controls .flow-back { padding-left: 10px; }
+  .play-bar .flow-controls .flow-back { padding-left: 10px; background: rgba(255, 255, 255, .6); border-color: transparent; }
   .play-dots { list-style: none; margin: 0 -4px; padding: 0 4px; display: flex; overflow-x: auto; scrollbar-width: none; }
   .play-dots::-webkit-scrollbar { display: none; }
-  /* A line joins each dot to the next, green once the step is done, as in the list on a wide screen. */
+  /* A line joins each dot to the next, green once the step is done, as in the list on a wide screen.
+     It runs from the edge of one circle to the edge of the next (each 30px circle sits 5px inside
+     its 40px button), so it stays out of circles that are see-through. */
   .play-dots > li { position: relative; flex: 1 0 40px; max-width: 64px; display: flex; }
   .play-dots > li:not(:last-child)::before {
-    content: ""; position: absolute; top: 19px; left: 30px; right: -10px; height: 2px; background: var(--line-strong);
+    content: ""; position: absolute; top: 19px; left: 35px; right: -5px; height: 2px; background: rgba(31, 27, 58, .18);
   }
-  .play-dots > li.past:not(:last-child)::before { background: var(--good); }
+  .play-dots > li.past:not(:last-child)::before { background: var(--like); }
   .play-dot { position: relative; width: 40px; height: 40px; padding: 0; border: 0; border-radius: 50%; background: none; display: grid; place-items: center; }
   .play-dot .flow-dot { width: 30px; height: 30px; font-size: var(--t-sm); }
+  .play-dots li .flow-dot { background: rgba(255, 255, 255, .35); border-color: transparent; color: #3E3A5E; }
+  .play-dots li.past .flow-dot { background: transparent; border-color: var(--like); color: var(--like); }
+  .play-dots li.now .flow-dot { background: var(--surface); border-color: var(--surface); color: var(--ink); }
+  .play-bar :is(.flow-example, .flow-option) { background: rgba(255, 255, 255, .35); border-color: transparent; color: #3E3A5E; }
+  .play-bar :is(.flow-example, .flow-option)[aria-pressed="true"] { background: var(--surface); border-color: var(--surface); color: var(--ink); }
   .play-step { font-size: var(--t-sm); font-weight: 700; line-height: 1.3; color: var(--ink); }
   .play-bar .flow-examples { margin: 0; grid-auto-columns: auto; }
   .play-bar .flow-examples .flow-example { padding: 4px 14px; }
@@ -1176,13 +1191,23 @@ p.status-box { padding: 8px 10px; }
 
 @media (max-width: 760px) {
   /* A phone: the app fills the screen under the bar, without the frame; its own tab bar stays at the bottom. */
-  .desk > .stage { align-items: stretch; gap: 0; padding: 0; overflow: hidden; }
+  .desk > .stage { position: relative; align-items: stretch; gap: 0; padding: 0; overflow: hidden; }
   .stage > :first-child, .stage > :last-child { margin-top: 0; margin-bottom: 0; }
-  .stage .phone { flex: 1 1 0; width: 100%; min-height: 0; border: 0; border-radius: 0; box-shadow: none; }
+  .stage .phone { flex: 1 1 0; width: 100%; min-height: 0; border: 0; border-radius: 0; box-shadow: none; isolation: isolate; }
   .status-bar { display: none; }
-  .screen { padding-top: 16px; }
-  /* The play bar: from edge to edge under the switch bar, one thing under another. */
-  .play-bar { display: flex; flex-direction: column; align-items: stretch; gap: 6px; width: 100%; padding: 8px 12px 10px; border: 0; border-bottom: 1px solid var(--line); border-radius: 0; }
+  /* A page starts below the play bar and scrolls on under it (--play-h: the bar's height, set by PlayBar.tsx). */
+  .screen { padding-top: calc(var(--play-h, 0px) + 16px); scroll-padding-top: calc(var(--play-h, 0px) + 8px); }
+  /* What opens inside the app, a sheet and the dimming behind it, stays under the play bar (the
+     phone keeps its own layers to itself, above), and a sheet rises no higher than the bar's lower
+     edge: the bar stays whole and its buttons can be pressed. */
+  .sheet { max-height: min(88%, calc(100% - var(--play-h, 0px) - 8px)); }
+
+  /* The play bar: a card floating over the app, a little in from the edges of the screen, one
+     thing under another, so it is clear the card is the demo's and the app is what lies under it. */
+  .play-bar {
+    position: absolute; top: 8px; left: 8px; right: 8px; z-index: 5;
+    display: flex; flex-direction: column; align-items: stretch; gap: 6px; width: auto; padding: 8px 12px 10px;
+  }
   .play-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
   .play-title { max-width: none; }
   .play-now { flex-direction: column; flex-wrap: nowrap; align-items: stretch; gap: 6px; }

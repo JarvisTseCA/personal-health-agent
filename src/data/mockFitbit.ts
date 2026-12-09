@@ -39,6 +39,8 @@ export interface DemoDecline {
 export interface DemoPersona {
   id: string;
   name: string;
+  /** The kind of user, in a few words. Scenario says it after the name: "Maya – Time-starved starter". */
+  type: string;
   blurb: string;
   goal: number;
   /**
@@ -131,6 +133,7 @@ export const PERSONAS: DemoPersona[] = [
   {
     id: "maya",
     name: "Maya",
+    type: "Time-starved starter",
     blurb: "Getting started: low activity on most days, 10 minutes and no equipment. Under half the goal three weeks running, so the recap offers 3.75.",
     goal: 7.5,
     enjoyed: ["walking", "dancing"],
@@ -153,6 +156,7 @@ export const PERSONAS: DemoPersona[] = [
   {
     id: "alex",
     name: "Alex",
+    type: "Busy habit builder",
     blurb: "Fits exercise into short windows: 10 to 15 minutes at a time, little sustained activity. A 12-day streak.",
     goal: 7.5,
     enjoyed: ["walking", "cycling", "dancing"],
@@ -177,6 +181,7 @@ export const PERSONAS: DemoPersona[] = [
   {
     id: "jordan",
     name: "Jordan",
+    type: "Weekend warrior",
     blurb: "Exercises on two days: long workouts on the weekend. The agent raised the goal to 10 on Sunday after an 11.6 MET-hour week.",
     goal: 10,
     goalRaise: { from: 7.5, reason: "Last week you did 11.6 MET-hours, well above your 7.5 goal." },
@@ -201,6 +206,7 @@ export const PERSONAS: DemoPersona[] = [
   {
     id: "sam",
     name: "Sam",
+    type: "Shift-work regular",
     blurb: "Rotating shifts: walks a lot at work, fits cardio into days off. Shifts Monday to Wednesday this week.",
     goal: 7.5,
     enjoyed: ["cycling", "swimming", "hiking", "walking"],
@@ -222,6 +228,7 @@ export const PERSONAS: DemoPersona[] = [
   {
     id: "priya",
     name: "Priya",
+    type: "Dedicated trainer",
     blurb: "Trains four days a week and wants to see progress. Over 10 MET-hours two weeks running, so the recap offers a raise to 10; VO2 max up 5 since spring.",
     goal: 7.5,
     enjoyed: ["cycling", "hiit", "strength", "running"],
@@ -243,7 +250,8 @@ export const PERSONAS: DemoPersona[] = [
   {
     id: "fresh",
     name: "Fresh start",
-    blurb: "New user: no history, nothing recorded this week. The first log-in button starts here.",
+    type: "New user",
+    blurb: "New user: no history, nothing recorded this week. Starts at onboarding.",
     goal: 7.5,
     enjoyed: ["cycling", "dancing"],
     access: { cycling: "have", dancing: "have" },

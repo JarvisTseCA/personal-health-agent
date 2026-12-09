@@ -52,6 +52,22 @@ describe("picking a demo user in Scenario", () => {
     expect(s.chat).toEqual([]);
   });
 
+  it("Fresh start picked again after Skip onboarding (Back to onboarding) is a new user at onboarding too", () => {
+    const fresh = initialState();
+    let s = reducer(fresh, { type: "completeOnboarding", profile: { ...fresh.profile, name: "Kate" }, plan: fresh.plan });
+    expect(s.onboarded).toBe(true);
+    s = reducer(s, { type: "addMessage", message: { id: "u1", role: "user", text: "hello" } });
+    s = reducer(s, { type: "setToday", index: 5 });
+    s = reducer(s, { type: "loadPersona", personaId: "fresh" });
+    expect(s.personaId).toBe("fresh");
+    expect(s.onboarded).toBe(false);
+    expect(s.profile.name).toBe("");
+    expect(s.sessions).toEqual([]);
+    expect(s.chat).toEqual([]);
+    // Everything starts over, the pretend day too, as when Fresh start is picked from another demo user.
+    expect(s.todayIndex).toBe(initialState().todayIndex);
+  });
+
   it("Fresh start finishes onboarding under the name typed there, then sets up the week", () => {
     const fresh = initialState();
     const s = reducer(fresh, { type: "completeOnboarding", profile: { ...fresh.profile, name: "Kate" }, plan: fresh.plan, setUpWeek: true });

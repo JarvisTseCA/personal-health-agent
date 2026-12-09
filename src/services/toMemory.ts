@@ -218,7 +218,7 @@ function gone<T>(prev: T[], next: T[], key: (x: T) => string): T[] {
  *  - A day the app was opened is never taken back, and an accepted pick stays accepted.
  * The Chat conversation is told message by message: a new one is added, and one that is gone
  * from the screen (the user edited an earlier message, which drops what came after it) is taken out.
- * Starting over (Fresh start, "First log-in", Reset, the first sync of a real Fitbit) replaces
+ * Starting over (Fresh start, Reset, the first sync of a real Fitbit) replaces
  * everything instead, with replaceMemory(). Another demo user has a Memory of their own, which
  * is opened as it was left (state/memorySession.ts).
  */

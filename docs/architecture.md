@@ -34,7 +34,7 @@ Screens ──► useStore() ──► AppState (React reducer)
 The workflow doc's backend is **two agents and a calculator**: the coach (user-facing) makes the
 plan, the calculator (plain code in `src/lib`) fills in every number, and a verifier checks the plan
 against the guardrails before the user sees it. Today the coach's pick comes from Jev through the
-Python backend, and the verifier's checks run in code (`verifySuggestion`); the demo panel shows them.
+Python backend, and the verifier's checks are code (`verifySuggestion`), which the tests run on the app's picks.
 
 Key idea: **the model chooses, the code calculates.** Jev only picks from options the code has
 already checked, and MET-hours are always computed from Compendium MET values in `src/lib`. That
@@ -91,7 +91,7 @@ cp .env.example .env        # then paste your Jev key into TYPESAFE_API_KEY
 ```
 
 In a second terminal, from the repo root: `npm run dev`. Vite forwards `/api` to the backend. The
-demo panel's **Backend** section says whether it's connected and whether Jev is live or mocked.
+demo panel's **Backend status** box says whether it's connected and whether Jev is live or mocked.
 Without a key, a local mock returns answers in Jev's format, so the whole flow still runs. The Chat
 route has its own key, `OPENAI_API_KEY`; see the Chat section below.
 
@@ -108,9 +108,8 @@ runs:
 - `"chat_writer"`: the model that writes Chat replies, or `"placeholder"` without `OPENAI_API_KEY`.
 - No page at all: the backend isn't running, and the app uses its own ranker.
 
-In the app, the demo panel's **Backend** section says the same, and once a pick arrives, "Current
-pick from: Jev" (or "mock Jev", or "in-app ranker"). **Jev prompt** there shows what was sent to Jev
-and its answers. The backend's terminal also prints each Jev call and how long it took. On the
+In the app, the demo panel's **Backend status** box says the same, a line each for the backend, Jev,
+Chat's replies and Fitbit. The backend's terminal prints each Jev call and how long it took. On the
 hosted backend, use the same check at `https://<your service>/api/health`
 ([testing-and-hosting.md](testing-and-hosting.md)).
 
@@ -145,7 +144,7 @@ Tests: `.venv/bin/python -m pytest` (from `backend/`). They never call Jev or Ch
 | Route | |
 |---|---|
 | `POST /api/suggest` | Check-in variables and options in, pick and backups out (plus the prompt and Jev's answers) |
-| `POST /api/suggest/table` | The same, with the options taken from the activity table (next section). The app calls it itself only when it isn't running on Memory and *Suggestions from* is set to the activity table |
+| `POST /api/suggest/table` | The same, with the options taken from the activity table (next section). The app calls it itself only when it isn't running on Memory and is set to ask the table (`VITE_SUGGEST_SOURCE=table`) |
 | `POST /api/suggest/memory` | The same again, from today's check-in alone: the rest is read from Memory (the Memory section). What the app uses when it runs with the backend |
 | `GET /api/activities` | The activity table. `?place=gym`, `?heading=Bicycling` (repeatable) and `?recommended=false` narrow or widen it |
 | `POST /api/chat/memory` | A Chat message in, the reply out as streamed plain text; what the model is told about the user is read from Memory (the Chat section). What the app uses when it runs with the backend |
@@ -164,9 +163,9 @@ The database file is `backend/data/pha.db` (git-ignored). To look at recent prom
 ## Done: suggestions from the activity table (in the app behind a setting)
 
 By default the app picks from its own small activity library (`src/lib/activities.ts`) and calls
-`POST /api/suggest` (above). With the setting `VITE_SUGGEST_SOURCE=table`, or *Suggestions from* in
-the demo controls, Today picks from the team's activity table through `POST /api/suggest/table`
-instead (below). What's left to test and host: [testing-and-hosting.md](testing-and-hosting.md).
+`POST /api/suggest` (above). With the setting `VITE_SUGGEST_SOURCE=table`, Today picks from the team's
+activity table through `POST /api/suggest/table` instead (below). *Suggestions from* in the demo
+controls says which of the two it is. What's left to test and host: [testing-and-hosting.md](testing-and-hosting.md).
 
 When the app finds the backend as it opens, it runs on Memory, and Today sends only the check-in to
 `POST /api/suggest/memory`. That route reads the rest from Memory and then does what this section
@@ -231,7 +230,7 @@ description up to its effort level, e.g. "Bicycling, stationary, 60 watts", for 
 returns the table itself.
 
 **In the app** (Phase 2 of the plan), behind the setting `VITE_SUGGEST_SOURCE` (`library`, the
-default, or `table`), which the demo controls can also switch ("Suggestions from"):
+default, or `table`); the demo controls say which it is ("Suggestions from"):
 
 - `buildTableRequest` in `src/services/backend.ts` sends today's check-in, 👍 categories
   (`liked_categories`), 👎 categories and a "Did this recently" category (`exclude_headings`),
@@ -293,7 +292,8 @@ at the welcome page) and five named ones. Each has a Memory of their own, under 
 followed by the demo user's id (`demo.maya`, `demo.fresh`), so no table changes. Which one is on
 screen is kept under the base user (`demo`), in "other" as `demo_user`; the Fitbit sign-in stays
 with the base user too. Switching saves that pointer and opens the other user's Memory: a named
-user comes back as they were left, *Fresh start* starts over each time it is picked. *Reset demo*
+user comes back as they were left, *Fresh start* starts over each time it is picked, and also with
+*Back to onboarding* in the demo controls while it is the one on screen. *Reset demo*
 clears every demo user's Memory and goes back to *Fresh start*. Without the backend there is one
 saved state in the browser, and switching starts the picked user anew (`src/services/userId.ts`,
 `memoryClient.ts`, `src/state/memorySession.ts`).
@@ -572,9 +572,9 @@ Not handled yet:
 - The model's reply isn't checked before the user sees it.
 - With the backend, a saved clinician note is context for Chat only. The app's script still says
   "I'll keep my suggestions to moderate activity", and the backend's suggestions don't do that yet.
-- The demo panel's "What the agent sees" still shows the prompt the app would build itself
-  (`buildSystemPrompt`). With the backend, the model's prompt is built by the backend; set
-  `LOG_LEVEL=DEBUG` in `.env` to see it in the terminal.
+- The demo panel no longer shows a prompt. Until Dec 8, 2026 its "What the agent sees" showed the one
+  the app would build itself (`buildSystemPrompt`). With the backend, the model's prompt is built by
+  the backend; set `LOG_LEVEL=DEBUG` in `.env` to see it in the terminal.
 
 Ideas for later: run `VERIFIER_BRIEF` (prompts.ts) as a second agent that checks the coach's
 replies, and parse free-text "Other" notes into structured preferences.
@@ -771,6 +771,56 @@ the left side's list, chart and buttons. The tests draw pages to text, so what n
 checked there by hand: playing in time, the tapped button's mark, the page moving to the right
 place, taps being ignored, and no request being sent while a flow is on.
 
+## Done: the backend page
+
+*See the backend →* in the demo controls opens *How the backend works* in the website's place
+(`src/backendPage/`): a diagram of the backend, a card for each box with pseudocode in numbered
+steps, the real code of each step, and one example workout followed from Fitbit to Memory. The
+README says what a visitor sees. The page is frontend only: it asks nothing of the backend, so it
+is the same with the backend, without it, and on the hosted demo.
+
+**Opening and closing change nothing.** `App.tsx` keeps the demo as it is underneath, out of sight
+and out of reach, and puts the page over it; the page's code is only loaded when it is first
+opened. Opening takes one step in the browser's history, so the browser's Back button leaves the
+page too; a reload starts in the demo. Nothing is dispatched to the app's state and nothing is sent
+to Memory.
+
+**The real code is a copy, taken from one commit.** `npm run snapshot:backend`
+(`scripts/snapshot-backend-code.mjs`) copies every `.py` of `backend/app` as it is in the latest
+commit that touched that folder into `src/backendPage/snapshot/app/`, and writes which commit and
+date that was to `snapshot/manifest.json`. The page reads its lines from the copy and
+*See on GitHub ↗* opens the same commit, so the line numbers on the page and behind the link are
+always the same. The copy does not follow the backend: after a change to `backend/app` the page
+keeps showing the older code until the script is run again. The script refuses while `backend/app`
+has changes that are not committed, and warns when the commit is not on a remote branch yet (the
+link opens once it is pushed).
+
+**A step finds its code by text, not by line number.** Each step in `boxes.ts` names a file, the
+functions or stretches to show, and the lines to light, each by how the line starts or what it
+contains (`code.ts` turns that into rows with their real numbers; a function's long opening comment
+is folded into one row). So renewing the copy moves the numbers by itself. What it can't do by
+itself is keep the pseudocode true: after renewing, run the tests. `code.test.ts` fails for every
+step that no longer finds its lines, and for the numbers the pseudocode quotes that it checks
+against the copy (3.5 MET, top 5, 20 seconds, …). Read those steps again against the new code, and
+look over the other steps of any function that changed.
+
+| To change | Edit |
+|---|---|
+| A box's name, description, *Used in*, pseudocode, or the code a step shows and lights | `src/backendPage/boxes.ts` |
+| The example workout in its three forms, and the two notes between them | `src/backendPage/journey.ts` |
+| The diagram | `src/backendPage/Diagram.tsx` |
+| What a press changes (a box, a step, a part, back to the diagram) | `src/backendPage/view.ts` |
+| The page's title, introduction, hint card and layout | `src/backendPage/BackendPage.tsx`, and `.bp-*` in `src/styles.css` |
+| Which commit's code is shown | run `npm run snapshot:backend` |
+
+**Tests** (`src/backendPage/*.test.ts(x)`): the page drawn in each of its states (the hint card,
+each box's card, each step's code, each part of the workout's journey); what each press changes;
+every step finding its code, with lit lines; the pseudocode's numbers against the copy; and the
+example workout held to the real rules (the simpler JSON is what `fitbit_data.py` makes of the raw
+JSON, the row is what the frontend sends to Memory for it, and its columns are the table's). The
+tests draw pages to text, so what needs a browser is checked there by hand: the lit lines scrolling
+into view, the keyboard, and the browser's Back button.
+
 ## Guardrails to keep
 
 - Only suggest activities that aren't marked inaccessible or ruled out today (the code filters options before Jev sees them; the verifier re-checks). Liked activities, learned from accepted suggestions, rank higher but don't limit the options.
@@ -791,6 +841,6 @@ moves, shortens or deletes one, that day's time follows the block and the rest o
 Gaps in the calendar are never treated as free time.
 
 In the demo the calendar is simulated. `AppState.planSource` records, per day, whether its time came from
-the plan or from an edited block, and *Simulate a calendar edit* in the demo panel stands in for the user
-shortening today's block. Going live needs Google Calendar write access to events.
+the plan or from an edited block, and the left side's demo flow *The calendar block changed* stands in
+for the user shortening today's block. Going live needs Google Calendar write access to events.
 

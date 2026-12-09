@@ -167,7 +167,10 @@ describe("today flow", () => {
     s = T.answerPlace(s, "Indoors, with others", "indoors_with_others");
     s = T.answerEnergy(s, "Normal", "normal");
     expect(s.today.step).toBe("suggested");
-    const v = T.videoExample(s);
+    // The first pick that comes with a how-to video, then "Show me how" under it.
+    for (let i = 0; i < 4 && !T.hasHowTo(s); i++) s = T.anotherOption(s);
+    expect(T.hasHowTo(s)).toBe(true);
+    const v = T.showHow(s);
     const last = v.today.entries.at(-1)!;
     expect(last.video?.id).toBeTruthy();
     expect(v.today.entries.at(-2)!.text).toBe("Show me how");

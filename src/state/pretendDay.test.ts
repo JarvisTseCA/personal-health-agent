@@ -34,22 +34,6 @@ describe("pretend today is another day", () => {
   });
 });
 
-describe("first log-in (demo controls)", () => {
-  it("a new user's Today starts with the week's goal and plan, then the day's check-in", () => {
-    let s = reducer(alex(), { type: "firstLogin" });
-    expect(s.personaId).toBe("fresh");
-    expect(s.history).toEqual([]);
-    expect(s.sessions).toEqual([]);
-    expect(s.weekSetup).toBe(true);
-    expect(s.today.step).toBe("setup-goal");
-    s = reducer(s, { type: "setupGoal", label: "Keep 7.5", to: 7.5 });
-    expect(s.today.step).toBe("setup-plan");
-    s = reducer(s, { type: "setupPlanDone", label: T.SETUP_PLAN_DONE });
-    expect(s.weekSetup).toBeUndefined();
-    expect(["time-confirm", "time"]).toContain(s.today.step);
-  });
-});
-
 describe("No time", () => {
   function picked(minutes: number): AppState {
     let s = T.answerTime(alex(), `${minutes} min`, minutes);

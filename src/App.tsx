@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type ComponentType } from "react";
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, type ComponentType } from "react";
 import { DemoPanel } from "./components/DemoPanel";
 import { usePageEntry } from "./components/Motion";
 import { SidePanel } from "./components/SidePanel";
@@ -166,6 +166,12 @@ export function PhoneBody({ screen, go }: { screen: Screen; go: (to: Screen) => 
 /** In a demo flow the phone's own buttons lead nowhere. */
 const nowhere = () => {};
 
+/** The backend page is only loaded when someone opens it: the demo itself starts without it. */
+const BackendPage = lazy(() => import("./backendPage/BackendPage").then((m) => ({ default: m.BackendPage })));
+
+/** The step the backend page takes in the browser's history, so the browser's Back button leaves it too. */
+const onBackendPage = () => !!(window.history.state as { backendPage?: boolean } | null)?.backendPage;
+
 export default function App() {
   const { state } = useStore();
   const { flow, frame } = useDemo();
@@ -181,8 +187,45 @@ export default function App() {
     }
   }, []);
 
+  // The backend page takes the website's place ("See the backend" in the demo controls). The demo
+  // stays as it is underneath, out of sight and out of reach, so coming back finds the phone, the
+  // demo user, the day and the controls unchanged. Opening and closing it changes nothing about the user.
+  const [backend, setBackend] = useState(false);
+  const seeBackend = useCallback(() => {
+    setBackend(true);
+    try {
+      window.history.pushState({ backendPage: true }, "");
+    } catch {
+      /* some embedded viewers block history changes; the page still opens */
+    }
+  }, []);
+  const backToDemo = useCallback(() => {
+    setBackend(false);
+    // Its own step in the browser's history goes with it, so Back doesn't open the page again.
+    try {
+      if (onBackendPage()) window.history.back();
+    } catch {
+      /* as above */
+    }
+  }, []);
+  // Back in the demo, by the diagram or by the browser's Back button: the keyboard is on the button that opened the page.
+  const wasOnBackend = useRef(false);
   useEffect(() => {
-    const onPop = () => setScreen(readHash() ?? "today");
+    if (!backend && wasOnBackend.current) document.getElementById("see-backend")?.focus();
+    wasOnBackend.current = backend;
+  }, [backend]);
+
+  useEffect(() => {
+    // A reload starts in the demo, also when the page was reloaded on the backend page.
+    try {
+      if (onBackendPage()) window.history.replaceState(null, "");
+    } catch {
+      /* as above */
+    }
+    const onPop = () => {
+      setScreen(readHash() ?? "today");
+      setBackend(onBackendPage());
+    };
     window.addEventListener("popstate", onPop);
     return () => window.removeEventListener("popstate", onPop);
   }, []);
@@ -204,7 +247,8 @@ export default function App() {
   }, [covered, go]);
 
   return (
-    <div className="desk">
+    <>
+    <div className="desk" aria-hidden={backend ? true : undefined} {...(backend ? { inert: "" } : {})}>
       <SidePanel page={pageOf(activeScreen(state.onboarded, screen))} />
 
       <div className="phone">
@@ -220,7 +264,9 @@ export default function App() {
         )}
       </div>
 
-      <DemoPanel go={go} away={!!frame} />
+      <DemoPanel go={go} away={!!frame} seeBackend={seeBackend} />
     </div>
+    {backend && <Suspense fallback={null}><BackendPage onBack={backToDemo} /></Suspense>}
+    </>
   );
 }

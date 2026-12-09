@@ -72,6 +72,11 @@ export function DemoPanel({ go, away = false }: { go: (s: Screen) => void; away?
     dispatch({ type: "completeOnboarding", profile: personaProfile(state), plan: state.plan });
     go("today");
   };
+  /** Fresh start once more: a new user, at onboarding's welcome page. Fresh start can't be picked in Scenario while it is the one picked. */
+  const backToOnboarding = () => {
+    dispatch({ type: "loadPersona", personaId: "fresh" });
+    go("onboarding");
+  };
 
   return (
     <aside className={`demo-panel${away ? " is-away" : ""}`} aria-label="Demo controls" {...(away ? { inert: "" } : {})}>
@@ -90,7 +95,10 @@ export function DemoPanel({ go, away = false }: { go: (s: Screen) => void; away?
           </select>
           <p className="hint">{PERSONAS.find((p) => p.id === state.personaId)?.blurb}</p>
         </div>
-        {!state.onboarded && <button className="btn btn-quiet" onClick={skipOnboarding}>Skip onboarding</button>}
+        {/* One place, two ways: past onboarding without going through it, and back to its start. Only Fresh start goes through onboarding. */}
+        {!state.onboarded
+          ? <button className="btn btn-quiet" onClick={skipOnboarding}>Skip onboarding</button>
+          : state.personaId === "fresh" && <button className="btn btn-quiet" onClick={backToOnboarding}>Back to onboarding</button>}
         <div className="group">
           <label htmlFor="today">Pretend today is</label>
           <select id="today" value={state.todayIndex} onChange={(e) => dispatch({ type: "setToday", index: Number(e.target.value) })}>

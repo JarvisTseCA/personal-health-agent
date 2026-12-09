@@ -177,8 +177,10 @@ export async function openMemorySession(o: Opening): Promise<{ state: AppState; 
       o.show(draft);
       return;
     }
-    // Another demo user, or Reset (a new user, also when Fresh start is on screen): on to that user's own Memory.
-    if (prev.personaId !== draft.personaId || action.type === "reset") {
+    // Another demo user, Reset, or Fresh start once more ("Back to onboarding": a new user, also when
+    // Fresh start is the one on screen): on to that user's own Memory.
+    const freshAgain = action.type === "loadPersona" && action.personaId === "fresh";
+    if (prev.personaId !== draft.personaId || action.type === "reset" || freshAgain) {
       const before = numbersFor(prev);
       try {
         useDemoUser(draft.personaId);

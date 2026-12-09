@@ -15,7 +15,7 @@ import type { BackendHealth } from "../services/backend";
 import { showNumbers } from "../services/numbers";
 import { numbersLike } from "../services/numbers.testkit";
 import { isHidden } from "../state/screens";
-import { initialState, reducer, StoreProvider } from "../state/store";
+import { initialState, personaProfile, reducer, StoreProvider } from "../state/store";
 import type { AppState } from "../state/types";
 import { BackendStatus, DemoPanel, suggestionsFrom } from "./DemoPanel";
 
@@ -38,6 +38,13 @@ function panel(state?: AppState, away = false): string {
 
 /** Alex: a demo user with a name, past onboarding. */
 const alex = () => reducer(initialState(), { type: "loadPersona", personaId: "alex" });
+/** Fresh start after "Skip onboarding": past onboarding without going through it. */
+function skipped(): AppState {
+  const fresh = initialState();
+  return reducer(fresh, { type: "completeOnboarding", profile: personaProfile(fresh), plan: fresh.plan });
+}
+/** The panel for a new visitor, for Fresh start past onboarding, and for a demo user with a name. */
+const panels = () => [panel(), panel(skipped()), panel(alex())];
 
 /** The four blocks, in the order they come. */
 const blocks = (html: string) => [...html.matchAll(/<section\b[^>]*>.*?<\/section>/gs)].map(([all]) => all);
@@ -55,7 +62,7 @@ const openSummary = isHidden("summary") ? [] : ["Open Summary"];
 
 describe("the demo controls", () => {
   it("come in four blocks under their titles, in this order", () => {
-    for (const html of [panel(), panel(alex())]) {
+    for (const html of panels()) {
       expect(blocks(html)).toHaveLength(4);
       expect(titles(html)).toEqual(["User and day", "Start over", "Suggestions from", "Backend status"]);
       expect(blocks(html).map(titles)).toEqual([["User and day"], ["Start over"], ["Suggestions from"], ["Backend status"]]);
@@ -77,7 +84,7 @@ describe("the demo controls", () => {
   });
 
   it("Start over: the check-in again, or the whole demo", () => {
-    for (const html of [panel(), panel(alex())]) {
+    for (const html of panels()) {
       expect(buttons(blocks(html)[1])).toEqual(["Restart check-in", ...openSummary, "Reset demo"]);
     }
   });
@@ -91,6 +98,29 @@ describe("the demo controls", () => {
     const named = panel(alex());
     expect(buttons(named)).toEqual(["Restart check-in", ...openSummary, "Reset demo"]);
     expect(button(named, "Restart check-in")).not.toContain("disabled");
+  });
+
+  it("Back to onboarding takes Skip onboarding's place once Fresh start is past onboarding", () => {
+    const past = panel(skipped());
+    expect(buttons(past)).toEqual(["Back to onboarding", "Restart check-in", ...openSummary, "Reset demo"]);
+    expect(button(past, "Back to onboarding")).not.toContain("disabled");
+    expect(button(past, "Restart check-in")).not.toContain("disabled");
+    // In the same place: between the demo user and the pretend day.
+    const [first] = blocks(past);
+    expect(buttons(first)).toEqual(["Back to onboarding"]);
+    expect(first.indexOf("Back to onboarding")).toBeGreaterThan(first.indexOf("Scenario"));
+    expect(first.indexOf("Pretend today is")).toBeGreaterThan(first.indexOf("Back to onboarding"));
+    // Scenario still says Fresh start, which is why it can't be picked there again.
+    expect(first).toMatch(/<option value="fresh" selected="">Fresh start<\/option>/);
+  });
+
+  it("a demo user with a name has neither: they never go through onboarding", () => {
+    for (const p of PERSONAS.filter((x) => x.id !== "fresh")) {
+      const html = panel(reducer(initialState(), { type: "loadPersona", personaId: p.id }));
+      expect(buttons(blocks(html)[0])).toEqual([]);
+      expect(html).not.toContain("Back to onboarding");
+      expect(html).not.toContain("Skip onboarding");
+    }
   });
 
   it("say under Scenario what the demo user is like: Fresh start starts at onboarding", () => {
@@ -107,13 +137,13 @@ describe("the demo controls", () => {
       "Jev prompt", "Verifier checks", "What the agent sees", "Current pick from", "a second agent runs these checks",
       "Start today's check-in over",
     ];
-    for (const html of [panel(), panel(alex())]) {
+    for (const html of panels()) {
       for (const text of gone) expect(html).not.toContain(text);
     }
   });
 
   it("the two blocks to read have nothing to press or choose", () => {
-    for (const html of [panel(), panel(alex())]) {
+    for (const html of panels()) {
       const [, , from, status] = blocks(html);
       for (const block of [from, status]) {
         expect(block).toContain('class="to-read"');

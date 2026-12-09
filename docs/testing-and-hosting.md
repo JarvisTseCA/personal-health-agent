@@ -48,8 +48,8 @@ uvicorn app.main:app --reload --port 8000
 
 Check: http://localhost:8000/api/health says `"jev": "live"` or `"mock"`.
 
-To use the activity table on Today, set **Suggestions from** → *The activity table (backend)* in
-the demo controls, or start the app with `VITE_SUGGEST_SOURCE=table npm run dev`.
+With the backend running, Today picks from the activity table by itself. **Suggestions from** in the
+demo controls says where picks come from: *The activity table (backend)*.
 
 ---
 
@@ -67,7 +67,13 @@ the same on every pull request.
 
 ### 2.2 Offline walkthrough, Jev mocked: done
 
-`scripts/phase3_walkthrough.py` drives the real app in a browser:
+`scripts/phase3_walkthrough.py` drives the real app in a browser.
+
+> Since Dec 8, 2026 the script needs updating before it can run again: it presses *Verifier checks* and
+> *Start today's check-in over* in the demo controls. The first is gone and the second is now
+> *Restart check-in*. The results below are from before that.
+
+What it does:
 
 - **Who and where:** seven runs (the five personas from the persona sheet: Maya, Alex, Jordan,
   Sam and Priya; Fresh start; and Alex with a health flag) × three places × three energy levels ("Up for a challenge", "Normal", and
@@ -124,16 +130,17 @@ writes every pick to `walkthrough.json` (git-ignored). It exits with an error if
    - problems, if any
    - how many picks fell back to the in-app pick (Jev took over 10 s or failed)
    - the median and slowest wait
-4. Open a few picks in the demo controls → **Jev prompt** and read Jev's answers. Do they make
-   sense for the persona, the place and the energy?
+4. For a few picks, read Jev's answers in the backend's terminal (the whole prompt and answer with
+   `LOG_LEVEL=DEBUG` in `.env`). Do they make sense for the persona, the place and the energy?
+   The demo controls no longer show them (Dec 8, 2026); how the backend is shown will be redone.
 5. Decide the fallback wait (open question 2 in the plan). It's 10 s now, `TABLE_WAIT_MS` in
    `src/state/suggestSource.ts`. If the slowest live picks are near it, raise it or speed up
    the backend.
 
 ### 2.4 Rules on every pick
 
-The walkthrough checks them automatically. By hand, the demo controls → **Verifier checks** must
-show *Pass* for every row on any pick:
+The walkthrough checks them automatically (once it is updated, see 2.2). The demo controls no longer
+show the verifier's checks (Dec 8, 2026), so by hand, look at the pick itself. On any pick:
 - never a 👎 category
 - nothing vigorous with a health flag
 - 3.5 MET or less after "Something hurts"
@@ -141,8 +148,9 @@ show *Pass* for every row on any pick:
 
 ### 2.5 A day of use: **two teammates**
 
-Each uses the app for a full day with **Suggestions from** set to the activity table, on the
-hosted demo once section 3 is done, or on a laptop until then.
+Each uses the app for a full day with the backend, so that picks come from the activity table
+(**Suggestions from** in the demo controls says so), on the hosted demo once section 3 is done, or on
+a laptop until then.
 
 Note anything odd, with the time and a screenshot, in a GitHub issue titled "Day of use: <name>":
 - a pick that doesn't fit the place, time or energy

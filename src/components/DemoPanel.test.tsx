@@ -2,7 +2,8 @@
  * The right side of the website: the presenter's controls, in four blocks under small titles.
  * The first two are controls: Setup (the demo user and the day) and Shortcuts (past onboarding
  * or back to it, the check-in again, the whole demo again). The last two are to read only
- * (where suggestions come from, what the backend is running on).
+ * (where suggestions come from, what the backend is running on), with one button under the
+ * backend's status: the way to the page about the backend.
  *
  * These tests draw the panel to text. What it asks the backend once it is on the page (its
  * effects) needs a browser; what it then says is checked here through the two pieces that say it.
@@ -18,7 +19,7 @@ import { numbersLike } from "../services/numbers.testkit";
 import { isHidden } from "../state/screens";
 import { initialState, personaProfile, reducer, StoreProvider } from "../state/store";
 import type { AppState } from "../state/types";
-import { BackendStatus, DemoPanel, SCENARIOS, scenarioLabel, SMALL_PRINT, suggestionsFrom } from "./DemoPanel";
+import { BackendStatus, DemoPanel, SCENARIOS, scenarioLabel, SEE_BACKEND, SMALL_PRINT, suggestionsFrom } from "./DemoPanel";
 
 afterEach(() => showNumbers(null, null));
 
@@ -30,7 +31,7 @@ const asRead = (html: string) => html.replace(/&#x27;/g, "'").replace(/&quot;/g,
  * drawn to text can't take steps, so another user's state is handed in the way a demo image's is.
  */
 function panel(state?: AppState, away = false): string {
-  const drawn = <DemoPanel go={() => {}} away={away} />;
+  const drawn = <DemoPanel go={() => {}} away={away} seeBackend={() => {}} />;
   const frame = state && ({ screen: "today", state, view: {}, ms: 0 } satisfies DemoFrame);
   return asRead(renderToStaticMarkup(
     <StoreProvider>{frame ? <DemoFrameContext.Provider value={frame}>{drawn}</DemoFrameContext.Provider> : drawn}</StoreProvider>,
@@ -74,7 +75,10 @@ describe("the demo controls", () => {
     for (const html of panels()) {
       const [first] = blocks(html);
       expect(first).toContain('<label for="persona">Scenario</label>');
-      expect(first).toContain('<label for="today">Pretend today is</label>');
+      expect(first).toContain('<label for="pretend-today">Pretend today is</label>');
+      // Nothing here carries a screen's name as its id: the address ends in that name (#today),
+      // and the browser's Back would put the keyboard on whatever has it.
+      expect(html).not.toMatch(/ id="(onboarding|today|progress|chat|summary|showcase|settings)"/);
       expect(first.indexOf("Scenario")).toBeGreaterThan(-1);
       expect(first.indexOf("Pretend today is")).toBeGreaterThan(first.indexOf("Scenario"));
       expect(buttons(first)).toEqual([]);
@@ -110,12 +114,12 @@ describe("the demo controls", () => {
 
   it("Skip onboarding is there until onboarding is done, and Restart check-in waits for it", () => {
     const fresh = panel();
-    expect(buttons(fresh)).toEqual(["Skip onboarding", "Restart check-in", ...openSummary, "Reset demo"]);
+    expect(buttons(fresh)).toEqual(["Skip onboarding", "Restart check-in", ...openSummary, "Reset demo", SEE_BACKEND]);
     expect(button(fresh, "Restart check-in")).toContain("disabled");
     expect(button(fresh, "Reset demo")).not.toContain("disabled");
 
     const named = panel(alex());
-    expect(buttons(named)).toEqual(["Restart check-in", ...openSummary, "Reset demo"]);
+    expect(buttons(named)).toEqual(["Restart check-in", ...openSummary, "Reset demo", SEE_BACKEND]);
     expect(button(named, "Restart check-in")).not.toContain("disabled");
   });
 
@@ -132,7 +136,7 @@ describe("the demo controls", () => {
 
   it("Back to onboarding takes Skip onboarding's place once Fresh start is past onboarding", () => {
     const past = panel(skipped());
-    expect(buttons(past)).toEqual(["Back to onboarding", "Restart check-in", ...openSummary, "Reset demo"]);
+    expect(buttons(past)).toEqual(["Back to onboarding", "Restart check-in", ...openSummary, "Reset demo", SEE_BACKEND]);
     expect(button(past, "Back to onboarding")).not.toContain("disabled");
     expect(button(past, "Restart check-in")).not.toContain("disabled");
     // In the same place: first in Shortcuts.
@@ -171,14 +175,28 @@ describe("the demo controls", () => {
     }
   });
 
-  it("the two blocks to read have nothing to press or choose", () => {
+  it("the two blocks to read have nothing to choose, and one thing to press: the way to the backend page", () => {
     for (const html of panels()) {
       const [, , from, status] = blocks(html);
       for (const block of [from, status]) {
         expect(block).toContain('class="to-read"');
-        expect(block).not.toMatch(/<(button|select|input|textarea|a|label|summary)\b/);
+        expect(block).not.toMatch(/<(select|input|textarea|a|label|summary)\b/);
         expect(block).not.toMatch(/\b(role|tabindex|onclick|href)=/i);
       }
+      expect(buttons(from)).toEqual([]);
+      expect(buttons(status)).toEqual([SEE_BACKEND]);
+    }
+  });
+
+  it("See the backend comes under the backend's status, last before the small print", () => {
+    expect(SEE_BACKEND).toBe("See the backend →");
+    for (const html of [...panels(), panel(alex(), true)]) {
+      const status = blocks(html)[3];
+      expect(status.indexOf(SEE_BACKEND)).toBeGreaterThan(status.indexOf("status-box"));
+      expect(status.endsWith(`${SEE_BACKEND}</button></section>`)).toBe(true);
+      expect(html.split(SEE_BACKEND)).toHaveLength(2);
+      // It waits for nothing: the page it opens is part of the website, with or without a backend.
+      expect(button(html, SEE_BACKEND)).not.toContain("disabled");
     }
   });
 

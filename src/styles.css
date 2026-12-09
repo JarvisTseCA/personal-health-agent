@@ -1102,3 +1102,55 @@ p.status-box { padding: 8px 10px; }
 /* Today's "Fitbit synced at …" line under the date */
 .fitbit-synced { display: flex; align-items: baseline; gap: 8px; margin-top: 4px; }
 .fitbit-synced .link-btn { font-size: var(--t-xs); padding: 0; }
+
+/* ------------------------------------------------------------------
+   The backend page (src/backendPage/): it lies over the whole website, which stays as it is
+   underneath. The diagram keeps the look of the team's backend picture: sticker pastels,
+   outlines a little off their colour, Archivo Black for names and Chivo Mono for labels.
+   The page's title and its buttons are the website's own.
+------------------------------------------------------------------- */
+.backend-page {
+  --bp-sheet: #F6F4FF;
+  --bp-ink: #2A2540;
+  --bp-ink-soft: #5A5470;
+  --bp-sys: #5B48C9;
+  --bp-input: #DDE3EE;
+  --bp-front: #D3CBFF;
+  --bp-back: #C4EFE1;
+  --bp-back-soft: #E4F6EF;
+  --bp-ai: #FFDCA0;
+  --bp-memory: #E3DDFF;
+  --bp-display: "Archivo Black", "Arial Black", "Helvetica Neue", sans-serif;
+  --bp-mono: "Chivo Mono", ui-monospace, "SF Mono", Menlo, monospace;
+  position: fixed; inset: 0; z-index: 100; overflow: auto; background: var(--desk);
+}
+.bp-wrap { max-width: 1500px; margin: 0 auto; padding: 24px 32px 40px; }
+.backend-page h1 { font-size: var(--t-2xl); font-weight: 800; margin: 14px 0 4px; outline: none; }
+.bp-lede { color: var(--ink-2); font-size: var(--t-sm); margin: 0 0 18px; max-width: 680px; }
+.bp-columns { display: grid; grid-template-columns: minmax(0, 1fr) clamp(400px, 36vw, 520px); gap: 18px; align-items: start; }
+.bp-left { min-width: 0; }
+@media (max-width: 1100px) { .bp-columns { grid-template-columns: minmax(0, 1fr); } }
+
+.bp-sheet { margin: 0; background: var(--bp-sheet); border-radius: 18px; padding: 20px; }
+.bp-sheet > svg { display: block; width: 100%; height: auto; color: var(--bp-ink); }
+.bp-grp { font-family: var(--bp-display); font-size: 16px; fill: var(--bp-sys); }
+.bp-nm { font-family: var(--bp-display); font-size: 14px; fill: var(--bp-ink); }
+.bp-ty { font-family: var(--bp-mono); font-size: 11px; fill: var(--bp-ink-soft); }
+.bp-el { font-family: var(--bp-mono); font-size: 11.5px; fill: var(--bp-ink-soft); }
+.bp-fill { mix-blend-mode: multiply; }
+.bp-fill.bp-input { fill: var(--bp-input); }
+.bp-fill.bp-front { fill: var(--bp-front); }
+.bp-fill.bp-back { fill: var(--bp-back); }
+.bp-fill.bp-back-soft { fill: var(--bp-back-soft); }
+.bp-fill.bp-ai { fill: var(--bp-ai); }
+.bp-reg { fill: none; stroke: var(--bp-ink); stroke-width: 2; mix-blend-mode: multiply; }
+.bp-ic, .bp-icon { fill: none; stroke: var(--bp-ink); stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+.bp-ln { fill: none; stroke: var(--bp-ink); stroke-width: 2; }
+/* The way back to the demo, drawn as one of the website's dark buttons under the app's box. */
+.bp-back-demo rect { fill: var(--ink); }
+.bp-back-demo text { fill: #fff; font-family: var(--font-body); font-weight: 700; font-size: 13px; }
+/* What can be pressed on the diagram: a ring shows when the pointer or the keyboard is on it, and stays on the box that is open. */
+.bp-hit { fill: transparent; stroke: transparent; stroke-width: 3; cursor: pointer; outline: none; }
+.bp-hit:hover { stroke: var(--focus); stroke-opacity: .45; }
+.bp-hit:focus-visible { stroke: var(--focus); stroke-opacity: .7; }
+.bp-hit[aria-pressed="true"] { stroke: var(--focus); stroke-opacity: 1; }

@@ -11,6 +11,8 @@ import { isHidden } from "../state/screens";
 
 /** The small print: what in this build is simulated. Last in the panel, under what the backend runs on. */
 export const SMALL_PRINT = "Demo build. Fitbit data and VO2 max readings are simulated unless a real Fitbit is connected through the backend.";
+/** Opens the backend page. Under the backend's status, since that is what it is about. */
+export const SEE_BACKEND = "See the backend →";
 /** Shown for the moment the page is still asking the backend. */
 const CHECKING = "Checking…";
 
@@ -65,8 +67,10 @@ export function BackendStatus({ backend, fitbit }: { backend: BackendHealth | nu
  * `away`: a demo flow is on the phone (the left side of the website plays it). The controls
  * are about the app underneath, which is out of sight, so they are dimmed and can't be used
  * until "Back to the app".
+ *
+ * `seeBackend`: opens the backend page, which takes the website's place (backendPage/BackendPage.tsx).
  */
-export function DemoPanel({ go, away = false }: { go: (s: Screen) => void; away?: boolean }) {
+export function DemoPanel({ go, away = false, seeBackend }: { go: (s: Screen) => void; away?: boolean; seeBackend: () => void }) {
   const { state, dispatch } = useStore();
   const [backend, setBackend] = useState<BackendHealth | null | undefined>(undefined);
   const [fitbit, setFitbit] = useState<FitbitStatus | null | undefined>(undefined);
@@ -103,8 +107,10 @@ export function DemoPanel({ go, away = false }: { go: (s: Screen) => void; away?
           <p className="hint">{PERSONAS.find((p) => p.id === state.personaId)?.blurb}</p>
         </div>
         <div className="group">
-          <label htmlFor="today">Pretend today is</label>
-          <select id="today" value={state.todayIndex} onChange={(e) => dispatch({ type: "setToday", index: Number(e.target.value) })}>
+          {/* Not id "today": that is the Today screen's name in the address, and the browser's Back
+              would put the keyboard on whatever carries that id. */}
+          <label htmlFor="pretend-today">Pretend today is</label>
+          <select id="pretend-today" value={state.todayIndex} onChange={(e) => dispatch({ type: "setToday", index: Number(e.target.value) })}>
             {DAY_NAMES_LONG.map((d, i) => <option key={d} value={i}>{d}</option>)}
           </select>
         </div>
@@ -129,6 +135,8 @@ export function DemoPanel({ go, away = false }: { go: (s: Screen) => void; away?
       <section className="to-read">
         <h3>Backend status</h3>
         <BackendStatus backend={backend} fitbit={fitbit} />
+        {/* The one thing to press among what is to read: the way to the page about the backend. */}
+        <button id="see-backend" className="btn btn-quiet" onClick={seeBackend}>{SEE_BACKEND}</button>
       </section>
       <p className="small-print">{SMALL_PRINT}</p>
     </aside>

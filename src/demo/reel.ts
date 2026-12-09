@@ -217,12 +217,13 @@ export class Reel {
   }
 
   /**
-   * A question typed into Chat's message box: the finger presses the box, then the question is
-   * typed letter by letter, with a moment after the last one.
+   * A question typed into Chat's message box, or an answer into Today's "Other" box: the finger
+   * presses the box, then the text is typed letter by letter, with a moment after the last one.
    */
-  type(question: string): this {
+  type(question: string, where: "chat" | "today" = "chat"): this {
     const { tap: _tap, ...before } = this.frames?.at(-1)?.view ?? {};
-    return this.shot({ ms: TAP_TIME + typingTime(question) + RHYTHM.typed }, { ...before, point: "#chat-input", chat: { input: question } });
+    const box = where === "chat" ? { point: "#chat-input", chat: { input: question } } : { point: ".other-input input", today: { input: question } };
+    return this.shot({ ms: TAP_TIME + typingTime(question) + RHYTHM.typed }, { ...before, ...box });
   }
 
   /**

@@ -310,8 +310,8 @@ page's **demo flows**, twenty-four in all. Each flow is a light purple tile, two
 each under a title with a small line icon (there is no "Demo flows" title):
 
 - *First steps*, Getting started: A new user's first visit · What a health condition changes
-- *Today*, Full sequence: A new week, check-in and Fitbit sync (the whole loop, every button tapped, in about
-  23 seconds). Check-in (before a workout): A new user's first day · Check-in and suggestion · The calendar
+- *Today*, Full sequence: A new week, check-in and Fitbit sync (the whole loop, every button tapped, the first
+  pick turned down as too tired and an easier one taken, in about 24 seconds). Check-in (before a workout): A new user's first day · Check-in and suggestion · The calendar
   block changed · A new week begins · A day off. Fitbit sync (after one): Sync Fitbit after a workout · An
   unplanned workout from Fitbit
 - *Progress*, Actions: How a workout shows up here · Log a workout Fitbit missed · Last week and next
@@ -937,6 +937,7 @@ later decision changes an earlier one, the earlier row says so instead of being 
 | Dec 9, 2026 | Progress | **Progress opens on Month, and *How rewards work* moved there.** The tab opens on *Month* instead of *Week*. *How rewards work* is shown only under *Month*, after the calendar, also before the first full week. The MET-hours note (*MET-hours = MET value × minutes ÷ 60…*) ends both views, and in *Week* every week, not only this one. The VO2 max card's label reads *Your VO2 max (estimated with Fitbit data)*. The demo flows still show *Week*, since they are about the week on show. | The month's calendar of flames and trophies is where streaks and trophies show, so the rules belong next to it. The MET-hours note explains the numbers in both views. The VO2 max number is Fitbit's estimate, not a measurement. |
 | Dec 9, 2026 | Left side, demo | **Full sequence on Today.** One tile above *Check-in*, in no group, plays a whole loop for Sam on a Sunday: last week's recap and *Keep 7.5*, Friday *Off* and *Looks good*, *Keep 30 min*, *Outside*, *Normal*, *Let's start*, then *Sync Fitbit (demo)*, the workout logged and the week's numbers updated. Every button is tapped. It plays at 0.4 of the steady rhythm (`FULL_SEQUENCE_PACE`), about 23 seconds, under the 25-second limit. | One tile that shows the whole daily loop, a new week through a synced workout, for someone who has only a moment. |
 | Dec 9, 2026 | Left side, demo | ***Full sequence* is a group of its own.** It has a title with a route icon (Tabler `route`) above its tile, like *Check-in* and *Fitbit sync*, and comes first on Today. Its tile is now called *A new week, check-in and Fitbit sync*. (An icon inside the tile, tried the same day, was dropped.) | Every other section has its icon and name above its tiles; the tile names what the flow goes through. |
+| Dec 9, 2026 | Left side, demo | **In the full sequence the first pick is turned down.** The finger presses Today's *Other* box, *Not today, I'm too tired* is typed in letter by letter and sent; the coach answers *Let's take it easier* with a lighter pick (30 min of easy cycling, 4.3 MET, gives way to a walk, 3.8 MET), which is started and synced. The decline is saved with its reason. Demo flows can now type into Today's *Other* box as well as Chat's (`Reel.type(text, "today")`). The flow plays at 0.28 of the steady rhythm to stay under 25 seconds (about 24). | To show that the coach listens: a no with a reason changes what it suggests next. *I'm too tired* alone doesn't read as a no, so the line starts with *Not today*. |
 
 Still open:
 

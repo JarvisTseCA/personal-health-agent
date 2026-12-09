@@ -216,7 +216,10 @@ const newWeek: FlowScript = {
  * recap, the goal kept, Friday off), today's check-in and its suggestion, then the workout synced
  * from Fitbit. Each part as in its own flow, at a quicker pace and with fewer stops.
  */
-export const FULL_SEQUENCE_PACE = 0.4;
+/** What the user types in the full sequence to turn down the first pick: a no, and why. */
+export const TOO_TIRED = "Not today, I'm too tired";
+
+export const FULL_SEQUENCE_PACE = 0.28;
 
 const fullSequence: FlowScript = {
   id: "today-full-sequence",
@@ -244,7 +247,10 @@ const fullSequence: FlowScript = {
     r.act(tapped.place("outside"));
     r.shot().tap(ENERGY_LABEL.normal);
     r.act(tapped.energy("normal"));
-    r.step("A suggestion").tap("Let's start");
+    // The first pick is too much today: the user types why, and takes the easier one that comes next.
+    r.step("A suggestion: too tired for it").type(TOO_TIRED, "today").tap("Send");
+    r.act({ type: "freeText", text: TOO_TIRED });
+    r.step("An easier one, accepted").tap("Let's start");
     r.act(tapped.start(r.state));
     // The workout, synced from Fitbit.
     r.shot().tap("Sync Fitbit (demo)");

@@ -26,6 +26,12 @@ export interface OnboardingView {
 }
 
 /** Chat keeps two things on its own page (screens/ChatScreen.tsx): an image of Chat can show them. */
+/** What Today shows in a demo image beyond its state. */
+export interface TodayView {
+  /** What is typed in the "Other" box under the latest question, not sent yet */
+  input?: string;
+}
+
 export interface ChatView {
   /** What is typed in the message box, not sent yet */
   input?: string;
@@ -55,6 +61,8 @@ export interface ProgressView {
 
 /** What an image shows beyond the app's state. */
 export interface DemoView {
+  /** Today's "Other" box, typed into */
+  today?: TodayView;
   /** A button shown as being tapped: its text, or its accessible name */
   tap?: string;
   /**

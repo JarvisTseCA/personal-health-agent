@@ -72,7 +72,7 @@ export interface DeclineRecord {
 export interface NoteRecord {
   id: string;
   text: string;
-  /** Where it was typed, e.g. "Onboarding: health" or "Today: mood" */
+  /** Where it was typed, e.g. "Progress: plan" or "Today: mood" */
   where: string;
   day: number;
 }

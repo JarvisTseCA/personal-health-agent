@@ -54,8 +54,7 @@ export const PAGE_NAME: Record<DemoPage, string> = {
 /** Two or three sentences on what each page is for. */
 export const PAGE_INTRO: Record<DemoPage, string> = {
   onboarding:
-    "Four short steps before the first day: your name, your Fitbit, anything about your health, and the activities you enjoy. " +
-    "The agent uses all of this when it picks a workout.",
+    "Four short steps before the first day: your name, your Fitbit, a short disclaimer, and the activities you enjoy.",
   today:
     "Each day the agent asks a few quick questions and suggests one workout that fits your time, where you are and how you feel. " +
     "When your Fitbit syncs, the workout counts toward this week's goal.",

@@ -12,16 +12,19 @@ import type { DemoPage } from "./pages";
 import type { Arrival } from "./rhythm";
 
 /**
+ * Onboarding's pages (screens/Onboarding.tsx). "exit" is where "Disagree and exit" on the
+ * disclaimer leads; it is not one of the steps counted at the top of the page.
+ */
+export type OnboardingStep = "welcome" | "name" | "fitbit" | "disclaimer" | "exit" | "likes";
+
+/**
  * Onboarding keeps what the user fills in on its own pages until the last one (screens/Onboarding.tsx),
  * so an image of onboarding says which page is open and what has been filled in so far.
  */
 export interface OnboardingView {
-  step: "welcome" | "name" | "fitbit" | "health" | "likes";
+  step: OnboardingStep;
   name?: string;
   connected?: boolean;
-  /** The text in "Anything we should know?" */
-  about?: string;
-  health?: "none" | "skip";
   prefs?: CategoryPrefs;
 }
 

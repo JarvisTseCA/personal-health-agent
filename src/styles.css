@@ -1128,8 +1128,9 @@ p.status-box { padding: 8px 10px; }
 .backend-page h1 { font-size: var(--t-2xl); font-weight: 800; margin: 14px 0 4px; outline: none; }
 .bp-lede { color: var(--ink-2); font-size: var(--t-sm); margin: 0 0 18px; max-width: 680px; }
 .bp-columns { display: grid; grid-template-columns: minmax(0, 1fr) clamp(400px, 36vw, 520px); gap: 18px; align-items: start; }
-.bp-left { min-width: 0; }
-@media (max-width: 1100px) { .bp-columns { grid-template-columns: minmax(0, 1fr); } }
+/* The left side stays in view while a long card is read down: a step near the card's end still has its code beside it. */
+.bp-left { min-width: 0; position: sticky; top: 16px; }
+@media (max-width: 1100px) { .bp-columns { grid-template-columns: minmax(0, 1fr); } .bp-left { position: static; } }
 
 .bp-sheet { margin: 0; background: var(--bp-sheet); border-radius: 18px; padding: 20px; }
 .bp-sheet > svg { display: block; width: 100%; height: auto; color: var(--bp-ink); }
@@ -1166,6 +1167,11 @@ p.status-box { padding: 8px 10px; }
 .bp-ps { background: var(--ink); color: var(--wash); border-radius: 12px; padding: 10px 0; font: 11.5px/1.6 var(--bp-mono); overflow-x: auto; }
 .bp-ps-head { padding: 0 14px 4px; white-space: pre; }
 .bp-step { display: block; width: 100%; padding: 4px 14px 4px 28px; border: 0; border-left: 3px solid transparent; background: none; color: inherit; font: inherit; text-align: left; }
+.bp-step:hover { background: rgba(255, 255, 255, .06); }
+.bp-step:focus-visible { outline: 2px solid #B9AFFF; outline-offset: -2px; }
+.bp-step[aria-pressed="true"] { background: rgba(106, 90, 224, .45); border-left-color: #B9AFFF; }
+.bp-more { margin-top: 10px; min-height: 40px; font-size: var(--t-sm); border-radius: 12px; }
+.bp-card .bp-more-hint { font-size: var(--t-xs); color: var(--ink-3); margin: 6px 0 0; }
 .bp-comment { display: block; color: #9DE0C8; white-space: pre; }
 .bp-line { display: block; white-space: pre; }
 
@@ -1183,3 +1189,17 @@ p.status-box { padding: 8px 10px; }
   background: var(--bp-back); box-shadow: 0 0 0 3px var(--focus); font: 14px var(--bp-display); color: var(--bp-ink);
 }
 .bp-hint-cursor { position: absolute; right: -18px; bottom: -20px; fill: none; stroke: var(--bp-sys); stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+
+/* The real code, in the diagram's place: dark like the pseudocode, the step's lines lit and the rest dimmed. */
+.bp-code { background: var(--ink); color: var(--wash); border-radius: 18px; padding: 14px 0 10px; }
+.bp-bar { display: flex; align-items: center; gap: 12px; padding: 0 16px 10px; font: 12px var(--bp-mono); color: var(--line-strong); }
+.bp-bar button { border: 0; border-radius: 10px; padding: 6px 12px; background: var(--wash); color: var(--ink); font: 700 13px var(--font-body); white-space: nowrap; }
+.bp-bar a { margin-left: auto; color: #B9AFFF; font: 700 12px var(--font-body); text-decoration: none; white-space: nowrap; }
+.bp-bar a:hover { text-decoration: underline; }
+.bp-code pre { position: relative; margin: 0; font: 12px/1.6 var(--bp-mono); max-height: min(520px, calc(100vh - 220px)); overflow: auto; }
+.bp-code pre:focus-visible { outline: 2px solid #B9AFFF; outline-offset: -2px; }
+.bp-row { display: block; width: max-content; min-width: 100%; padding: 0 16px; white-space: pre; opacity: .3; }
+.bp-row.is-lit { opacity: 1; background: rgba(106, 90, 224, .45); }
+.bp-row i { display: inline-block; width: 34px; color: var(--ink-3); font-style: normal; user-select: none; }
+/* A stretch from further down the file: a dashed line says lines were left out. */
+.bp-row.is-apart { margin-top: 8px; padding-top: 8px; border-top: 1px dashed rgba(255, 255, 255, .25); }

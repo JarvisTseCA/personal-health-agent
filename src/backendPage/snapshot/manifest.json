@@ -1,0 +1,33 @@
+{
+  "repo": "JarvisTseCA/personal-health-agent",
+  "commit": "806e5015a452b4d52abbd6cf0512e61227729cbd",
+  "date": "2026-12-07",
+  "files": [
+    "app/activities.py",
+    "app/calculator.py",
+    "app/challenge.py",
+    "app/chat_data.py",
+    "app/chat_gate.py",
+    "app/chat_prompt.py",
+    "app/chat_replies.py",
+    "app/chat_rules.py",
+    "app/chat_settings.py",
+    "app/chat_show.py",
+    "app/chat_wording.py",
+    "app/chat_writer.py",
+    "app/db.py",
+    "app/fitbit_data.py",
+    "app/google_health.py",
+    "app/jev.py",
+    "app/main.py",
+    "app/memory.py",
+    "app/memory_chat.py",
+    "app/memory_numbers.py",
+    "app/memory_suggest.py",
+    "app/progress.py",
+    "app/prompt.py",
+    "app/schemas.py",
+    "app/suggest.py",
+    "app/today_read.py"
+  ]
+}

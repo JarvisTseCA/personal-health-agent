@@ -6,13 +6,22 @@
  */
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
-import { BackendPage, HINT_TEXT, HINT_TITLE, INTRO, TITLE } from "./BackendPage";
-import { BOXES, type BoxId } from "./boxes";
+import {
+  BACK_TO_DIAGRAM, BackendPage, HINT_TEXT, HINT_TITLE, INTRO, SEE_CODE, SEE_ON_GITHUB, STEP_HINT, STEP_HINT_CHOSEN, TITLE,
+} from "./BackendPage";
+import { BOXES, boxOf, type BoxId } from "./boxes";
+import { codeFor, SNAPSHOT } from "./code";
 import { START, type View } from "./view";
 
 /** What the page shows, as text: "today's" and not "today&#x27;s". */
 const asRead = (html: string) => html.replace(/&#x27;/g, "'").replace(/&quot;/g, '"').replace(/&amp;/g, "&");
 const page = (view: View = START) => asRead(renderToStaticMarkup(<BackendPage onBack={() => {}} initial={view} />));
+/** The page with a box's card open: the diagram on the left, or the real code of one of its steps. */
+const open = (box: BoxId, step: number | null = null) => page({ box, step });
+/** The left side of the page: the diagram, or what took its place. */
+const left = (html: string) => html.slice(html.indexOf('<div class="bp-left">'), html.indexOf("<aside"));
+/** The steps of the pseudocode, each as its button's opening tag. */
+const stepButtons = (html: string) => [...html.matchAll(/<button type="button" class="bp-step"[^>]*>/g)].map(([tag]) => tag);
 /** A line of pseudocode as the page's text holds it: "yes < 0.3" is written "yes &lt; 0.3". */
 const held = (line: string) => line.replace(/</g, "&lt;").replace(/>/g, "&gt;");
 /** The card beside the diagram. */
@@ -43,8 +52,7 @@ describe("the backend page", () => {
   });
 
   it("has the diagram on the left and a card on the right", () => {
-    for (const view of [START, { box: "daily" as BoxId }]) {
-      const html = page(view);
+    for (const html of [page(), open("daily")]) {
       expect(html.indexOf('<figure class="bp-sheet">')).toBeGreaterThan(-1);
       expect(html.indexOf("<aside")).toBeGreaterThan(html.indexOf("</figure>"));
       expect(html.match(/<aside\b/g)).toHaveLength(1);
@@ -74,7 +82,7 @@ describe("as the page opens", () => {
 
   it("the hint is as tall as the diagram", () => {
     expect(page()).toContain('class="bp-columns is-start"');
-    expect(page({ box: "chat" })).toContain('class="bp-columns"');
+    expect(open("chat")).toContain('class="bp-columns"');
   });
 });
 
@@ -88,14 +96,14 @@ describe("the card of a box", () => {
 
   it("the box that is open keeps its ring, and only that one", () => {
     for (const box of BOXES) {
-      const boxes = pressable(page({ box: box.id }));
+      const boxes = pressable(open(box.id));
       for (const other of BOXES) expect(boxes[other.name]).toContain(`aria-pressed="${other.id === box.id}"`);
     }
   });
 
   it("says, top to bottom: its name, what it does, Used in, How it works", () => {
     for (const box of BOXES) {
-      const shown = card(page({ box: box.id }));
+      const shown = card(open(box.id));
       expect(shown).toContain(
         `<h2>${box.name}</h2><p>${box.blurb}</p><div class="bp-label">Used in</div><div class="bp-used">${box.usedIn}</div>`,
       );
@@ -107,7 +115,7 @@ describe("the card of a box", () => {
 
   it("shows how it works as pseudocode in steps, each under a numbered comment", () => {
     for (const box of BOXES) {
-      const shown = card(page({ box: box.id }));
+      const shown = card(open(box.id));
       expect(shown).toContain(`<div class="bp-ps-head">${held(box.head)}</div>`);
       const comments = [...shown.matchAll(/<span class="bp-comment">([^<]*)<\/span>/g)].map(([, text]) => text);
       expect(comments).toEqual(box.steps.map((step, i) => `# ${i + 1} ${step.title}`));
@@ -158,5 +166,104 @@ describe("the diagram", () => {
     expect(back[0]).toContain('height="159"');
     // The button is drawn right under the app's box, with a plain left arrow.
     expect(html).toMatch(/<g class="bp-back-demo"[^>]*><rect x="4" y="356"[^>]*><\/rect><text[^>]*>← Back to the demo<\/text><\/g>/);
+  });
+});
+
+describe("under the pseudocode", () => {
+  it("before a step is chosen: See the real code, and a line that says a step can be pressed too", () => {
+    expect([SEE_CODE, STEP_HINT, STEP_HINT_CHOSEN]).toEqual([
+      "See the real code →", "Or click a step above to see its lines.", "Click another step to light up its lines.",
+    ]);
+    for (const box of BOXES) {
+      const shown = card(open(box.id));
+      expect(shown).toMatch(new RegExp(`</div><button id="bp-see-code"[^>]*>${SEE_CODE}</button><p class="bp-more-hint">${STEP_HINT.replace(".", "\\.")}</p>$`));
+      expect(shown).not.toContain(STEP_HINT_CHOSEN);
+    }
+  });
+
+  it("once a step is chosen: the button is gone and the line says another step can be pressed", () => {
+    for (const box of BOXES) {
+      const shown = card(open(box.id, 0));
+      expect(shown).not.toContain(SEE_CODE);
+      expect(shown).not.toContain(STEP_HINT);
+      expect(shown.endsWith(`</div><p class="bp-more-hint">${STEP_HINT_CHOSEN}</p>`)).toBe(true);
+    }
+  });
+
+  it("every step is a button, for the pointer and the keyboard", () => {
+    for (const box of BOXES) {
+      const steps = stepButtons(open(box.id));
+      expect(steps).toHaveLength(box.steps.length);
+      for (const tag of steps) expect(tag).toContain('aria-pressed="false"');
+    }
+  });
+});
+
+describe("the real code", () => {
+  it("takes the diagram's place, and the card stays", () => {
+    const html = open("daily", 0);
+    expect(left(html)).not.toContain("<svg");
+    expect(left(html)).not.toContain("bp-sheet");
+    expect(left(html)).toMatch(/^<div class="bp-left"><section class="bp-code"/);
+    expect(card(html)).toContain("<h2>Daily suggestion</h2>");
+    // And the other way: with no step chosen the diagram is there, and no code.
+    expect(left(open("daily"))).toContain("<svg");
+    expect(open("daily")).not.toContain("bp-code");
+  });
+
+  it("has one line above it: back to the diagram, the file and its lines, and the same lines on GitHub", () => {
+    expect([BACK_TO_DIAGRAM, SEE_ON_GITHUB]).toEqual(["← Back to the diagram", "See on GitHub ↗"]);
+    const bar = left(open("daily", 0)).match(/<div class="bp-bar">(.*?)<\/div>/s)![1];
+    expect(bar).toBe(
+      `<button type="button">${BACK_TO_DIAGRAM}</button><span>app/main.py · lines 385–415</span>`
+      + `<a href="https://github.com/JarvisTseCA/personal-health-agent/blob/${SNAPSHOT.commit}/backend/app/main.py#L385-L415"`
+      + ` target="_blank" rel="noreferrer">${SEE_ON_GITHUB}</a>`,
+    );
+  });
+
+  it("shows the step's code line by line, each with its real number, the step's lines lit", () => {
+    for (const box of BOXES) {
+      box.steps.forEach((step, i) => {
+        const shown = codeFor(step.code);
+        const drawn = [...left(open(box.id, i)).matchAll(/<span class="bp-row( is-lit)?( is-apart)?"><i>(\d+)<\/i>/g)];
+        expect(drawn.map(([, , , n]) => Number(n))).toEqual(shown.rows.map((r) => r.n));
+        expect(drawn.map(([, lit]) => !!lit)).toEqual(shown.rows.map((r) => r.lit));
+        expect(drawn.map(([, , apart]) => !!apart)).toEqual(shown.rows.map((r) => r.apart));
+      });
+    }
+  });
+
+  it("the step whose code is showing is lit in the pseudocode, and only that one", () => {
+    for (const box of BOXES) {
+      box.steps.forEach((_, i) => {
+        const steps = stepButtons(open(box.id, i));
+        steps.forEach((tag, n) => expect(tag).toContain(`aria-pressed="${n === i}"`));
+      });
+    }
+  });
+
+  it("another step shows another file and other lines", () => {
+    const first = left(open("daily", 0));
+    const second = left(open("daily", 1));
+    expect(first).toContain("app/main.py · lines 385–415");
+    expect(second).toContain("app/calculator.py · lines 112–161");
+    expect(second).toContain("def today_numbers(");
+    expect(first).not.toContain("def today_numbers(");
+    // The lines the first step lights up: the check-in being saved.
+    const lit = [...first.matchAll(/<span class="bp-row is-lit"><i>(\d+)<\/i>([^<]*)<\/span>/g)].map(([, n, text]) => [Number(n), text.trim()]);
+    expect(lit.map(([n]) => n)).toEqual([397, 398, 399]);
+    expect(lit[0][1]).toBe('memory.save(req.user_id, {"daily": {"check_ins": [');
+    expect(boxOf("daily").steps[0].title).toBe("save the check-in");
+  });
+
+  it("a function's long opening comment is folded into one line, and the lines after keep their numbers", () => {
+    const rows = [...left(open("daily", 0)).matchAll(/<span class="bp-row[^"]*"><i>(\d+)<\/i>([^<]*)<\/span>/g)]
+      .map(([, n, text]) => [Number(n), text.replace(/&gt;/g, ">").replace(/&lt;/g, "<")]);
+    expect(rows.slice(0, 4)).toEqual([
+      [385, '@app.post("/api/suggest/memory", response_model=MemorySuggestResponse)'],
+      [386, "def suggest_from_memory(req: MemorySuggestRequest) -> MemorySuggestResponse:"],
+      [387, '    """…"""'],
+      [395, "    today = _day(req.date)"],
+    ]);
   });
 });

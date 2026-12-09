@@ -1203,3 +1203,48 @@ p.status-box { padding: 8px 10px; }
 .bp-row i { display: inline-block; width: 34px; color: var(--ink-3); font-style: normal; user-select: none; }
 /* A stretch from further down the file: a dashed line says lines were left out. */
 .bp-row.is-apart { margin-top: 8px; padding-top: 8px; border-top: 1px dashed rgba(255, 255, 255, .25); }
+
+/* One workout's journey. On the card: three coloured parts in a row, outlined like the diagram's boxes. */
+.bp-journey { display: flex; align-items: stretch; gap: 6px; margin: 4px 0 2px; }
+.bp-jcard {
+  flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: flex-start; text-align: left;
+  border: 2px solid var(--bp-ink); border-radius: 14px; padding: 10px 10px 9px; color: var(--bp-ink);
+  opacity: .85; transition: transform .15s, opacity .15s;
+}
+.bp-jcard:hover { opacity: 1; }
+.bp-jcard[aria-pressed="true"] { opacity: 1; box-shadow: 0 0 0 3px var(--focus); transform: translateY(-2px); }
+.bp-jname { font-family: var(--bp-display); font-size: 14px; margin-top: 4px; }
+.bp-jline { font-size: 13px; font-weight: 700; }
+.bp-jsub { font-size: 11.5px; color: var(--bp-ink-soft); }
+.bp-jto { align-self: center; font-size: 18px; color: var(--bp-ink-soft); }
+.is-fitbit { background: var(--bp-input); }
+.is-backend { background: var(--bp-back); }
+.is-memory { background: var(--bp-memory); }
+@media (prefers-reduced-motion: reduce) { .bp-jcard { transition: none; } }
+
+/* Its data, in the diagram's place: three boxes in the same three colours on the page's own
+   background, the chosen one ringed and the others dimmed. */
+.bp-data { color: var(--bp-ink); }
+.bp-data .bp-bar { padding: 0 4px 8px; color: var(--ink-2); }
+/* The three boxes scroll under that line when the window is too short for them: the page stays
+   where it is, and the three parts on the card stay in reach. The padding leaves room for the ring. */
+.bp-jboxes { max-height: calc(100vh - 210px); overflow-y: auto; padding: 4px 4px 6px; }
+@media (max-width: 1100px) { .bp-jboxes { max-height: none; } }
+.bp-data .bp-bar button { background: var(--surface); }
+/* scroll-margin: a box scrolled into view keeps its ring in view, and the note above it too. */
+.bp-jblock { border: 2px solid var(--bp-ink); border-radius: 18px; padding: 12px 0 10px; opacity: .5; transition: opacity .2s; scroll-margin: 72px 0 16px; }
+.bp-jblock.is-lit { opacity: 1; box-shadow: 0 0 0 4px var(--focus); }
+.bp-jtitle { font-weight: 700; font-size: var(--t-sm); padding: 0 16px 6px; }
+.bp-jtag {
+  display: inline-block; margin-right: 8px; padding: 1px 8px; border: 1.5px solid var(--bp-ink); border-radius: 6px;
+  background: var(--surface); font: 400 12px var(--bp-display);
+}
+.bp-jblock pre { margin: 0; padding: 0 16px; font: 12px/1.6 var(--bp-mono); white-space: pre; overflow-x: auto; }
+.bp-jrow { padding: 4px 16px 8px; overflow-x: auto; }
+.bp-jrow table { border-collapse: collapse; width: 100%; font: 11.5px var(--bp-mono); }
+.bp-jrow th, .bp-jrow td { border: 1px solid var(--bp-ink); padding: 4px 6px; text-align: left; white-space: nowrap; }
+.bp-jrow th { background: rgba(255, 255, 255, .6); font-weight: 500; }
+.bp-jrow td { background: var(--surface); height: 26px; }
+.bp-jhow { margin: 0; padding: 10px 0 10px 28px; font-size: 12.5px; color: var(--ink-2); opacity: .6; transition: opacity .2s; }
+.bp-jhow.is-lit { opacity: 1; }
+@media (prefers-reduced-motion: reduce) { .bp-jblock, .bp-jhow { transition: none; } }

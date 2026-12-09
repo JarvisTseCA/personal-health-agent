@@ -11,15 +11,20 @@ import {
 } from "./BackendPage";
 import { BOXES, boxOf, type BoxId } from "./boxes";
 import { codeFor, SNAPSHOT } from "./code";
+import { DATA_LABEL, JOURNEY_TITLE, PART_HINT, PART_HINT_CHOSEN, PARTS, RAW, ROW, SEE_DATA, SIMPLE } from "./journey";
 import { START, type View } from "./view";
 
 /** What the page shows, as text: "today's" and not "today&#x27;s". */
 const asRead = (html: string) => html.replace(/&#x27;/g, "'").replace(/&quot;/g, '"').replace(/&amp;/g, "&");
 const page = (view: View = START) => asRead(renderToStaticMarkup(<BackendPage onBack={() => {}} initial={view} />));
 /** The page with a box's card open: the diagram on the left, or the real code of one of its steps. */
-const open = (box: BoxId, step: number | null = null) => page({ box, step });
+const open = (box: BoxId, step: number | null = null) => page({ box, step, part: null });
+/** The page with a part of the walk's journey chosen: its data on the left. */
+const data = (box: BoxId, part: number) => page({ box, step: null, part });
+/** The three parts of the journey on a card, each as its button's opening tag. */
+const partButtons = (html: string) => [...html.matchAll(/<button type="button" class="bp-jcard[^>]*>/g)].map(([tag]) => tag);
 /** The left side of the page: the diagram, or what took its place. */
-const left = (html: string) => html.slice(html.indexOf('<div class="bp-left">'), html.indexOf("<aside"));
+const left = (html: string) => html.slice(html.indexOf('<div class="bp-left'), html.indexOf("<aside"));
 /** The steps of the pseudocode, each as its button's opening tag. */
 const stepButtons = (html: string) => [...html.matchAll(/<button type="button" class="bp-step"[^>]*>/g)].map(([tag]) => tag);
 /** A line of pseudocode as the page's text holds it: "yes < 0.3" is written "yes &lt; 0.3". */
@@ -265,5 +270,145 @@ describe("the real code", () => {
       [387, '    """…"""'],
       [395, "    today = _day(req.date)"],
     ]);
+  });
+});
+
+describe("one workout's journey, on the card", () => {
+  const WITH = ["fitbitsync", "fitbit"] as BoxId[];
+
+  it("is on the cards of Fitbit sync and Fitbit, and on no other", () => {
+    expect(JOURNEY_TITLE).toBe("One workout's journey");
+    expect(BOXES.filter((b) => b.journey).map((b) => b.id)).toEqual(WITH);
+    for (const box of BOXES) {
+      const shown = card(open(box.id));
+      expect(shown.includes(JOURNEY_TITLE)).toBe(WITH.includes(box.id));
+      expect(partButtons(shown)).toHaveLength(WITH.includes(box.id) ? 3 : 0);
+    }
+  });
+
+  it("comes under Used in and above How it works", () => {
+    for (const id of WITH) {
+      const shown = card(open(id));
+      const at = (text: string) => shown.indexOf(text);
+      expect(at(`<div class="bp-card-head">${JOURNEY_TITLE}</div>`)).toBeGreaterThan(at("bp-used"));
+      expect(at('<div class="bp-card-head">How it works</div>')).toBeGreaterThan(at(PART_HINT));
+    }
+  });
+
+  it("is three coloured parts with arrows between: Fitbit, Backend, Memory", () => {
+    expect(PARTS.map((p) => [p.name, p.line, p.sub])).toEqual([
+      ["Fitbit", "Raw JSON", "UTC time, seconds"],
+      ["Backend", "Simpler JSON", "Own clock, minutes"],
+      ["Memory", "A table row", "Workouts table"],
+    ]);
+    const shown = card(open("fitbitsync"));
+    const row = shown.slice(shown.indexOf('<div class="bp-journey">'), shown.indexOf('<button id="bp-see-data"'));
+    expect(row.replace(/<svg.*?<\/svg>/gs, "").replace(/<[^>]+>/g, "|").replace(/\|+/g, "|")).toBe(
+      "|Fitbit|Raw JSON|UTC time, seconds|→|Backend|Simpler JSON|Own clock, minutes|→|Memory|A table row|Workouts table|",
+    );
+    // Each part in its own colour, with an icon; the arrows are not for a screen reader.
+    expect(partButtons(shown).map((tag) => tag.match(/class="([^"]+)"/)![1])).toEqual([
+      "bp-jcard is-fitbit", "bp-jcard is-backend", "bp-jcard is-memory",
+    ]);
+    expect(row.match(/<svg class="bp-icon"/g)).toHaveLength(3);
+    expect(row.match(/<span class="bp-jto" aria-hidden="true">→<\/span>/g)).toHaveLength(2);
+  });
+
+  it("before a part is chosen: See the data, and a line that says a part can be pressed too", () => {
+    expect([SEE_DATA, PART_HINT, PART_HINT_CHOSEN]).toEqual([
+      "See the data →", "An example walk, to show the path. Or click a part.", "Click another part to light up its data.",
+    ]);
+    for (const id of WITH) {
+      const shown = card(open(id));
+      expect(shown).toMatch(new RegExp(`</div><button id="bp-see-data"[^>]*>${SEE_DATA}</button><p class="bp-more-hint">${PART_HINT.replace(/\./g, "\\.")}</p>`));
+      for (const tag of partButtons(shown)) expect(tag).toContain('aria-pressed="false"');
+    }
+  });
+
+  it("once a part is chosen: the button is gone, the line changes, and that part is shown as chosen", () => {
+    for (const id of WITH) {
+      [0, 1, 2].forEach((part) => {
+        const shown = card(data(id, part));
+        expect(shown).not.toContain(SEE_DATA);
+        expect(shown).not.toContain(PART_HINT);
+        expect(shown).toContain(`<p class="bp-more-hint">${PART_HINT_CHOSEN}</p>`);
+        partButtons(shown).forEach((tag, i) => expect(tag).toContain(`aria-pressed="${i === part}"`));
+      });
+    }
+  });
+});
+
+describe("one workout's journey, the data", () => {
+  /** The three boxes of data, each from its opening tag to the next. */
+  const blocks = (html: string) => left(html).split('<div class="bp-jblock ').slice(1).map((b) => b.split("</pre></div>")[0].split("</table></div></div>")[0]);
+  const notes = (html: string) => [...left(html).matchAll(/<p class="bp-jhow( is-lit)?"><span aria-hidden="true">↓ <\/span>([^<]*)<\/p>/g)];
+
+  it("takes the diagram's place, on the page's own background, and the card stays", () => {
+    const html = data("fitbitsync", 0);
+    expect(left(html)).toMatch(/^<div class="bp-left"><section class="bp-data"/);
+    expect(left(html)).not.toContain("<svg");
+    expect(left(html)).not.toContain("bp-code");
+    expect(card(html)).toContain("<h2>Fitbit sync</h2>");
+  });
+
+  it("has one line above it: back to the diagram and what this is, with no link to GitHub", () => {
+    expect(DATA_LABEL).toBe("One workout's journey · an example walk");
+    const bar = left(data("fitbit", 1)).match(/<div class="bp-bar">(.*?)<\/div>/s)![1];
+    expect(bar).toBe(`<button type="button">← Back to the diagram</button><span>${DATA_LABEL}</span>`);
+  });
+
+  it("is three separate boxes, top to bottom, each in its part's colour and named by a small tag", () => {
+    const drawn = blocks(data("fitbitsync", 0));
+    expect(drawn).toHaveLength(3);
+    expect(drawn.map((b) => b.match(/^is-(\w+)/)![1])).toEqual(["fitbit", "backend", "memory"]);
+    expect(drawn.map((b) => b.match(/<div class="bp-jtitle"><span class="bp-jtag">([^<]+)<\/span>([^<]+)<\/div>/)!.slice(1))).toEqual([
+      ["Fitbit", "raw JSON, as Google sends it"],
+      ["Backend", "simpler JSON"],
+      ["Memory", "one row of the workouts table"],
+    ]);
+  });
+
+  it("shows the raw JSON, the simpler JSON, and the row with all eleven columns of the table", () => {
+    const [raw, simple, row] = blocks(data("fitbitsync", 0));
+    expect(raw).toContain(`<pre>${RAW}`);
+    expect(simple).toContain(`<pre>${SIMPLE}`);
+    expect([...row.matchAll(/<th>([^<]*)<\/th>/g)].map(([, c]) => c)).toEqual([
+      "user_id", "id", "date", "activity_code", "activity_name", "met", "duration_min", "source", "confirmed", "band", "start_time",
+    ]);
+    expect([...row.matchAll(/<td>([^<]*)<\/td>/g)].map(([, v]) => v)).toEqual([
+      "demo.maya", "users/111/dataTypes/exercise/dataPoints/8841", "2026-12-08", "", "Walking", "3.8", "30", "fitbit", "1", "fairly", "12:15 pm",
+    ]);
+    expect(ROW).toHaveLength(11);
+  });
+
+  it("says between the boxes what was done to the data on the way", () => {
+    expect(notes(data("fitbitsync", 0)).map(([, , text]) => text)).toEqual([
+      "Kept: type, start, duration, heart rate. Time moved to the user's clock (17:15 UTC − 5 h = 12:15); seconds became minutes.",
+      "WALKING with mostly moderate heart rate = a regular walk, 3.8 MET. The frontend saves it; Memory stores one row.",
+    ]);
+    // Each note sits right above the box it leads to.
+    const html = left(data("fitbitsync", 0));
+    expect(html.match(/<\/p><div class="bp-jblock is-(backend|memory)/g)).toHaveLength(2);
+  });
+
+  it("the chosen part's box has the ring and the other two are dimmed; a note goes with the box under it", () => {
+    [0, 1, 2].forEach((part) => {
+      const html = data("fitbit", part);
+      expect(blocks(html).map((b) => /^is-\w+ is-lit"/.test(b))).toEqual([0, 1, 2].map((i) => i === part));
+      expect(notes(html).map(([, lit]) => !!lit)).toEqual([part === 1, part === 2]);
+    });
+  });
+
+  it("the code and the data are never chosen together", () => {
+    // The data showing: no step of the pseudocode is lit, and both of its lines are as before any step.
+    const withData = card(data("fitbitsync", 2));
+    for (const tag of stepButtons(withData)) expect(tag).toContain('aria-pressed="false"');
+    expect(withData).toContain(SEE_CODE);
+    // The code showing: no part is chosen, and See the data is back.
+    const withCode = open("fitbitsync", 1);
+    for (const tag of partButtons(card(withCode))) expect(tag).toContain('aria-pressed="false"');
+    expect(card(withCode)).toContain(SEE_DATA);
+    expect(left(withCode)).toContain("bp-code");
+    expect(left(withCode)).not.toContain("bp-data");
   });
 });

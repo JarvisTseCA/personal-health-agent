@@ -7,15 +7,18 @@
  * box of the diagram makes it that box's card: what the box does, which demo flows use it, and
  * how it works, in steps of pseudocode. "See the real code", or a press on a step, puts the
  * backend's own code for that step in the diagram's place, with the step's lines lit up.
+ * The cards of Fitbit sync and Fitbit also show one workout's journey: the same walk as the
+ * watch sends it, as the backend passes it on, and as Memory stores it.
  *
  * Everything on it is part of the website itself. It asks the backend for nothing and changes
  * nothing about the user on the phone, so it reads the same with or without a backend.
  */
-import { useEffect, useMemo, useRef, useState } from "react";
+import { Fragment, useEffect, useMemo, useRef, useState } from "react";
 import { BoxIcon, Diagram } from "./Diagram";
 import { boxOf, type Box } from "./boxes";
 import { codeFor, mainLit } from "./code";
-import { backToDiagram, seeCode, selectBox, selectStep, START, type View } from "./view";
+import { DATA_LABEL, JOURNEY_TITLE, PART_HINT, PART_HINT_CHOSEN, PARTS, RAW, ROW, SEE_DATA, SIMPLE } from "./journey";
+import { backToDiagram, seeCode, seeData, selectBox, selectPart, selectStep, START, type View } from "./view";
 
 export const TITLE = "How the backend works";
 export const INTRO =
@@ -66,13 +69,45 @@ function Pseudocode({ box, chosen, onStep }: { box: Box; chosen: number | null; 
   );
 }
 
-function BoxCard({ box, step, onStep, onSeeCode }: { box: Box; step: number | null; onStep: (step: number) => void; onSeeCode: () => void }) {
+/**
+ * One workout's journey, on the cards of the boxes a workout passes: three parts in a row, each
+ * pressed to see the walk's data at that point. They are coloured cards, to look nothing like
+ * the dark pseudocode under them.
+ */
+function Journey({ chosen, onPart, onSeeData }: { chosen: number | null; onPart: (part: number) => void; onSeeData: () => void }) {
+  return (
+    <>
+      <div className="bp-card-head">{JOURNEY_TITLE}</div>
+      <div className="bp-journey">
+        {PARTS.map((part, i) => (
+          <Fragment key={part.id}>
+            {i > 0 && <span className="bp-jto" aria-hidden>→</span>}
+            <button type="button" className={`bp-jcard is-${part.id}`} aria-pressed={chosen === i} onClick={() => onPart(i)}>
+              <BoxIcon name={part.icon} />
+              <span className="bp-jname">{part.name}</span>
+              <span className="bp-jline">{part.line}</span>
+              <span className="bp-jsub">{part.sub}</span>
+            </button>
+          </Fragment>
+        ))}
+      </div>
+      {chosen === null && <button id="bp-see-data" type="button" className="btn btn-quiet btn-block bp-more" onClick={onSeeData}>{SEE_DATA}</button>}
+      <p className="bp-more-hint">{chosen === null ? PART_HINT : PART_HINT_CHOSEN}</p>
+    </>
+  );
+}
+
+function BoxCard({ box, view, onStep, onSeeCode, onPart, onSeeData }: {
+  box: Box; view: View; onStep: (step: number) => void; onSeeCode: () => void; onPart: (part: number) => void; onSeeData: () => void;
+}) {
+  const { step } = view;
   return (
     <aside className="bp-card">
       <h2>{box.name}</h2>
       <p>{box.blurb}</p>
       <div className="bp-label">Used in</div>
       <div className="bp-used">{box.usedIn}</div>
+      {box.journey && <Journey chosen={view.part} onPart={onPart} onSeeData={onSeeData} />}
       <div className="bp-card-head">How it works</div>
       <Pseudocode box={box} chosen={step} onStep={onStep} />
       {step === null && <button id="bp-see-code" type="button" className="btn btn-quiet btn-block bp-more" onClick={onSeeCode}>{SEE_CODE}</button>}
@@ -112,13 +147,58 @@ function RealCode({ box, step, onBack }: { box: Box; step: number; onBack: () =>
   );
 }
 
+/**
+ * The walk's data, in the diagram's place: three boxes down the page, in the colours of the three
+ * parts, with a line between them that says what was done to the data on the way. The chosen
+ * part's box has a ring; the other two are dimmed.
+ */
+function JourneyData({ chosen, onBack }: { chosen: number; onBack: () => void }) {
+  // The chosen part's box comes into view by itself, where the window is too short to show all three.
+  const boxes = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    boxes.current?.querySelector(".bp-jblock.is-lit")?.scrollIntoView({ block: "nearest" });
+  }, [chosen]);
+
+  return (
+    <section className="bp-data" aria-label={DATA_LABEL}>
+      <div className="bp-bar">
+        <button type="button" onClick={onBack}>{BACK_TO_DIAGRAM}</button>
+        <span>{DATA_LABEL}</span>
+      </div>
+      <div ref={boxes} className="bp-jboxes">
+      {PARTS.map((part, i) => {
+        const lit = chosen === i ? " is-lit" : "";
+        return (
+          <Fragment key={part.id}>
+            {part.how && <p className={`bp-jhow${lit}`}><span aria-hidden>↓ </span>{part.how}</p>}
+            <div className={`bp-jblock is-${part.id}${lit}`}>
+              <div className="bp-jtitle"><span className="bp-jtag">{part.name}</span>{part.title}</div>
+              {part.id === "memory"
+                ? (
+                  <div className="bp-jrow" role="group" aria-label={`${part.name}: ${part.title}`} tabIndex={0}>
+                    <table>
+                      <thead><tr>{ROW.map(([column]) => <th key={column}>{column}</th>)}</tr></thead>
+                      <tbody><tr>{ROW.map(([column, value]) => <td key={column}>{value}</td>)}</tr></tbody>
+                    </table>
+                  </div>
+                )
+                : <pre>{part.id === "fitbit" ? RAW : SIMPLE}</pre>}
+            </div>
+          </Fragment>
+        );
+      })}
+      </div>
+    </section>
+  );
+}
+
 /** `initial`: the view the page opens in. The website opens it with no box chosen; tests draw the others. */
 export function BackendPage({ onBack, initial = START }: { onBack: () => void; initial?: View }) {
   const [view, setView] = useState(initial);
   // The page takes over the website: the keyboard starts at its title, not on the button left behind.
   const title = useRef<HTMLHeadingElement>(null);
   useEffect(() => { title.current?.focus(); }, []);
-  // "See the real code" goes away once pressed: the keyboard moves on to the step it chose,
+  // "See the real code" and "See the data" go away once pressed: the keyboard moves on to the step or the part it chose,
   // and a long card scrolls to it, so what is lit on the right is in view beside the left side.
   const pressedSee = useRef(false);
   useEffect(() => {
@@ -128,7 +208,7 @@ export function BackendPage({ onBack, initial = START }: { onBack: () => void; i
   // Back at the diagram, the keyboard is on the box whose card is open: "Back to the diagram" went
   // away with what it was above, and the diagram is where the press was.
   const wasAway = useRef(false);
-  const away = view.step !== null;
+  const away = view.step !== null || view.part !== null;
   useEffect(() => {
     if (!away && wasAway.current) document.querySelector<SVGElement>('.bp-hit[aria-pressed="true"]')?.focus();
     wasAway.current = away;
@@ -144,14 +224,22 @@ export function BackendPage({ onBack, initial = START }: { onBack: () => void; i
           <div className="bp-left">
             {box && view.step !== null
               ? <RealCode box={box} step={view.step} onBack={() => setView(backToDiagram)} />
-              : (
-                <figure className="bp-sheet">
-                  <Diagram selected={view.box} onSelect={(id) => setView((v) => selectBox(v, id))} onBack={onBack} />
-                </figure>
-              )}
+              : box && view.part !== null
+                ? <JourneyData chosen={view.part} onBack={() => setView(backToDiagram)} />
+                : (
+                  <figure className="bp-sheet">
+                    <Diagram selected={view.box} onSelect={(id) => setView((v) => selectBox(v, id))} onBack={onBack} />
+                  </figure>
+                )}
           </div>
           {box
-            ? <BoxCard box={box} step={view.step} onStep={(i) => setView((v) => selectStep(v, i))} onSeeCode={() => { pressedSee.current = true; setView(seeCode); }} />
+            ? (
+              <BoxCard
+                box={box} view={view}
+                onStep={(i) => setView((v) => selectStep(v, i))} onSeeCode={() => { pressedSee.current = true; setView(seeCode); }}
+                onPart={(i) => setView((v) => selectPart(v, i))} onSeeData={() => { pressedSee.current = true; setView(seeData); }}
+              />
+            )
             : <HintCard />}
         </div>
       </main>

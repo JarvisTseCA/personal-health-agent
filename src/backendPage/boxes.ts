@@ -30,6 +30,8 @@ export interface Box {
   blurb: string;
   /** The app's tabs whose demo flows use it */
   usedIn: string;
+  /** Its card also shows "One workout's journey" (journey.ts): the boxes a workout passes on its way from the watch */
+  journey?: true;
   /** The first line of the pseudocode, written like the start of a function */
   head: string;
   steps: Step[];
@@ -43,6 +45,7 @@ export const BOXES: Box[] = [
     icon: "sync",
     blurb: "Brings the user's workouts and heart rate into Memory. In the demo the Fitbit data is simulated unless a real Fitbit is connected.",
     usedIn: "Today",
+    journey: true,
     head: "sync_fitbit(user, since):",
     steps: [
       {
@@ -501,6 +504,7 @@ export const BOXES: Box[] = [
     icon: "watch",
     blurb: "The user's watch. Sends workouts and heart rate.",
     usedIn: "Today",
+    journey: true,
     head: "fitbit (through Google's Health API):",
     steps: [
       {

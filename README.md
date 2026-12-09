@@ -310,7 +310,7 @@ page's **demo flows**, twenty-four in all. Each flow is a light purple tile, two
 each under a title with a small line icon (there is no "Demo flows" title):
 
 - *First steps*, Getting started: A new user's first visit · What a health condition changes
-- *Today*, on its own above the groups: **Full sequence** (a new week, the check-in and its suggestion, then
+- *Today*, on its own above the groups: **Full sequence**, with a route icon on its tile (a new week, the check-in and its suggestion, then
   the workout synced, every button tapped, in about 23 seconds). Check-in (before a workout): A new user's first day · Check-in and suggestion · The calendar
   block changed · A new week begins · A day off. Fitbit sync (after one): Sync Fitbit after a workout · An
   unplanned workout from Fitbit
@@ -936,6 +936,7 @@ later decision changes an earlier one, the earlier row says so instead of being 
 | Dec 9, 2026 | Left side, demo | **Two flows play quicker.** *A new user's first visit* takes about 15 seconds instead of 29. In *A new week begins*, *Set each day's time again* goes straight to Friday's *Off* instead of through every day, and takes under 6 seconds instead of 17; its other steps keep the steady rhythm. A flow can now set a pace for its images (`Reel.at`), and the finger's glide and press shorten with a quicker tap, never under 0.75 s. | The two flows were too long to watch: onboarding is a row of simple pages, and a new week's days repeated what *A new user's first day* already shows. |
 | Dec 9, 2026 | Progress | **Progress opens on Month, and *How rewards work* moved there.** The tab opens on *Month* instead of *Week*. *How rewards work* is shown only under *Month*, after the calendar, also before the first full week. The MET-hours note (*MET-hours = MET value × minutes ÷ 60…*) ends both views, and in *Week* every week, not only this one. The VO2 max card's label reads *Your VO2 max (estimated with Fitbit data)*. The demo flows still show *Week*, since they are about the week on show. | The month's calendar of flames and trophies is where streaks and trophies show, so the rules belong next to it. The MET-hours note explains the numbers in both views. The VO2 max number is Fitbit's estimate, not a measurement. |
 | Dec 9, 2026 | Left side, demo | **Full sequence on Today.** One tile above *Check-in*, in no group, plays a whole loop for Sam on a Sunday: last week's recap and *Keep 7.5*, Friday *Off* and *Looks good*, *Keep 30 min*, *Outside*, *Normal*, *Let's start*, then *Sync Fitbit (demo)*, the workout logged and the week's numbers updated. Every button is tapped. It plays at 0.4 of the steady rhythm (`FULL_SEQUENCE_PACE`), about 23 seconds, under the 25-second limit. | One tile that shows the whole daily loop, a new week through a synced workout, for someone who has only a moment. |
+| Dec 9, 2026 | Left side, demo | ***Full sequence* has an icon.** A small line icon of a route (Tabler `route`) sits on its tile, across from the play button; it turns white when the tile is open. Other tiles have none; a flow can name one with `icon` (`src/demo/reel.ts`). | The tile stands outside the groups, so it had no group title and icon like the others. A route through stops says it is the whole loop. |
 
 Still open:
 

@@ -115,6 +115,10 @@ p { margin: 0; }
   background: var(--ink); color: #fff; transition: background-color .15s ease, color .15s ease;
 }
 .flow-tile-play svg { width: 14px; height: 14px; }
+/* The play button, and across from it the flow's own line icon when it has one. */
+.flow-tile-top { display: flex; align-items: center; justify-content: space-between; align-self: stretch; }
+.flow-tile-icon { width: 20px; height: 20px; flex: none; color: var(--ink-2); }
+.flow-tile[aria-expanded="true"] .flow-tile-icon { color: #fff; }
 /* The open flow: the tile turns dark, its button white with a pause sign. */
 .flow-tile[aria-expanded="true"] { background: var(--ink); border-color: var(--ink); color: #fff; }
 .flow-tile[aria-expanded="true"] .flow-tile-play { background: #fff; color: var(--ink); }

@@ -222,6 +222,7 @@ const fullSequence: FlowScript = {
   id: "today-full-sequence",
   page: "today",
   title: "Full sequence",
+  icon: "route",
   user: "sam",
   day: 0,
   film: (start) => {

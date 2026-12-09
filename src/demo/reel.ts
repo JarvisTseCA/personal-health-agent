@@ -244,12 +244,17 @@ export class Reel {
   }
 }
 
+/** The icons a flow's tile can have: "route", a path through several stops, for a whole loop in one flow. */
+export type FlowIcon = "route";
+
 /** A flow as it is written down: who and when it starts from, and the steps that make its images. */
 export interface FlowScript {
   id: string;
   page: DemoPage;
   /** The group it is listed in on its page (demo/pages.ts). Missing: a flow of its own, above the page's groups. */
   group?: FlowGroup;
+  /** A small line icon on its tile, across from the play sign (components/SidePanel.tsx). Missing: none. */
+  icon?: FlowIcon;
   title: string;
   user: string;
   day: number;

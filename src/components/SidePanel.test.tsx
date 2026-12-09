@@ -129,6 +129,18 @@ describe("the demo flows on the left side", () => {
     for (const f of flows) expect(html.indexOf(PAGE_INTRO.today)).toBeLessThan(html.indexOf(f.title));
   });
 
+  it("gives the full sequence's tile a route icon across from its play sign, and no other tile an icon", () => {
+    const html = text("today");
+    const full = tile(html, "today-full-sequence");
+    expect(full).toMatch(/<span class="flow-tile-top"><span class="flow-tile-play"[^]*<\/span><svg[^>]*class="flow-tile-icon"/);
+    expect(full).toContain('d="M11 19h5.5a3.5 3.5 0 0 0 0 -7h-8a3.5 3.5 0 0 1 0 -7h4.5"');
+    for (const page of PAGES) {
+      for (const f of flowsFor(page).filter((x) => x.id !== "today-full-sequence")) {
+        expect(tile(text(page), f.id), f.id).not.toContain("flow-tile-icon");
+      }
+    }
+  });
+
   it("shows no \"Demo flows\" title on any page, only group titles; it stays for screen readers", () => {
     for (const page of PAGES) {
       const html = text(page);

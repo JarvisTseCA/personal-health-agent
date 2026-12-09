@@ -961,6 +961,7 @@ p.status-box { padding: 8px 10px; }
 .vo2-card { margin: 4px 0 24px; padding: 14px 16px; border-radius: 20px; background: var(--surface); border: 2px solid var(--ink); }
 .vo2-head { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; }
 .vo2-kicker { font-size: var(--t-sm); font-weight: 700; color: var(--ink-2); }
+.vo2-source { font-weight: 400; }
 .vo2-value { display: flex; align-items: baseline; gap: 6px; margin-top: 2px; }
 .vo2-value .num { font-size: 48px; font-weight: 800; line-height: .95; letter-spacing: -0.03em; }
 .vo2-unit { font-size: var(--t-xs); color: var(--ink-2); }

@@ -169,9 +169,9 @@ Code: `src/screens/TodayScreen.tsx`, `src/state/today.ts`, `src/lib/moves.ts`, `
 
 ### Progress
 
-One tab for how activity adds up. **Your VO2 max** stays on top: the latest estimate and a chart of the
+One tab for how activity adds up. **Your VO2 max (estimated with Fitbit data)** stays on top: the latest estimate and a chart of the
 monthly estimates, each month's value on its point. Under it a *Week | Month* switch shows one view at a time, and the tab opens on
-*Week*, at this week, every time. In both views ‹ and › step to an earlier or later week or month; there is
+*Month*, at the latest month, every time. In both views ‹ and › step to an earlier or later week or month; there is
 nothing later than now, and nothing earlier than the first week on record.
 
 - **This week:** a card with the week's total against the goal (*5.3 of 10 MET-hours*), the same colors as
@@ -180,7 +180,7 @@ nothing later than now, and nothing earlier than the first week on record.
   or 0, 5, 10, 30 or 45+ min and re-splits what's left. Then two reward cards: **this week's trophy**
   (earned, or how much is left) with the trophy count, and the **streak** with the best run so far. The line
   under the heading says where the goal came from (guideline, raised, or stepping stone). *Log a workout
-  Fitbit missed* adds one by hand, and the page ends with **How rewards work:** the streak and the trophy.
+  Fitbit missed* adds one by hand, and the page ends with how MET-hours are counted.
 - **Last week and earlier** (one step back with ‹): the week's total and bars, then the recap: total, the trophy if
   earned (a gold card), which days were active, a line of praise and the activity with the most time. Last
   week also holds the goal offer: raise, lower or keep, or type your own goal.
@@ -188,7 +188,8 @@ nothing later than now, and nothing earlier than the first week on record.
   the app, then a calendar: a row per week, a **flame on each day the app was opened**, days in a row joined
   into one band so **past streaks** read at a glance, and a **trophy** at the end of each week that reached
   its goal (that row is gold). Days the app wasn't opened are plain dots. Before the first full week it says
-  "Nothing here yet. Check back after your first full week."
+  "Nothing here yet. Check back after your first full week." Either way the page ends with **How rewards work**
+  (the streak and the trophy) and then how MET-hours are counted, the same note as at the end of *Week*.
 
 Code: `src/screens/ProgressScreen.tsx`, `src/components/Rewards.tsx`, `src/components/Vo2Card.tsx`,
 `src/lib/periods.ts`, `src/lib/rewards.ts`
@@ -931,6 +932,7 @@ later decision changes an earlier one, the earlier row says so instead of being 
 | Dec 8, 2026 | Demo controls | **The demo controls only control; how a feature works is shown on the left.** Five buttons are gone: *First log-in: plan the week*, *Open Progress*, *Simulate a calendar edit*, *Simulate a Fitbit sync* and *Show the how-to video example*. *Start today's check-in over* is now *Restart check-in*. What is left sits in four blocks under small titles: *User and day*, *Start over*, *Suggestions from* and *Backend status*. *Back to onboarding* is new: it takes *Skip onboarding*'s place once *Fresh start* is past onboarding. *Suggestions from* is no longer a choice: it says where picks come from. *Jev prompt*, *Verifier checks* and *What the agent sees* are gone from the backend's block; a status box says what the backend is running on (Jev live or mock, who writes Chat's replies, Fitbit real or simulated). The small print (*Demo build. Fitbit data and VO2 max readings are simulated…*) moved from the bottom of the left side to under these blocks. | The left side's demo flows show the same things, and some of what the panel showed no longer matched the app. How the backend is shown will be redone as a whole. After *Skip onboarding* the only ways back were resetting the whole demo, or picking another demo user and then *Fresh start* again. |
 | Dec 8, 2026 | Demo controls, backend page | **A page about the backend, and the first two blocks of the demo controls renamed.** *See the backend →*, under the status box, opens *How the backend works* in the website's place: a diagram of the backend's parts, a card for each box with pseudocode in numbered steps, the real code of each step with its lines lit and a link to the same lines on GitHub, and one example walk followed from Fitbit's JSON to Memory's row. The real code is a copy taken from one commit and kept in the frontend (`npm run snapshot:backend` renews it), so the page needs no backend. In the demo controls the first block is now *Setup* (*Scenario*, *Pretend today is*) and the second *Shortcuts* (the onboarding button, *Restart check-in*, *Reset demo*); *Scenario* lists *Fresh start* first and says after each name what kind of user it is. | Someone watching the demo had nowhere to see what the backend looks like; the status box only says what it is running on. The page had to work on the hosted demo too, where there may be no backend to ask. In the demo controls, where the onboarding button sat, the two titles, and the order and names in *Scenario* were not clear enough. |
 | Dec 9, 2026 | Left side, demo | **Two flows play quicker.** *A new user's first visit* takes about 15 seconds instead of 29. In *A new week begins*, *Set each day's time again* goes straight to Friday's *Off* instead of through every day, and takes under 6 seconds instead of 17; its other steps keep the steady rhythm. A flow can now set a pace for its images (`Reel.at`), and the finger's glide and press shorten with a quicker tap, never under 0.75 s. | The two flows were too long to watch: onboarding is a row of simple pages, and a new week's days repeated what *A new user's first day* already shows. |
+| Dec 9, 2026 | Progress | **Progress opens on Month, and *How rewards work* moved there.** The tab opens on *Month* instead of *Week*. *How rewards work* is shown only under *Month*, after the calendar, also before the first full week. The MET-hours note (*MET-hours = MET value × minutes ÷ 60…*) ends both views. The VO2 max card's label reads *Your VO2 max (estimated with Fitbit data)*. The demo flows still show *Week*, since they are about the week on show. | The month's calendar of flames and trophies is where streaks and trophies show, so the rules belong next to it. The MET-hours note explains the numbers in both views. The VO2 max number is Fitbit's estimate, not a measurement. |
 
 Still open:
 

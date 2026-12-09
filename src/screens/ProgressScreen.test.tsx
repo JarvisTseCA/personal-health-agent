@@ -1,7 +1,7 @@
 /**
- * Progress shows one view at a time, picked with a Week | Month switch under the VO2 max card.
- * Week opens on this week: a bar for each day, the trophy and streak, changing the plan,
- * logging a workout, and how rewards work. Arrows step to earlier weeks and months; there is
+ * Progress shows one view at a time, picked with a Week | Month switch under the VO2 max card,
+ * and opens on Month. Week opens on this week: a bar for each day, the trophy and streak,
+ * changing the plan and logging a workout. Month shows a calendar, then how rewards work. Arrows step to earlier weeks and months; there is
  * no earlier week for a new visitor, and nothing later than this week.
  */
 import type { ReactElement } from "react";
@@ -29,18 +29,32 @@ describe("the views of Progress", () => {
     expect(PROGRESS_VIEWS.map((v) => v.label)).toEqual(["Week", "Month"]);
   });
 
-  it("opens on Week, with the VO2 max card above the switch", () => {
+  it("opens on Month, with the VO2 max card above the switch", () => {
     const html = draw(<ProgressScreen />);
-    expect(html).toMatch(/aria-pressed="true"[^>]*>Week</);
-    expect(html).toMatch(/aria-pressed="false"[^>]*>Month</);
+    expect(html).toMatch(/aria-pressed="false"[^>]*>Week</);
+    expect(html).toMatch(/aria-pressed="true"[^>]*>Month</);
     expect(html.indexOf("VO2 max")).toBeGreaterThan(-1);
     expect(html.indexOf("VO2 max")).toBeLessThan(html.indexOf("pg-switch"));
+    expect(html).not.toContain("<h2>This week</h2>");
+    expect(html).toContain('Your VO2 max <span class="vo2-source">(estimated with Fitbit data)</span>');
+    expect(html).toContain("<h2>How rewards work</h2>");
+  });
+
+  it("labels VO2 max as Fitbit's estimate, with or without readings yet", () => {
+    for (const html of [draw(<ProgressScreen />), drawFor("sam", <ProgressScreen />)]) {
+      expect(html).toContain('<p class="vo2-kicker">Your VO2 max <span class="vo2-source">(estimated with Fitbit data)</span></p>');
+    }
+  });
+
+  it("in a demo image that names no view, shows Week, as the demo flows expect", () => {
+    const html = drawFor("sam", <ProgressScreen />);
+    expect(html).toMatch(/aria-pressed="true"[^>]*>Week</);
     expect(html).toContain("<h2>This week</h2>");
   });
 });
 
 describe("Week", () => {
-  it("this week has a bar per day, the plan, the trophy and streak, logging a workout and how rewards work", () => {
+  it("this week has a bar per day, the plan, the trophy and streak, and logging a workout, but not how rewards work", () => {
     const html = page("week");
     expect(html.match(/class="day-col[ "]/g)).toHaveLength(7);
     expect(html).toContain("Update my goals");
@@ -48,7 +62,10 @@ describe("Week", () => {
     expect(html).toContain(" in a row</b>");
     expect(html).toContain(LOG);
     expect(html).toContain(FOOTNOTE);
-    expect(html.indexOf("<h2>How rewards work</h2>")).toBeGreaterThan(html.indexOf(LOG));
+    expect(html).not.toContain("How rewards work");
+    const past = drawFor("sam", <ProgressPage view="week" />);
+    expect(past).not.toContain("How rewards work");
+    expect(past).toContain(FOOTNOTE);
   });
 
   it("no day is picked until one is tapped", () => {
@@ -71,9 +88,10 @@ describe("Week", () => {
 });
 
 describe("Month", () => {
-  it("says so when there is nothing to show yet", () => {
+  it("says so when there is nothing to show yet, and still says how rewards work", () => {
     const html = page("month");
     expect(html).toContain("Nothing here yet. Check back after your first full week.");
+    expect(html).toContain("<h2>How rewards work</h2>");
   });
 
   it("opens on the latest month, with nothing later, and a calendar", () => {
@@ -81,5 +99,20 @@ describe("Month", () => {
     expect(html).toMatch(/aria-label="Later month" disabled=""/);
     expect(html).toContain("pg-cal-card");
     expect(html).not.toContain("<select");
+  });
+
+  it("explains MET-hours at the end, with past weeks or with none yet", () => {
+    for (const html of [page("month"), drawFor("sam", <ProgressPage view="month" />)]) {
+      expect(html).toContain(FOOTNOTE);
+      expect(html.indexOf(FOOTNOTE)).toBeGreaterThan(html.indexOf("<h2>How rewards work</h2>"));
+    }
+  });
+
+  it("ends with how rewards work: the streak, the trophy, and what stays on record", () => {
+    const html = drawFor("sam", <ProgressPage view="month" />);
+    expect(html.indexOf("<h2>How rewards work</h2>")).toBeGreaterThan(html.indexOf("pg-cal-card"));
+    expect(html).toContain("Every day you open the app adds a day to your streak");
+    expect(html).toContain("Reach your weekly goal and that week&#x27;s trophy is yours to keep");
+    expect(html).toContain("Trophies are yours to keep, and your best streak stays on record.");
   });
 });

@@ -39,7 +39,7 @@ export interface ChatView {
  * can show them, and two of the demo's own ways of showing a part of the page.
  */
 export interface ProgressView {
-  /** Week or Month. Missing: Week, where Progress opens. */
+  /** Week or Month. Missing: Week, which the demo flows are about (Progress itself opens on Month). */
   view?: "week" | "month";
   /** How many weeks (in Week) or months (in Month) back from the latest. Missing: the latest. */
   back?: number;

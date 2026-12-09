@@ -3,9 +3,11 @@
  * (Connect, Suggest, Memory), and what each one uses outside the backend. It is the team's
  * backend picture as the backend is now: every box and arrow is built, so every line is solid.
  *
- * VO₂ Max Pal and the button under it are one way back to the demo.
+ * Every box but the app's can be pressed, to open its card beside the diagram. VO₂ Max Pal
+ * and the button under it are one way back to the demo.
  */
 import type { KeyboardEvent, ReactNode } from "react";
+import type { BoxId } from "./boxes";
 
 /** Line icons, drawn in a 24 × 24 box. */
 const ICON = {
@@ -113,7 +115,19 @@ export function pressOn(act: () => void) {
   };
 }
 
-export function Diagram({ onBack }: { onBack: () => void }) {
+/** Where each box is pressed: a little more than the box itself, so the ring around it clears its outline. */
+const HIT: { id: BoxId; name: string; x: number; y: number; h?: number }[] = [
+  { id: "fitbitsync", name: "Fitbit sync", x: 260, y: 117 },
+  { id: "daily", name: "Daily suggestion", x: 260, y: 243 },
+  { id: "chat", name: "Chat", x: 260, y: 309 },
+  { id: "mem", name: "Save user data", x: 260, y: 435, h: 126 },
+  { id: "fitbit", name: "Fitbit", x: 654, y: 117 },
+  { id: "jev", name: "Jev", x: 654, y: 243 },
+  { id: "gpt", name: "ChatGPT", x: 654, y: 309 },
+  { id: "db", name: "Database", x: 654, y: 435 },
+];
+
+export function Diagram({ selected, onSelect, onBack }: { selected: BoxId | null; onSelect: (box: BoxId) => void; onBack: () => void }) {
   return (
     <svg viewBox="-8 66 888 514" role="group" aria-label="What the backend does: Connect, Suggest and Memory, between the app and the services they use">
       <defs>
@@ -160,6 +174,13 @@ export function Diagram({ onBack }: { onBack: () => void }) {
       <Node x={654} y={442} rx={16} fill="bp-input" icon="database" name="Database" nameY={19}>
         <text className="bp-ty" x={704} y={480} dominantBaseline="central">[SQLite]</text>
       </Node>
+
+      {/* Each box opens its card. The one that is open keeps its ring. */}
+      {HIT.map(({ id, name, x, y, h = 64 }) => (
+        <rect key={id} className="bp-hit" x={x} y={y} width={218} height={h} rx={16}
+          role="button" tabIndex={0} aria-label={name} aria-pressed={selected === id}
+          onClick={() => onSelect(id)} onKeyDown={pressOn(() => onSelect(id))} />
+      ))}
 
       {/* The way back: the app's box and the button under it are pressed as one */}
       <g className="bp-back-demo" aria-hidden>

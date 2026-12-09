@@ -1,15 +1,25 @@
 /**
  * The backend page: what the backend does, opened from the demo controls in place of the website.
  *
- * These tests draw the page to text.
+ * These tests draw the page to text. What a press does is checked through the page's own steps
+ * (view.ts, view.test.ts); what the page then shows, by drawing it in that state.
  */
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
-import { BackendPage, INTRO, TITLE } from "./BackendPage";
+import { BackendPage, HINT_TEXT, HINT_TITLE, INTRO, TITLE } from "./BackendPage";
+import { BOXES, type BoxId } from "./boxes";
+import { START, type View } from "./view";
 
 /** What the page shows, as text: "today's" and not "today&#x27;s". */
 const asRead = (html: string) => html.replace(/&#x27;/g, "'").replace(/&quot;/g, '"').replace(/&amp;/g, "&");
-const page = () => asRead(renderToStaticMarkup(<BackendPage onBack={() => {}} />));
+const page = (view: View = START) => asRead(renderToStaticMarkup(<BackendPage onBack={() => {}} initial={view} />));
+/** A line of pseudocode as the page's text holds it: "yes < 0.3" is written "yes &lt; 0.3". */
+const held = (line: string) => line.replace(/</g, "&lt;").replace(/>/g, "&gt;");
+/** The card beside the diagram. */
+const card = (html: string) => html.slice(html.indexOf("<aside"), html.indexOf("</aside>"));
+/** The boxes of the diagram that can be pressed, by name, each as its tag. */
+const pressable = (html: string) =>
+  Object.fromEntries([...html.matchAll(/<rect\b[^>]*role="button"[^>]*aria-label="([^"]+)"[^>]*>/g)].map(([tag, name]) => [name, tag]));
 /** The text written on the diagram, in the order it is drawn. */
 const written = (html: string) => [...html.matchAll(/<text\b[^>]*>(.*?)<\/text>/gs)].map(([, inner]) => inner.replace(/<[^>]+>/g, ""));
 
@@ -30,6 +40,84 @@ describe("the backend page", () => {
   it("has no button of its own in a corner: the way back is on the diagram", () => {
     const html = page();
     expect(html.slice(0, html.indexOf("<svg"))).not.toMatch(/<(button|a)\b/);
+  });
+
+  it("has the diagram on the left and a card on the right", () => {
+    for (const view of [START, { box: "daily" as BoxId }]) {
+      const html = page(view);
+      expect(html.indexOf('<figure class="bp-sheet">')).toBeGreaterThan(-1);
+      expect(html.indexOf("<aside")).toBeGreaterThan(html.indexOf("</figure>"));
+      expect(html.match(/<aside\b/g)).toHaveLength(1);
+    }
+  });
+});
+
+describe("as the page opens", () => {
+  it("no box is chosen", () => {
+    expect(START.box).toBeNull();
+    const boxes = pressable(page());
+    for (const box of BOXES) expect(boxes[box.name]).toContain('aria-pressed="false"');
+  });
+
+  it("the card is a hint: a title, one sentence, and a picture of a box being pressed", () => {
+    expect(HINT_TITLE).toBe("Explore the backend");
+    expect(HINT_TEXT).toBe("Click any box on the diagram to see its details.");
+    const hint = card(page());
+    expect(hint).toContain('class="bp-card bp-hint"');
+    expect(hint).toContain(`<h2>${HINT_TITLE}</h2><p>${HINT_TEXT}</p>`);
+    // The picture is the Daily suggestion box, and it is only a picture: nothing in the hint can be pressed.
+    expect(hint).toMatch(/<div class="bp-hint-box" aria-hidden="true">.*Daily suggestion<\/span>/s);
+    expect(hint).not.toMatch(/<(button|a)\b|role=|tabindex=/);
+    // Nothing else is written on it.
+    expect(hint.replace(/<[^>]+>/g, "")).toBe(`Daily suggestion${HINT_TITLE}${HINT_TEXT}`);
+  });
+
+  it("the hint is as tall as the diagram", () => {
+    expect(page()).toContain('class="bp-columns is-start"');
+    expect(page({ box: "chat" })).toContain('class="bp-columns"');
+  });
+});
+
+describe("the card of a box", () => {
+  it("every box but the app's can be pressed, with the pointer and the keyboard", () => {
+    const boxes = pressable(page());
+    expect(Object.keys(boxes)).toEqual([...BOXES.map((b) => b.name), "Back to the demo"]);
+    expect(BOXES.map((b) => b.name)).toEqual(["Fitbit sync", "Daily suggestion", "Chat", "Save user data", "Fitbit", "Jev", "ChatGPT", "Database"]);
+    for (const tag of Object.values(boxes)) expect(tag).toContain('tabindex="0"');
+  });
+
+  it("the box that is open keeps its ring, and only that one", () => {
+    for (const box of BOXES) {
+      const boxes = pressable(page({ box: box.id }));
+      for (const other of BOXES) expect(boxes[other.name]).toContain(`aria-pressed="${other.id === box.id}"`);
+    }
+  });
+
+  it("says, top to bottom: its name, what it does, Used in, How it works", () => {
+    for (const box of BOXES) {
+      const shown = card(page({ box: box.id }));
+      expect(shown).toContain(
+        `<h2>${box.name}</h2><p>${box.blurb}</p><div class="bp-label">Used in</div><div class="bp-used">${box.usedIn}</div>`,
+      );
+      expect(shown.indexOf('<div class="bp-card-head">How it works</div>')).toBeGreaterThan(shown.indexOf("bp-used"));
+      expect(shown.indexOf('<div class="bp-ps">')).toBeGreaterThan(shown.indexOf("How it works"));
+      expect(shown).not.toContain(HINT_TITLE);
+    }
+  });
+
+  it("shows how it works as pseudocode in steps, each under a numbered comment", () => {
+    for (const box of BOXES) {
+      const shown = card(page({ box: box.id }));
+      expect(shown).toContain(`<div class="bp-ps-head">${held(box.head)}</div>`);
+      const comments = [...shown.matchAll(/<span class="bp-comment">([^<]*)<\/span>/g)].map(([, text]) => text);
+      expect(comments).toEqual(box.steps.map((step, i) => `# ${i + 1} ${step.title}`));
+      // Each step: its comment, then its own lines, in order.
+      const steps = shown.split('<span class="bp-comment">').slice(1);
+      steps.forEach((drawn, i) => {
+        const lines = [...drawn.matchAll(/<span class="bp-line">([^<]*)<\/span>/g)].map(([, text]) => text);
+        expect(lines).toEqual(box.steps[i].lines.map(held));
+      });
+    }
   });
 });
 

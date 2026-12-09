@@ -1154,3 +1154,32 @@ p.status-box { padding: 8px 10px; }
 .bp-hit:hover { stroke: var(--focus); stroke-opacity: .45; }
 .bp-hit:focus-visible { stroke: var(--focus); stroke-opacity: .7; }
 .bp-hit[aria-pressed="true"] { stroke: var(--focus); stroke-opacity: 1; }
+
+/* The card beside the diagram: what one box does, and how it works. */
+.bp-card { background: var(--surface); border-radius: 18px; padding: 16px 18px; min-width: 0; }
+.bp-card h2 { font-family: var(--font-display); font-size: var(--t-lg); margin: 0 0 6px; }
+.bp-card p { font-size: var(--t-sm); color: var(--ink-2); margin: 0 0 10px; }
+.bp-label { font-size: var(--t-xs); color: var(--ink-3); }
+.bp-used { font-size: var(--t-sm); font-weight: 700; }
+.bp-card-head { font-family: var(--bp-mono); font-size: var(--t-xs); color: var(--ink-2); margin: 14px 0 6px; }
+/* The pseudocode: a dark code block, in steps. Each step starts with a green comment. */
+.bp-ps { background: var(--ink); color: var(--wash); border-radius: 12px; padding: 10px 0; font: 11.5px/1.6 var(--bp-mono); overflow-x: auto; }
+.bp-ps-head { padding: 0 14px 4px; white-space: pre; }
+.bp-step { display: block; width: 100%; padding: 4px 14px 4px 28px; border: 0; border-left: 3px solid transparent; background: none; color: inherit; font: inherit; text-align: left; }
+.bp-comment { display: block; color: #9DE0C8; white-space: pre; }
+.bp-line { display: block; white-space: pre; }
+
+/* Before any box is chosen: a hint as tall as the diagram, with what to do in its middle. */
+.bp-columns.is-start { align-items: stretch; }
+.bp-hint {
+  background: var(--bp-sheet); border: 2px dashed var(--line-strong); min-height: 240px; padding: 24px;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center;
+}
+.bp-hint h2 { font-family: var(--bp-display); font-weight: 400; font-size: 20px; color: var(--bp-ink); margin: 0 0 6px; }
+.bp-hint p { font-family: var(--bp-mono); font-size: 13px; line-height: 1.6; color: var(--bp-ink-soft); margin: 0; }
+.bp-hint-box { position: relative; margin-bottom: 18px; }
+.bp-hint-node {
+  display: inline-flex; align-items: center; gap: 8px; padding: 10px 16px; border: 2px solid var(--bp-ink); border-radius: 14px;
+  background: var(--bp-back); box-shadow: 0 0 0 3px var(--focus); font: 14px var(--bp-display); color: var(--bp-ink);
+}
+.bp-hint-cursor { position: absolute; right: -18px; bottom: -20px; fill: none; stroke: var(--bp-sys); stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }

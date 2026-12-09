@@ -593,10 +593,15 @@ input[type="range"] { width: 100%; accent-color: var(--ink); height: 32px; }
 .demo-panel select { min-height: 40px; border-radius: 10px; border: 1.5px solid var(--line-strong); background: var(--surface); padding: 0 10px; }
 .demo-panel .btn { min-height: 40px; font-size: var(--t-sm); justify-content: flex-start; }
 .demo-panel .hint { font-size: var(--t-xs); color: var(--ink-2); }
-.prompt-view {
-  background: var(--ink); color: #E7E4F7; border-radius: 12px; padding: 12px; font-size: 11px; line-height: 1.5;
-  max-height: 300px; overflow: auto; white-space: pre-wrap; font-family: ui-monospace, "SF Mono", Menlo, monospace;
-}
+/* To read only: where suggestions come from and what the backend is running on. Nothing here can be pressed. */
+.demo-panel h3 { font-size: var(--t-sm); font-weight: 700; color: var(--ink-2); }
+.demo-panel .readout { font-size: var(--t-sm); }
+.status-box { margin: 0; border: 1px solid var(--line-strong); border-radius: 10px; font-size: var(--t-sm); }
+p.status-box { padding: 8px 10px; }
+.status-box > div { display: flex; justify-content: space-between; gap: 12px; padding: 7px 10px; }
+.status-box > div + div { border-top: 1px solid var(--line); }
+.status-box dt { color: var(--ink-2); }
+.status-box dd { margin: 0; text-align: right; }
 
 /* ------------------------------------------------------------------
    Medals: the reward language. Coins only; no other badges in the app.
@@ -863,10 +868,6 @@ input[type="range"] { width: 100%; accent-color: var(--ink); height: 32px; }
 .rcal-key-band { display: inline-block; width: 22px; height: 10px; border-radius: 5px; background: var(--flame-wash); margin-left: 6px; }
 .rcal-key .trophy { margin-left: 6px; }
 .seg-toggle button[aria-pressed="true"] { background: var(--ink); color: #fff; }
-.checks { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; max-height: 300px; overflow: auto; }
-.checks li { display: flex; flex-direction: column; font-size: var(--t-xs); padding: 6px 10px; border-radius: 8px; background: var(--surface); border-left: 3px solid var(--good); }
-.checks li.fail { border-left-color: var(--care); }
-.checks li span { color: var(--ink-2); }
 .demo-panel { overflow-y: auto; }
 
 /* The "Other" box: always the last option, a blank field to type into */

@@ -14,7 +14,7 @@ import { initialState, StoreProvider, useStore } from "../state/store";
 import { DemoFrameContext } from "./frame";
 import { FLOWS, flowsFor } from "./flows";
 import { buildFlow } from "./reel";
-import { arrivalsTime, beatsOf, RHYTHM, STEP_MS, TAP_TIME, typingTime } from "./rhythm";
+import { arrivalsTime, beatsOf, paced, RHYTHM, STEP_MS, TAP_MIN, TAP_TIME, tapTimes, typingTime } from "./rhythm";
 import { buttons, framesOf, part, phone } from "./testkit";
 
 afterEach(() => {
@@ -73,13 +73,33 @@ describe("every demo flow", () => {
   it("plays to one rhythm: a tap is the finger's glide and press, messages take their beats, a list one by one, a flash and its pause, anything else two seconds", () => {
     for (const f of built()) {
       for (const frame of framesOf(f)) {
-        const { tap, point, arrive, chat, mark, progress, focus } = frame.view;
+        const { tap, point, arrive, chat, today, mark, progress, focus } = frame.view;
         const flashes = !!focus && focus !== "top" && !focus.startsWith("text:");
-        if (tap) expect(frame.ms, `${f.id}: tap ${tap}`).toBe(TAP_TIME);
-        else if (point) expect(frame.ms).toBe(TAP_TIME + typingTime(chat?.input ?? "") + RHYTHM.typed);
-        else if (mark) expect(frame.ms, `${f.id}: ${mark}`).toBe(f.id === "today-new-week" ? RHYTHM.markAgain : RHYTHM.mark);
-        else if (progress?.drawVo2 || progress?.reveal) expect(frame.ms, f.id).toBe(RHYTHM.fill);
-        else expect(frame.ms, f.id).toBe(Math.max(flashes ? RHYTHM.flash : STEP_MS, arrivalsTime(arrive ?? [])));
+        const pace = frame.pace ?? 1;
+        if (tap) expect(frame.ms, `${f.id}: tap ${tap}`).toBe(paced(TAP_TIME, pace, true));
+        else if (point) expect(frame.ms).toBe(TAP_TIME + typingTime(chat?.input ?? today?.input ?? "") + RHYTHM.typed);
+        else if (mark) expect(frame.ms, `${f.id}: ${mark}`).toBe(paced(f.id === "today-new-week" ? RHYTHM.markAgain : RHYTHM.mark, pace));
+        else if (progress?.drawVo2 || progress?.reveal) expect(frame.ms, f.id).toBe(paced(RHYTHM.fill, pace));
+        else expect(frame.ms, f.id).toBe(paced(Math.max(flashes ? RHYTHM.flash : STEP_MS, arrivalsTime(arrive ?? [])), pace));
+      }
+    }
+  });
+
+  it("plays quicker where a flow asks: the first visit in about 15 seconds, a new week's days in 6 or less", () => {
+    const seconds = (frames: Array<{ ms: number }>) => frames.reduce((t, fr) => t + fr.ms, 0) / 1000;
+    const visit = built().find((f) => f.id === "onboarding-first-visit")!;
+    expect(seconds(framesOf(visit))).toBeGreaterThan(14);
+    expect(seconds(framesOf(visit))).toBeLessThan(16);
+    const week = built().find((f) => f.id === "today-new-week")!;
+    expect(seconds(week.steps[2].frames)).toBeLessThanOrEqual(6);
+    // The rest of the new week keeps the steady rhythm.
+    for (const i of [0, 1, 3]) expect(week.steps[i].frames.every((fr) => fr.pace === undefined)).toBe(true);
+    // A quicker tap can still be followed, and the finger glides and presses within it.
+    for (const f of built()) {
+      for (const fr of framesOf(f).filter((x) => x.view.tap)) {
+        expect(fr.ms).toBeGreaterThanOrEqual(TAP_MIN);
+        const { move, press } = tapTimes(fr.ms);
+        expect(move + press).toBeCloseTo(Math.min(fr.ms, TAP_TIME));
       }
     }
   });

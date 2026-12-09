@@ -14,6 +14,9 @@ import { NEW_USER } from "./today";
 /** What the user writes under "Anything we should know?" in the second flow. */
 export const CONDITION = "High blood pressure";
 
+/** The pace of the first visit: about 15 seconds in all (Jarvis, 2026-12-09; demo/rhythm.ts). */
+export const FIRST_VISIT_PACE = 0.48;
+
 /** The pages of onboarding as a flow fills them in: each image shows a page with everything filled in up to then. */
 function pages() {
   let filled: OnboardingView = { step: "welcome" };
@@ -34,7 +37,7 @@ const firstVisit: FlowScript = {
   user: "fresh",
   day: 3,
   film: (start) => {
-    const r = new Reel(start, "onboarding");
+    const r = new Reel(start, "onboarding").at(FIRST_VISIT_PACE);
     const on = pages();
     r.step("The welcome page", {}, on("welcome")).tap("Get started");
     r.step("Enter a name", {}, on("name"));

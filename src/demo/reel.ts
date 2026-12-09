@@ -19,7 +19,7 @@ import { initialState, personaProfile, reducer, type Action } from "../state/sto
 import type { Energy, Place } from "../lib/suggest";
 import type { AppState, Screen, TodayState } from "../state/types";
 import type { DemoPage, FlowGroup } from "./pages";
-import { arrivalsTime, RHYTHM, STEP_MS as STEP, TAP_TIME, typingTime, type Arrival } from "./rhythm";
+import { arrivalsTime, paced, RHYTHM, STEP_MS as STEP, TAP_TIME, typingTime, type Arrival } from "./rhythm";
 import type { DemoFlow, DemoFrame, DemoOption, DemoStep, DemoView } from "./types";
 
 /**
@@ -126,6 +126,8 @@ export class Reel {
   private frames: DemoFrame[] | null = null;
   /** The messages already on screen, so an image knows which ones come in it */
   private seen: Seen = { today: null, chat: null };
+  /** The share of the usual time the next images take (demo/rhythm.ts, paced): 1 is the steady rhythm */
+  private pace = 1;
 
   constructor(public state: AppState, private screen: Screen) {}
 
@@ -136,6 +138,12 @@ export class Reel {
       if (this.state.toast) this.state = reducer(this.state, { type: "toast", text: null });
       this.state = reducer(this.state, action);
     }
+    return this;
+  }
+
+  /** The images from here on play at this pace: 0.5 is twice as fast, 1 the steady rhythm again. */
+  at(pace: number): this {
+    this.pace = pace;
     return this;
   }
 
@@ -188,8 +196,11 @@ export class Reel {
     const arrive = was ? [] : this.arriving();
     const fills = !!(view.progress?.drawVo2 || view.progress?.reveal);
     const flashes = !!focus && focus !== "top" && !focus.startsWith("text:");
-    const time = ms ?? (view.mark && !view.tap ? RHYTHM.mark : fills ? RHYTHM.fill : Math.max(flashes ? RHYTHM.flash : STEP_MS, arrivalsTime(arrive)));
-    this.frames.push({ screen: this.screen, state: pin(was ?? this.state), view: { ...(focus ? { focus } : {}), ...rest, ...(arrive.length ? { arrive } : {}) }, ms: time });
+    const usual = ms ?? (view.mark && !view.tap ? RHYTHM.mark : fills ? RHYTHM.fill : Math.max(flashes ? RHYTHM.flash : STEP_MS, arrivalsTime(arrive)));
+    // A question typed into Chat keeps its own time: the letters are typed to the steady rhythm.
+    const pace = view.point ? 1 : this.pace;
+    const time = paced(usual, pace, !!view.tap);
+    this.frames.push({ screen: this.screen, state: pin(was ?? this.state), view: { ...(focus ? { focus } : {}), ...rest, ...(arrive.length ? { arrive } : {}) }, ms: time, ...(pace === 1 ? {} : { pace }) });
     return this;
   }
 
@@ -206,12 +217,13 @@ export class Reel {
   }
 
   /**
-   * A question typed into Chat's message box: the finger presses the box, then the question is
-   * typed letter by letter, with a moment after the last one.
+   * A question typed into Chat's message box, or an answer into Today's "Other" box: the finger
+   * presses the box, then the text is typed letter by letter, with a moment after the last one.
    */
-  type(question: string): this {
+  type(question: string, where: "chat" | "today" = "chat"): this {
     const { tap: _tap, ...before } = this.frames?.at(-1)?.view ?? {};
-    return this.shot({ ms: TAP_TIME + typingTime(question) + RHYTHM.typed }, { ...before, point: "#chat-input", chat: { input: question } });
+    const box = where === "chat" ? { point: "#chat-input", chat: { input: question } } : { point: ".other-input input", today: { input: question } };
+    return this.shot({ ms: TAP_TIME + typingTime(question) + RHYTHM.typed }, { ...before, ...box });
   }
 
   /**
@@ -223,7 +235,7 @@ export class Reel {
     if (!step) throw new Error("Options belong to a step: call step() first.");
     step.options = list.map(({ label, main, film }): DemoOption => {
       if (main || !film) return { label, main: true, frames: [] };
-      const side = new Reel(this.state, this.screen);
+      const side = new Reel(this.state, this.screen).at(this.pace);
       side.frames = [];
       side.seen = { today: this.seen.today && new Set(this.seen.today), chat: this.seen.chat && new Set(this.seen.chat) };
       film(side);

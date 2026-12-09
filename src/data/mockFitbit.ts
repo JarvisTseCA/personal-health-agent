@@ -39,7 +39,7 @@ export interface DemoDecline {
 export interface DemoPersona {
   id: string;
   name: string;
-  /** The kind of user, in a few words. Scenario says it after the name: "Maya – Time-starved starter". */
+  /** The kind of user, in a few words. Persona says it after the name: "Maya – Time-starved starter". */
   type: string;
   blurb: string;
   goal: number;

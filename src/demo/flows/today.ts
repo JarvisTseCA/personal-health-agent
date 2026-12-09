@@ -40,6 +40,24 @@ function walkTheWeek(r: Reel, changes: Partial<Record<number, DaySlot>>, ms: num
   return r.act({ type: "setupPlanDone", label: SETUP_PLAN_DONE });
 }
 
+/**
+ * The week's plan set again, quickly: straight to each day the user changes, tapped in its own row,
+ * which stays marked `ms` after the tap. Then "Looks good".
+ */
+function changeTheDays(r: Reel, changes: Partial<Record<number, DaySlot>>, ms: number): Reel {
+  for (const [day, slot] of Object.entries(changes).map(([d, s]) => [Number(d), s] as const)) {
+    if (!slot) continue;
+    r.tap(SLOT_LABEL[slot], { mark: dayRow(day), within: dayRow(day) });
+    r.act({ type: "setSlot", day, slot });
+    r.shot({ ms }, { mark: dayRow(day) });
+  }
+  r.tap(SETUP_PLAN_DONE);
+  return r.act({ type: "setupPlanDone", label: SETUP_PLAN_DONE });
+}
+
+/** The pace of a new week's days: the step in under 6 seconds (Jarvis, 2026-12-09; demo/rhythm.ts). */
+export const NEW_WEEK_DAYS_PACE = 0.55;
+
 const firstDay: FlowScript = {
   id: "today-first-day",
   page: "today",
@@ -184,9 +202,61 @@ const newWeek: FlowScript = {
     r.step("Last week's recap", { focus: "text:Last week" });
     r.step("Keep this week's goal?").tap(keep);
     r.act({ type: "setupGoal", label: keep, to });
-    // Day by day as on the first day, a little quicker (Kate, 2026-12-08); Sam takes Friday off.
-    walkTheWeek(r.step("Set each day's time again"), { 5: "off" }, RHYTHM.markAgain);
-    r.step("Today's check-in begins");
+    // Straight to the day that changes, and quicker, so the step is 6 seconds or less (Jarvis,
+    // 2026-12-09; it went through every day before, as on the first day). Sam takes Friday off.
+    r.at(NEW_WEEK_DAYS_PACE);
+    changeTheDays(r.step("Set each day's time again"), { 5: "off" }, RHYTHM.markAgain);
+    r.at(1).step("Today's check-in begins");
+    return r;
+  },
+};
+
+/**
+ * The whole loop in one go, under 25 seconds, with every button tapped (Jarvis, 2026-12-09): a new week begins (last week's
+ * recap, the goal kept, Friday off), today's check-in and its suggestion, then the workout synced
+ * from Fitbit. Each part as in its own flow, at a quicker pace and with fewer stops.
+ */
+/** What the user types in the full sequence to turn down the first pick: a no, and why. */
+export const TOO_TIRED = "Not today, I'm too tired";
+
+export const FULL_SEQUENCE_PACE = 0.28;
+
+const fullSequence: FlowScript = {
+  id: "today-full-sequence",
+  page: "today",
+  group: "full",
+  title: "A new week, check-in and Fitbit sync",
+  user: "sam",
+  day: 0,
+  film: (start) => {
+    const first = opened(start);
+    const r = new Reel(first, "today").at(FULL_SEQUENCE_PACE);
+    r.act({ type: "weekRecap", dayKey: first.today.dayKey, text: recapText(first) ?? "" });
+    const [keep, to] = setupGoalOptions(r.state)[0];
+    // A new week: the recap and the goal, kept.
+    r.step("A new week: last week's recap", { focus: "text:Last week" }).tap(keep);
+    r.act({ type: "setupGoal", label: keep, to });
+    // Friday off, then "Looks good" at once: the row shows Off as the finger moves on.
+    r.step("Friday off this week").tap(SLOT_LABEL.off, { mark: dayRow(5), within: dayRow(5) });
+    r.act({ type: "setSlot", day: 5, slot: "off" }).tap(SETUP_PLAN_DONE);
+    // Today's check-in and its suggestion: every button tapped, as in "Check-in and suggestion".
+    r.act({ type: "setupPlanDone", label: SETUP_PLAN_DONE });
+    r.step("Today's check-in").tap(keepTimeLabel(r.state));
+    r.act(tapped.keepTime());
+    r.shot().tap(PLACE_LABEL.outside);
+    r.act(tapped.place("outside"));
+    r.shot().tap(ENERGY_LABEL.normal);
+    r.act(tapped.energy("normal"));
+    // The first pick is too much today: the user types why, and takes the easier one that comes next.
+    r.step("A suggestion: too tired for it").type(TOO_TIRED, "today").tap("Send");
+    r.act({ type: "freeText", text: TOO_TIRED });
+    r.step("An easier one, accepted").tap("Let's start");
+    r.act(tapped.start(r.state));
+    // The workout, synced from Fitbit.
+    r.shot().tap("Sync Fitbit (demo)");
+    r.act({ type: "sync" });
+    r.step("Fitbit syncs: the workout is logged", { focus: "text:Fitbit synced" });
+    r.step("This week's numbers update", { focus: "top" });
     return r;
   },
 };
@@ -206,4 +276,4 @@ const dayOff: FlowScript = {
   },
 };
 
-export const TODAY_FLOWS: FlowScript[] = [firstDay, checkIn, syncPlanned, syncUnplanned, calendar, newWeek, dayOff];
+export const TODAY_FLOWS: FlowScript[] = [fullSequence, firstDay, checkIn, syncPlanned, syncUnplanned, calendar, newWeek, dayOff];

@@ -10,7 +10,7 @@
  */
 import { useLayoutEffect, useRef } from "react";
 import { reducedMotion } from "../components/Motion";
-import { RHYTHM } from "./rhythm";
+import { RHYTHM, tapTimes } from "./rhythm";
 
 /** The hand drawn at this size; the fingertip is this far from its top left corner. */
 const SIZE = 44;
@@ -29,10 +29,12 @@ const ease = (p: number) => 1 - Math.pow(1 - p, 3);
  * `target` finds what this image taps, inside `layer`; null when it taps nothing. `pressed` is
  * called at the moment of the press, and returns how to undo what it did.
  */
-export function DemoFinger({ layer, target, frameKey, pressed }: {
+export function DemoFinger({ layer, target, frameKey, ms, pressed }: {
   layer: React.RefObject<HTMLDivElement | null>;
   target: () => HTMLElement | null;
   frameKey: unknown;
+  /** How long the image takes: in a quicker flow the glide and press are quicker too (demo/rhythm.ts) */
+  ms: number;
   pressed: (el: HTMLElement) => () => void;
 }) {
   const hand = useRef<HTMLDivElement>(null);
@@ -63,23 +65,24 @@ export function DemoFinger({ layer, target, frameKey, pressed }: {
       at.current = p;
     };
 
+    const { move, press: pressTime } = tapTimes(ms);
     let frame = 0;
     let undo: (() => void) | undefined;
     const timers: ReturnType<typeof setTimeout>[] = [];
     const press = () => {
       undo = pressed(el);
       // A box to type in: once pressed, the finger steps aside so the letters can be read.
-      if (el.matches("input, textarea")) timers.push(setTimeout(() => { finger.style.opacity = "0"; }, RHYTHM.press));
+      if (el.matches("input, textarea")) timers.push(setTimeout(() => { finger.style.opacity = "0"; }, pressTime));
       if (reducedMotion()) return;
       // The drawing gives, not the box that carries it across the phone: scaling that box would scale
       // its way across too, and the finger would jump toward the phone's top left corner.
-      drawing.current?.animate([{ transform: "scale(1)" }, { transform: "scale(.86)" }, { transform: "scale(1)" }], { duration: RHYTHM.press, easing: "ease-out" });
+      drawing.current?.animate([{ transform: "scale(1)" }, { transform: "scale(.86)" }, { transform: "scale(1)" }], { duration: pressTime, easing: "ease-out" });
       const dot = ripple.current;
       const p = at.current;
       if (dot && p) {
         dot.style.left = `${p.x}px`;
         dot.style.top = `${p.y}px`;
-        dot.animate([{ transform: "translate(-50%, -50%) scale(.2)", opacity: 0.55 }, { transform: "translate(-50%, -50%) scale(2.4)", opacity: 0 }], { duration: 550, easing: "ease-out" });
+        dot.animate([{ transform: "translate(-50%, -50%) scale(.2)", opacity: 0.55 }, { transform: "translate(-50%, -50%) scale(2.4)", opacity: 0 }], { duration: 550 * (pressTime / RHYTHM.press), easing: "ease-out" });
       }
     };
 
@@ -95,14 +98,14 @@ export function DemoFinger({ layer, target, frameKey, pressed }: {
     const from = at.current ?? { x: box.width * 0.72, y: box.height + 30 };
     const t0 = performance.now();
     const glide = (now: number) => {
-      const p = Math.min(1, (now - t0) / RHYTHM.move);
+      const p = Math.min(1, (now - t0) / move);
       const to = aim();
       const k = ease(p);
       place({ x: from.x + (to.x - from.x) * k, y: from.y + (to.y - from.y) * k });
       if (p < 1) frame = requestAnimationFrame(glide);
     };
     frame = requestAnimationFrame(glide);
-    timers.push(setTimeout(press, RHYTHM.move));
+    timers.push(setTimeout(press, move));
     return () => {
       cancelAnimationFrame(frame);
       timers.forEach(clearTimeout);

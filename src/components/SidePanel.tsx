@@ -24,10 +24,11 @@ import { GROUP_LABEL, inGroups, PAGE_INTRO, PAGE_NAME, type DemoPage, type FlowG
 import type { Player } from "../demo/player";
 import type { FlowScript } from "../demo/reel";
 import type { DemoFlow } from "../demo/types";
-import { ArrowBackUpIcon, ChartLineIcon, EyeIcon, FlagIcon, HandFingerIcon, MessageCircleIcon, PauseIcon, PlayIcon, SettingsIcon, SyncIcon, TodayIcon } from "./Icons";
+import { ArrowBackUpIcon, ChartLineIcon, EyeIcon, FlagIcon, HandFingerIcon, MessageCircleIcon, PauseIcon, PlayIcon, RouteIcon, SettingsIcon, SyncIcon, TodayIcon } from "./Icons";
 
 /** The small line icon before each group's title. */
 const GROUP_ICON: Record<FlowGroup, ComponentType<{ className?: string }>> = {
+  full: RouteIcon,
   start: FlagIcon,
   checkin: TodayIcon,
   sync: SyncIcon,

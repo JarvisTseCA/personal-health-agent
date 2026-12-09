@@ -25,7 +25,7 @@ export const USER_ID: string = import.meta.env.DEV ? "demo" : browserId();
 export const userQuery = (prefix: "?" | "&" = "?") => `${prefix}user_id=${encodeURIComponent(USER_ID)}`;
 
 /**
- * Each demo user (Demo controls, "Scenario") is a user of their own in Memory, with their own
+ * Each demo user (Demo controls, "Persona") is a user of their own in Memory, with their own
  * workouts, settings and Chat conversation: "demo.maya", "demo.alex". Memory is read and written
  * under the id of the one on screen; the Fitbit sign-in stays with the browser (USER_ID).
  */

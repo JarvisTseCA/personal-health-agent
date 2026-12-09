@@ -12,6 +12,14 @@ import { drawIn as drawChartIn, onTheWay, useCountIn } from "./Motion";
  * value come in as it reaches them, and the number follows it from the first month to this one,
  * the way a chart in Chat draws in when it arrives. Each time it turns on, it draws again.
  */
+/** The card's label: whose number it is, and where it comes from (Jarvis, 2026-12-09). */
+export const VO2_LABEL = "Your VO2 max";
+export const VO2_SOURCE = "(estimated with Fitbit data)";
+
+function Vo2Kicker() {
+  return <p className="vo2-kicker">{VO2_LABEL} <span className="vo2-source">{VO2_SOURCE}</span></p>;
+}
+
 export function Vo2Card({ vo2, live = false, drawIn = false }: { vo2: Vo2 | null; live?: boolean; drawIn?: boolean }) {
   const chart = useRef<SVGSVGElement>(null);
   useLayoutEffect(() => {
@@ -21,7 +29,7 @@ export function Vo2Card({ vo2, live = false, drawIn = false }: { vo2: Vo2 | null
   if (!vo2) {
     return (
       <section className="vo2-card" aria-label="VO2 max">
-        <p className="vo2-kicker">Your VO2 max</p>
+        <Vo2Kicker />
         <p className="small" style={{ marginTop: 6 }}>No estimate yet. Fitbit estimates VO2 max from outdoor runs with GPS on, and it can take a few runs.</p>
         <p className="xs muted" style={{ marginTop: 6 }}>Your weekly MET-hours are still the training that raises it.</p>
       </section>
@@ -50,7 +58,7 @@ export function Vo2Card({ vo2, live = false, drawIn = false }: { vo2: Vo2 | null
 
   return (
     <section className="vo2-card" aria-label="VO2 max">
-      <p className="vo2-kicker">Your VO2 max</p>
+      <Vo2Kicker />
       <div className="vo2-head">
         <p className="vo2-value"><span className="num">{onTheWay(latest, vo2.latest)}</span><span className="vo2-unit">mL/kg/min</span></p>
         <p className={`vo2-trend${change > 0 ? " up" : ""}`}>{trend}</p>

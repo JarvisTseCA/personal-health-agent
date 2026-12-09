@@ -38,7 +38,7 @@ export const RHYTHM = {
    * stays marked about a second (Kate, 2026-12-07)
    */
   mark: 1500,
-  /** The same, when a week is set again at its start: a little quicker, a second a day (Kate, 2026-12-08) */
+  /** A day of the week kept marked when a week is set again at its start (Kate, 2026-12-08); that step also plays quicker (flows/today.ts) */
   markAgain: 1000,
   /**
    * A part of the page filling in, in a flow that only shows (the VO2 max line drawing, a month's
@@ -54,6 +54,28 @@ export const RHYTHM = {
 
 /** A tap: the finger's glide and its press. */
 export const TAP_TIME = RHYTHM.move + RHYTHM.press;
+
+/**
+ * A flow, or part of one, can play quicker than the steady rhythm (Jarvis, 2026-12-09: the first
+ * visit in about 15 seconds, a new week's days in 6 or less). Its pace is the share of the usual
+ * time each image takes: 0.5 is twice as fast. Messages, the finger and everything else in an
+ * image play faster in the same proportions; a tap never takes less than TAP_MIN, so the finger
+ * can still be followed.
+ */
+export const TAP_MIN = 750;
+
+/** How long an image that takes `ms` at the steady rhythm takes at `pace`. */
+export function paced(ms: number, pace: number, tap = false): number {
+  if (pace === 1) return ms;
+  const t = Math.round(ms * pace);
+  return tap ? Math.max(TAP_MIN, Math.min(ms, t)) : t;
+}
+
+/** The finger's glide and press in a tap that takes `ms`: as usual, or quicker in the same proportions. */
+export function tapTimes(ms: number): { move: number; press: number } {
+  const k = Math.min(1, ms / TAP_TIME);
+  return { move: RHYTHM.move * k, press: RHYTHM.press * k };
+}
 
 /** Who a message that arrives is from: only the app types before it speaks. */
 export type Arrival = { id: string; role: "agent" | "user" };

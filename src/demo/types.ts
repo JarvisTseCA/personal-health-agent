@@ -89,6 +89,8 @@ export interface DemoFrame {
   view: DemoView;
   /** How long it stays while the flow plays, in ms */
   ms: number;
+  /** The pace it was made at, when quicker than the steady rhythm (demo/rhythm.ts, paced) */
+  pace?: number;
 }
 
 /** One of the answers a step with a choice can take. */

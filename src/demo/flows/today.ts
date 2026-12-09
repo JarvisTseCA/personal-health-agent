@@ -40,6 +40,24 @@ function walkTheWeek(r: Reel, changes: Partial<Record<number, DaySlot>>, ms: num
   return r.act({ type: "setupPlanDone", label: SETUP_PLAN_DONE });
 }
 
+/**
+ * The week's plan set again, quickly: straight to each day the user changes, tapped in its own row,
+ * which stays marked `ms` after the tap. Then "Looks good".
+ */
+function changeTheDays(r: Reel, changes: Partial<Record<number, DaySlot>>, ms: number): Reel {
+  for (const [day, slot] of Object.entries(changes).map(([d, s]) => [Number(d), s] as const)) {
+    if (!slot) continue;
+    r.tap(SLOT_LABEL[slot], { mark: dayRow(day), within: dayRow(day) });
+    r.act({ type: "setSlot", day, slot });
+    r.shot({ ms }, { mark: dayRow(day) });
+  }
+  r.tap(SETUP_PLAN_DONE);
+  return r.act({ type: "setupPlanDone", label: SETUP_PLAN_DONE });
+}
+
+/** The pace of a new week's days: the step in under 6 seconds (Jarvis, 2026-12-09; demo/rhythm.ts). */
+export const NEW_WEEK_DAYS_PACE = 0.55;
+
 const firstDay: FlowScript = {
   id: "today-first-day",
   page: "today",
@@ -184,9 +202,11 @@ const newWeek: FlowScript = {
     r.step("Last week's recap", { focus: "text:Last week" });
     r.step("Keep this week's goal?").tap(keep);
     r.act({ type: "setupGoal", label: keep, to });
-    // Day by day as on the first day, a little quicker (Kate, 2026-12-08); Sam takes Friday off.
-    walkTheWeek(r.step("Set each day's time again"), { 5: "off" }, RHYTHM.markAgain);
-    r.step("Today's check-in begins");
+    // Straight to the day that changes, and quicker, so the step is 6 seconds or less (Jarvis,
+    // 2026-12-09; it went through every day before, as on the first day). Sam takes Friday off.
+    r.at(NEW_WEEK_DAYS_PACE);
+    changeTheDays(r.step("Set each day's time again"), { 5: "off" }, RHYTHM.markAgain);
+    r.at(1).step("Today's check-in begins");
     return r;
   },
 };

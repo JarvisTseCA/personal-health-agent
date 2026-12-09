@@ -6,7 +6,8 @@ import { getVariant } from "../../lib/activities";
 import { fmt, intensityOf } from "../../lib/met";
 import { buildAgentContext } from "../../services/context";
 import { flowsFor } from "../flows";
-import { RHYTHM } from "../rhythm";
+import { paced, RHYTHM } from "../rhythm";
+import { NEW_WEEK_DAYS_PACE } from "./today";
 import { buttons, flow as build, phone, said } from "../testkit";
 import type { DemoFlow } from "../types";
 
@@ -177,26 +178,22 @@ describe("Today's demo flows", () => {
     expect(first(id, 3).state.today.step).toBe("time-confirm");
   });
 
-  it("a new week goes through the days one at a time too, a second each, taps Friday's Off, then Looks good", () => {
-    const [question, ...rest] = flow("today-new-week").steps[2].frames;
+  it("a new week goes straight to Friday, taps its Off, then Looks good, all in 6 seconds or less", () => {
+    const frames = flow("today-new-week").steps[2].frames;
+    const [question, ...rest] = frames;
     expect(question.view.mark).toBeUndefined();
+    expect(question.view.arrive?.length).toBeGreaterThan(0);
     const row = (day: string) => `.plan-grid [data-day="${day}"]`;
     expect(rest.map((f) => [f.view.mark, f.view.tap, f.view.within])).toEqual([
-      [row("Sunday"), undefined, undefined],
-      [row("Monday"), undefined, undefined],
-      [row("Tuesday"), undefined, undefined],
-      [row("Wednesday"), undefined, undefined],
-      [row("Thursday"), undefined, undefined],
-      [row("Friday"), undefined, undefined],
       [row("Friday"), "Off", row("Friday")],
       [row("Friday"), undefined, undefined],
-      [row("Saturday"), undefined, undefined],
       [undefined, "Looks good", undefined],
     ]);
-    expect(rest.filter((f) => f.view.mark && !f.view.tap).every((f) => f.ms === RHYTHM.markAgain)).toBe(true);
-    expect(RHYTHM.markAgain).toBeLessThan(RHYTHM.mark);
-    expect(rest[5].state.plan[5]).toBe("45");
-    expect(rest[7].state.plan[5]).toBe("off");
+    expect(frames.every((f) => f.pace === NEW_WEEK_DAYS_PACE)).toBe(true);
+    expect(rest[1].ms).toBe(paced(RHYTHM.markAgain, NEW_WEEK_DAYS_PACE));
+    expect(rest[0].state.plan[5]).toBe("45");
+    expect(rest[1].state.plan[5]).toBe("off");
+    expect(frames.reduce((t, f) => t + f.ms, 0)).toBeLessThanOrEqual(6000);
   });
 
   it("a day off: the plan says so, and Today asks nothing and suggests nothing", () => {

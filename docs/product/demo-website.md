@@ -179,9 +179,9 @@ works*.
   Google sends it, as the backend passes it on, and as the row Memory stores.
 - **One user's Memory.** On the card of *Save user data*, *See the data →* puts an example user's
   Memory in the diagram's place: its seven groups, as the backend reads them.
-- **The way back.** *VO₂ Max Pal* in the diagram, or the browser's Back button, leads back to the
-  demo, which is as it was left: opening and closing the page changes nothing about the user and
-  writes nothing to Memory.
+- **The way back.** *VO₂ Max Pal* in the diagram with the *← Back to the demo* button under it, or
+  the browser's Back button, leads back to the demo, which is as it was left: opening and closing
+  the page changes nothing about the user and writes nothing to Memory.
 
 In a narrow window the page is one column. On phones and tablets a *← Back to the demo* button is
 above its title, and on a phone the diagram is shown large and moved sideways on its sheet.

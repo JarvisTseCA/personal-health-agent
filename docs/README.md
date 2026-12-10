@@ -3,6 +3,9 @@
 New here? Start with [Getting started](getting-started.md): run the app, go through a new user's
 first day, then start the backend and watch what changes.
 
+Testing the app by hand? [Testing instructions](testing-instructions.md) has example inputs for each
+feature, with what you should see. Most of it works on the live demo.
+
 The rest is in three folders, by what you want to know.
 
 ## What the app does: `product/`

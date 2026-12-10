@@ -1,5 +1,9 @@
 # Test the app
 
+This guide is for working on the code: the automated tests, the rules to check on a pick, and the
+walkthrough script. For example inputs to try the app by hand, see
+[Testing instructions](../testing-instructions.md).
+
 ## Automated tests
 
 ```bash

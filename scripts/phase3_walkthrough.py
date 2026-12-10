@@ -6,7 +6,7 @@ For every pick it checks: it came from the table, the verifier passes, nothing f
 category, nothing outdoor-only indoors, nothing vigorous with a health flag, up to four backups,
 and that the next pick follows each decline. It also times how long each pick took.
 
-Works with Jev mocked (no TYPESAFE_API_KEY) or live. Steps: docs/testing-and-hosting.md.
+Works with Jev mocked (no TYPESAFE_API_KEY) or live. Steps: docs/guides/testing.md.
 
     pip install playwright && python -m playwright install chromium
     python scripts/phase3_walkthrough.py [--url http://localhost:4173/] [--out walkthrough.json]

@@ -1,5 +1,5 @@
 # Render Blueprint for the backend (https://render.com/docs/blueprint-spec).
-# How to use it, step by step: docs/testing-and-hosting.md ("Host the backend").
+# How to use it, step by step: docs/guides/hosting.md.
 #
 # The whole repo is deployed because the backend reads activity_tables/ at startup.
 # Values marked `sync: false` are secrets: Render asks for them once, in its dashboard.

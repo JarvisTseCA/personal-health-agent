@@ -2,7 +2,7 @@
 # without installing anything: https://jarvistseca.github.io/personal-health-agent/
 # Pages is enabled with Source = "GitHub Actions" in Settings → Pages.
 # You can also run it by hand from the Actions tab ("Deploy demo" → Run workflow).
-# Hosting the backend and pointing the demo at it: docs/testing-and-hosting.md.
+# Hosting the backend and pointing the demo at it: docs/guides/hosting.md.
 name: Deploy demo
 
 on:

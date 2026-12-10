@@ -59,7 +59,7 @@ export const PAGE_BUTTON: Record<DemoPage, string> = {
   settings: "Settings",
 };
 
-/** What the left side calls each page, at its top: the tab's own name, and "First steps" for onboarding (as README calls it). */
+/** What the left side calls each page, at its top: the tab's own name, and "First steps" for onboarding (as the docs call it). */
 export const PAGE_NAME: Record<DemoPage, string> = {
   onboarding: "First steps",
   today: "Today",

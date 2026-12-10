@@ -4,7 +4,7 @@
  * keeps the tokens; the browser never sees them.
  *
  * Without the backend, or without a client id in backend/.env, the app keeps
- * its simulated Fitbit. Setup: docs/architecture.md ("Real Fitbit data").
+ * its simulated Fitbit. Setup: docs/guides/run-locally.md ("A real Fitbit").
  */
 import type { FitbitData } from "../lib/fitbit";
 import { BASE } from "./backend";

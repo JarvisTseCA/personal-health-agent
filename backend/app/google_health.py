@@ -6,7 +6,7 @@ Talks to the Google Health API, which replaced the Fitbit Web API on Nov 2, 2026
     check_linked   → users.getIdentity, which fails when no Fitbit account is linked
     fetch_data     → exercise and vo2-max data points since a date, every page
 
-Setup is in docs/architecture.md ("Real Fitbit data"). The client id and secret
+Setup is in docs/guides/run-locally.md ("A real Fitbit"). The client id and secret
 live in backend/.env, never in the frontend. In the console's Testing mode,
 refresh tokens last 7 days, so expect to reconnect about once a week.
 API reference: https://developers.google.com/health/reference/rest

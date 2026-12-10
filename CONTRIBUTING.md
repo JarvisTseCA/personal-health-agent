@@ -9,6 +9,9 @@ npm install
 npm run dev
 ```
 
+The backend, its keys and a real Fitbit: [docs/guides/run-locally.md](docs/guides/run-locally.md).
+New to the project? Start with [docs/getting-started.md](docs/getting-started.md).
+
 ## Workflow
 
 1. Pull the latest `main`: `git pull`
@@ -29,6 +32,9 @@ npm run dev
 | Change colors, type, spacing | Tokens at the top of `src/styles.css` |
 | Change a screen | `src/screens/` |
 | Change how suggestions are picked | `src/lib/suggest.ts`, then add a test in `src/lib/lib.test.ts` |
+
+These are the frontend's files. Where everything else is, the backend included:
+[docs/architecture/overview.md](docs/architecture/overview.md#code-map).
 
 ## Conventions
 

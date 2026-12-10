@@ -692,7 +692,7 @@ other's Fitbit.
 
 On a wide screen the left side of the website (`src/components/SidePanel.tsx`) follows the page the
 phone is on: the app's name, two or three sentences on that page (`src/demo/pages.ts`), and that
-page's demo flows. There are twenty-three flows (`src/demo/flows.ts`), listed in the README. They are
+page's demo flows. There are twenty-four flows (`src/demo/flows.ts`), listed in the README. They are
 frontend only and the same with or without the backend.
 
 **A flow is a film made ahead of time.** Each image of it is a whole state of the app plus which

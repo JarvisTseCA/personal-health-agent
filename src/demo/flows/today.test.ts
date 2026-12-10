@@ -7,7 +7,8 @@ import { getVariant } from "../../lib/activities";
 import { fmt, intensityOf } from "../../lib/met";
 import { buildAgentContext } from "../../services/context";
 import { flowsFor } from "../flows";
-import { RHYTHM } from "../rhythm";
+import { paced, RHYTHM } from "../rhythm";
+import { FULL_SEQUENCE_PACE, NEW_WEEK_DAYS_PACE, TOO_TIRED } from "./today";
 import { buttons, flow as build, phone, said } from "../testkit";
 import type { DemoFlow } from "../types";
 import { URGENT_REPLY, URGENT_TEXT } from "./today";
@@ -25,8 +26,9 @@ const first = (id: string, step: number) => flow(id).steps[step].frames[0];
 const last = (id: string, step: number) => flow(id).steps[step].frames.at(-1)!;
 
 describe("Today's demo flows", () => {
-  it("are these seven, in this order", () => {
+  it("are these eight, in this order", () => {
     expect(flowsFor("today").map((f) => f.title)).toEqual([
+      "A new week, check-in and Fitbit sync",
       "A new user's first day",
       "Check-in and suggestion",
       "Sync Fitbit after a workout",
@@ -185,6 +187,42 @@ describe("Today's demo flows", () => {
     expect(first(id, 3).state.today.current!.lead.durationMin).toBe(10);
   });
 
+  it("the full sequence: a new week, the check-in, a pick turned down as too tired, an easier one taken, then the workout synced, every button tapped, in under 25 seconds", () => {
+    const id = "today-full-sequence";
+    expect(flowsFor("today")[0].id).toBe(id);
+    expect(flowsFor("today")[0].group).toBe("full");
+    expect(labels(id)).toEqual([
+      "A new week: last week's recap", "Friday off this week", "Today's check-in", "A suggestion: too tired for it",
+      "An easier one, accepted", "Fitbit syncs: the workout is logged", "This week's numbers update",
+    ]);
+    const f = flow(id);
+    const frames = f.steps.flatMap((s) => s.frames);
+    expect(frames.map((x) => x.view.tap).filter(Boolean)).toEqual(["Keep 7.5", "Off", "Looks good", "Keep 30 min", "Outside", "Normal", "Send", "Let's start", "Sync Fitbit (demo)"]);
+    expect(said(first(id, 0))[0]).toMatch(/^Last week you did /);
+    expect(last(id, 1).state.plan[5]).toBe("off");
+    expect(said(first(id, 2))).toContain("Your week is set: 7.5 MET-hours over 6 days. Now, today.");
+    // The first pick, turned down: the finger presses Today's box, the reason is typed, then Send.
+    const [pick, typing, send] = f.steps[3].frames;
+    const firstPick = pick.state.today.current!.lead;
+    expect(typing.view).toMatchObject({ point: ".other-input input", today: { input: TOO_TIRED } });
+    expect(send.view).toMatchObject({ tap: "Send", today: { input: TOO_TIRED } });
+    expect(phone(typing)).toContain("other-input");
+    // The app hears a no, and why: "Let's take it easier", and an easier pick.
+    const easier = first(id, 4);
+    expect(said(easier).slice(-3)).toEqual([TOO_TIRED, "Let's take it easier.", "How about this instead?"]);
+    expect(easier.state.declines.at(-1)).toMatchObject({ familyId: firstPick.familyId, reason: "tired", note: TOO_TIRED });
+    const secondPick = easier.state.today.current!.lead;
+    expect(secondPick.met).toBeLessThan(firstPick.met);
+    // The easier one is the one started and synced.
+    expect(f.steps[4].frames.at(-1)!.state.today.accepted?.variantId).toBe(secondPick.variantId);
+    expect(said(first(id, 5))[said(first(id, 5)).length - 3]).toMatch(/^Fitbit synced: .*so I logged it\.$/);
+    expect(last(id, 6).state.sessions).toHaveLength(first(id, 0).state.sessions.length + 1);
+    expect(last(id, 6).state.sessions.at(-1)!.variantId).toBe(secondPick.variantId);
+    // Everything at the quicker pace, but the typing, which keeps its own letter-by-letter time.
+    expect(frames.filter((x) => !x.view.point).every((x) => x.pace === FULL_SEQUENCE_PACE)).toBe(true);
+    expect(frames.reduce((t, x) => t + x.ms, 0)).toBeLessThan(25_000);
+  });
+
   it("a new week: last week's recap, the goal kept, the days set again", () => {
     const id = "today-new-week";
     expect(labels(id)).toEqual(["Last week's recap", "Keep this week's goal?", "Set each day's time again", "Today's check-in begins"]);
@@ -201,26 +239,22 @@ describe("Today's demo flows", () => {
     expect(first(id, 3).state.today.step).toBe("time-confirm");
   });
 
-  it("a new week goes through the days one at a time too, a second each, taps Friday's Off, then Looks good", () => {
-    const [question, ...rest] = flow("today-new-week").steps[2].frames;
+  it("a new week goes straight to Friday, taps its Off, then Looks good, all in 6 seconds or less", () => {
+    const frames = flow("today-new-week").steps[2].frames;
+    const [question, ...rest] = frames;
     expect(question.view.mark).toBeUndefined();
+    expect(question.view.arrive?.length).toBeGreaterThan(0);
     const row = (day: string) => `.plan-grid [data-day="${day}"]`;
     expect(rest.map((f) => [f.view.mark, f.view.tap, f.view.within])).toEqual([
-      [row("Sunday"), undefined, undefined],
-      [row("Monday"), undefined, undefined],
-      [row("Tuesday"), undefined, undefined],
-      [row("Wednesday"), undefined, undefined],
-      [row("Thursday"), undefined, undefined],
-      [row("Friday"), undefined, undefined],
       [row("Friday"), "Off", row("Friday")],
       [row("Friday"), undefined, undefined],
-      [row("Saturday"), undefined, undefined],
       [undefined, "Looks good", undefined],
     ]);
-    expect(rest.filter((f) => f.view.mark && !f.view.tap).every((f) => f.ms === RHYTHM.markAgain)).toBe(true);
-    expect(RHYTHM.markAgain).toBeLessThan(RHYTHM.mark);
-    expect(rest[5].state.plan[5]).toBe("45");
-    expect(rest[7].state.plan[5]).toBe("off");
+    expect(frames.every((f) => f.pace === NEW_WEEK_DAYS_PACE)).toBe(true);
+    expect(rest[1].ms).toBe(paced(RHYTHM.markAgain, NEW_WEEK_DAYS_PACE));
+    expect(rest[0].state.plan[5]).toBe("45");
+    expect(rest[1].state.plan[5]).toBe("off");
+    expect(frames.reduce((t, f) => t + f.ms, 0)).toBeLessThanOrEqual(6000);
   });
 
   it("a day off: the plan says so, and Today asks nothing and suggests nothing", () => {

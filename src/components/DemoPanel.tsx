@@ -19,9 +19,9 @@ export const SEE_BACKEND = "See the backend →";
 /** Shown for the moment the page is still asking the backend. */
 const CHECKING = "Checking…";
 
-/** Scenario's choices in the order it lists them: Fresh start (a new user, the one a visitor starts as) first, then the demo users with a name. */
+/** Persona's choices in the order it lists them: Fresh start (a new user, the one a visitor starts as) first, then the demo users with a name. */
 export const SCENARIOS: DemoPersona[] = [...PERSONAS.filter((p) => p.id === "fresh"), ...PERSONAS.filter((p) => p.id !== "fresh")];
-/** A choice as Scenario words it: the name, then the kind of user. */
+/** A choice as Persona words it: the name, then the kind of user. */
 export const scenarioLabel = (p: Pick<DemoPersona, "name" | "type">) => `${p.name} – ${p.type}`;
 
 const FROM_TABLE = "The activity table (backend)";
@@ -96,7 +96,7 @@ export function DemoPanel({ go, away = false, seeBackend }: { go: (s: Screen) =>
     dispatch({ type: "completeOnboarding", profile: personaProfile(state), plan: state.plan });
     go("today");
   };
-  /** Fresh start once more: a new user, at onboarding's welcome page. Fresh start can't be picked in Scenario while it is the one picked. */
+  /** Fresh start once more: a new user, at onboarding's welcome page. Fresh start can't be picked in Persona while it is the one picked. */
   const backToOnboarding = () => {
     dispatch({ type: "loadPersona", personaId: "fresh" });
     go("onboarding");
@@ -112,7 +112,7 @@ export function DemoPanel({ go, away = false, seeBackend }: { go: (s: Screen) =>
       <section>
         <h3>Setup</h3>
         <div className="group">
-          <label htmlFor="persona">Scenario</label>
+          <label htmlFor="persona">Persona</label>
           <select id="persona" value={state.personaId} onChange={(e) => {
             dispatch({ type: "loadPersona", personaId: e.target.value });
             // Picked from onboarding: a demo user with a name skips it and lands on Today.

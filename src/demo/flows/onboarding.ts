@@ -11,6 +11,12 @@ import { Reel, type FlowScript } from "../reel";
 import type { DemoView, OnboardingView } from "../types";
 import { NEW_USER } from "./today";
 
+/**
+ * The pace of the first visit (Jarvis, 2026-12-09; demo/rhythm.ts): about 13 seconds in all, now that the
+ * disclaimer has taken the place of the health question's page (about 15 with that page).
+ */
+export const FIRST_VISIT_PACE = 0.48;
+
 /** The pages of onboarding as a flow fills them in: each image shows a page with everything filled in up to then. */
 function pages() {
   let filled: OnboardingView = { step: "welcome" };
@@ -31,7 +37,7 @@ const firstVisit: FlowScript = {
   user: "fresh",
   day: 3,
   film: (start) => {
-    const r = new Reel(start, "onboarding");
+    const r = new Reel(start, "onboarding").at(FIRST_VISIT_PACE);
     const on = pages();
     r.step("The welcome page", {}, on("welcome")).tap("Get started");
     r.step("Enter a name", {}, on("name"));

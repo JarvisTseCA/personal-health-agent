@@ -1,5 +1,5 @@
 /**
- * The demo users (Demo controls, "Scenario"): a visitor starts as "Fresh start" and goes through
+ * The demo users (Demo controls, "Persona"): a visitor starts as "Fresh start" and goes through
  * onboarding; every other demo user is past it, under their own name.
  */
 import { describe, expect, it } from "vitest";
@@ -24,7 +24,7 @@ describe("the demo user a visitor starts as", () => {
   });
 });
 
-describe("picking a demo user in Scenario", () => {
+describe("picking a demo user in Persona", () => {
   const named = PERSONAS.filter((p) => p.id !== "fresh");
 
   it.each(named.map((p) => [p.name, p.id]))("%s skips onboarding and is called by that name", (name, id) => {

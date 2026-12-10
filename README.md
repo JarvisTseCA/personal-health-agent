@@ -175,9 +175,9 @@ Code: `src/screens/TodayScreen.tsx`, `src/state/today.ts`, `src/lib/moves.ts`, `
 
 ### Progress
 
-One tab for how activity adds up. **Your VO2 max** stays on top: the latest estimate and a chart of the
+One tab for how activity adds up. **Your VO2 max (estimated with Fitbit data)** stays on top: the latest estimate and a chart of the
 monthly estimates, each month's value on its point. Under it a *Week | Month* switch shows one view at a time, and the tab opens on
-*Week*, at this week, every time. In both views ‹ and › step to an earlier or later week or month; there is
+*Month*, at the latest month, every time. In both views ‹ and › step to an earlier or later week or month; there is
 nothing later than now, and nothing earlier than the first week on record.
 
 - **This week:** a card with the week's total against the goal (*5.3 of 10 MET-hours*), the same colors as
@@ -186,15 +186,17 @@ nothing later than now, and nothing earlier than the first week on record.
   or 0, 5, 10, 30 or 45+ min and re-splits what's left. Then two reward cards: **this week's trophy**
   (earned, or how much is left) with the trophy count, and the **streak** with the best run so far. The line
   under the heading says where the goal came from (guideline, raised, or stepping stone). *Log a workout
-  Fitbit missed* adds one by hand, and the page ends with **How rewards work:** the streak and the trophy.
+  Fitbit missed* adds one by hand, and the page ends with how MET-hours are counted.
 - **Last week and earlier** (one step back with ‹): the week's total and bars, then the recap: total, the trophy if
   earned (a gold card), which days were active, a line of praise and the activity with the most time. Last
-  week also holds the goal offer: raise, lower or keep, or type your own goal.
+  week also holds the goal offer: raise, lower or keep, or type your own goal. Every week, this one and each
+  earlier one, ends with how MET-hours are counted.
 - **Month:** opens on the latest month. It shows the month's **trophies**, its **best streak**, and days with
   the app, then a calendar: a row per week, a **flame on each day the app was opened**, days in a row joined
   into one band so **past streaks** read at a glance, and a **trophy** at the end of each week that reached
   its goal (that row is gold). Days the app wasn't opened are plain dots. Before the first full week it says
-  "Nothing here yet. Check back after your first full week."
+  "Nothing here yet. Check back after your first full week." Either way the page ends with **How rewards work**
+  (the streak and the trophy) and then how MET-hours are counted, the same note as at the end of *Week*.
 
 Code: `src/screens/ProgressScreen.tsx`, `src/components/Rewards.tsx`, `src/components/Vo2Card.tsx`,
 `src/lib/periods.ts`, `src/lib/rewards.ts`
@@ -252,7 +254,7 @@ welcome page; and five from the team's persona sheet, who skip onboarding: *Maya
 *Alex* short windows, *Jordan* two long days → goal raised on Sunday, *Sam* rotating shifts, *Priya* trains
 regularly → goal raise). With the backend each demo user has a Memory of their own, so switching away and
 back finds a named user's chat and settings as they were; *Fresh start* starts over each time. The controls
-come in four blocks under small titles. *Setup* says which user and which day: *Scenario* lists
+come in four blocks under small titles. *Setup* says which user and which day: *Persona* lists
 *Fresh start – New user* first and then the five demo users, each with the kind of user after the name
 (*Maya – Time-starved starter*), and *Pretend today is* picks the day. *Shortcuts* are the buttons that jump
 somewhere: *Skip onboarding* (a new user straight to Today; after that *Back to onboarding* takes its place,
@@ -286,11 +288,12 @@ kept in the frontend, taken from one commit; it does not follow later changes to
 
 **The left side** (on desktop) follows the page the phone is on. Its heading is the page's name (First
 steps, Today, Progress, Chat or Settings), with two or three sentences on that page under it, and then the
-page's **demo flows**, twenty-three in all. Each flow is a light purple tile, two to a row, in groups,
+page's **demo flows**, twenty-four in all. Each flow is a light purple tile, two to a row, in groups,
 each under a title with a small line icon (there is no "Demo flows" title):
 
 - *First steps*, Getting started: A new user's first visit
-- *Today*, Check-in (before a workout): A new user's first day · Check-in and suggestion · The calendar
+- *Today*, Full sequence: A new week, check-in and Fitbit sync (the whole loop, every button tapped, the first
+  pick turned down as too tired and an easier one taken, in about 24 seconds). Check-in (before a workout): A new user's first day · Check-in and suggestion · The calendar
   block changed · A new week begins · A day off. Fitbit sync (after one): Sync Fitbit after a workout · An
   unplanned workout from Fitbit
 - *Progress*, Actions: How a workout shows up here · Log a workout Fitbit missed · Last week and next
@@ -309,9 +312,11 @@ every beat is followed by a pause of about 1.2 seconds. An orange finger glides 
 and presses it with an orange ripple (0.4 s); in Chat it presses the message box and the question is typed in
 letter by letter before it taps Send. A number that changes counts to its new value in a green ring once it is
 in view; a part of the page the flow points at flashes a light green background twice and fades, and the flow
-stays on it about three seconds; going through the week, each day is marked about a second and a half (a
-second when a new week is set again); Chat's
-charts and the VO2 max line draw in; a new page fades in. *Stop* holds the phone where it is and *Play* goes
+stays on it about three seconds; going through the week, each day is marked about a second and a half; Chat's
+charts and the VO2 max line draw in; a new page fades in. Two flows play quicker: *A new user's first visit*
+takes about 13 seconds, and in *A new week begins* the step that sets the days goes straight to Friday and takes
+under 6 seconds. Everything in them, messages and finger too, plays faster in the same proportions; a tap never
+takes less than 0.75 s (`src/demo/rhythm.ts`, `paced`). *Stop* holds the phone where it is and *Play* goes
 on from there; clicking a step shows that step. Some steps have more than one way on and list them under the
 step: the suggestion on Today (*Let's start*, *Remind me later*, *Give me another option*), "is this the
 workout?" after a Fitbit sync (*Yes*, *It was something else*, *Not exercise*) and "Save it?" in Chat (*Yes, save*, *Edit*
@@ -935,6 +940,12 @@ later decision changes an earlier one, the earlier row says so instead of being 
 | Dec 8, 2026 | Chat | **A long message wraps in the message box.** The box grows with what is typed, up to four lines, and scrolls after that; Enter sends and Shift+Enter starts a new line. In a demo the blinking cursor follows the letters onto the next line. | A demo question ran past the box's right edge, so its end couldn't be read. |
 | Dec 8, 2026 | Demo controls | **The demo controls only control; how a feature works is shown on the left.** Five buttons are gone: *First log-in: plan the week*, *Open Progress*, *Simulate a calendar edit*, *Simulate a Fitbit sync* and *Show the how-to video example*. *Start today's check-in over* is now *Restart check-in*. What is left sits in four blocks under small titles: *User and day*, *Start over*, *Suggestions from* and *Backend status*. *Back to onboarding* is new: it takes *Skip onboarding*'s place once *Fresh start* is past onboarding. *Suggestions from* is no longer a choice: it says where picks come from. *Jev prompt*, *Verifier checks* and *What the agent sees* are gone from the backend's block; a status box says what the backend is running on (Jev live or mock, who writes Chat's replies, Fitbit real or simulated). The small print (*Demo build. Fitbit data and VO2 max readings are simulated…*) moved from the bottom of the left side to under these blocks. | The left side's demo flows show the same things, and some of what the panel showed no longer matched the app. How the backend is shown will be redone as a whole. After *Skip onboarding* the only ways back were resetting the whole demo, or picking another demo user and then *Fresh start* again. |
 | Dec 8, 2026 | Demo controls, backend page | **A page about the backend, and the first two blocks of the demo controls renamed.** *See the backend →*, under the status box, opens *How the backend works* in the website's place: a diagram of the backend's parts, a card for each box with pseudocode in numbered steps, the real code of each step with its lines lit and a link to the same lines on GitHub, and one example walk followed from Fitbit's JSON to Memory's row. The real code is a copy taken from one commit and kept in the frontend (`npm run snapshot:backend` renews it), so the page needs no backend. In the demo controls the first block is now *Setup* (*Scenario*, *Pretend today is*) and the second *Shortcuts* (the onboarding button, *Restart check-in*, *Reset demo*); *Scenario* lists *Fresh start* first and says after each name what kind of user it is. | Someone watching the demo had nowhere to see what the backend looks like; the status box only says what it is running on. The page had to work on the hosted demo too, where there may be no backend to ask. In the demo controls, where the onboarding button sat, the two titles, and the order and names in *Scenario* were not clear enough. |
+| Dec 9, 2026 | Left side, demo | **Two flows play quicker.** *A new user's first visit* takes about 15 seconds instead of 29 (about 13 once the disclaimer took the place of the health question's page, the same day). In *A new week begins*, *Set each day's time again* goes straight to Friday's *Off* instead of through every day, and takes under 6 seconds instead of 17; its other steps keep the steady rhythm. A flow can now set a pace for its images (`Reel.at`), and the finger's glide and press shorten with a quicker tap, never under 0.75 s. | The two flows were too long to watch: onboarding is a row of simple pages, and a new week's days repeated what *A new user's first day* already shows. |
+| Dec 9, 2026 | Progress | **Progress opens on Month, and *How rewards work* moved there.** The tab opens on *Month* instead of *Week*. *How rewards work* is shown only under *Month*, after the calendar, also before the first full week. The MET-hours note (*MET-hours = MET value × minutes ÷ 60…*) ends both views, and in *Week* every week, not only this one. The VO2 max card's label reads *Your VO2 max (estimated with Fitbit data)*. The demo flows still show *Week*, since they are about the week on show. | The month's calendar of flames and trophies is where streaks and trophies show, so the rules belong next to it. The MET-hours note explains the numbers in both views. The VO2 max number is Fitbit's estimate, not a measurement. |
+| Dec 9, 2026 | Left side, demo | **Full sequence on Today.** One tile above *Check-in*, in no group, plays a whole loop for Sam on a Sunday: last week's recap and *Keep 7.5*, Friday *Off* and *Looks good*, *Keep 30 min*, *Outside*, *Normal*, *Let's start*, then *Sync Fitbit (demo)*, the workout logged and the week's numbers updated. Every button is tapped. It plays at 0.4 of the steady rhythm (`FULL_SEQUENCE_PACE`), about 23 seconds, under the 25-second limit. | One tile that shows the whole daily loop, a new week through a synced workout, for someone who has only a moment. |
+| Dec 9, 2026 | Left side, demo | ***Full sequence* is a group of its own.** It has a title with a route icon (Tabler `route`) above its tile, like *Check-in* and *Fitbit sync*, and comes first on Today. Its tile is now called *A new week, check-in and Fitbit sync*. (An icon inside the tile, tried the same day, was dropped.) | Every other section has its icon and name above its tiles; the tile names what the flow goes through. |
+| Dec 9, 2026 | Left side, demo | **In the full sequence the first pick is turned down.** The finger presses Today's *Other* box, *Not today, I'm too tired* is typed in letter by letter and sent; the coach answers *Let's take it easier* with a lighter pick (30 min of easy cycling, 4.3 MET, gives way to a walk, 3.8 MET), which is started and synced. The decline is saved with its reason. Demo flows can now type into Today's *Other* box as well as Chat's (`Reel.typeToday(text)`; at first `Reel.type(text, "today")`, which did the same and was dropped the same day). The flow plays at 0.28 of the steady rhythm to stay under 25 seconds (about 24). | To show that the coach listens: a no with a reason changes what it suggests next. *I'm too tired* alone doesn't read as a no, so the line starts with *Not today*. |
+| Dec 9, 2026 | Demo controls | ***Scenario* is now *Persona*.** The first choice under *Setup* picks which demo user the app shows. | Each choice is a person (Fresh start, Maya, Alex…), so *Persona* says what is picked. |
 | Dec 9, 2026 | Onboarding, demo flows | **A disclaimer in place of the health question.** The page after Fitbit shows *Before you start* and one fixed text. *Agree and continue* goes on to *Tell us what you love doing*; *Disagree and exit* shows a page that says the app can't be used without agreeing, with *Back to the disclaimer*. Onboarding no longer asks about or saves health conditions: a new user starts with *Health condition* off, and the switch stays in Preferences. The demo flow *What a health condition changes* is gone, and *A new user's first visit* shows the disclaimer page. | Onboarding no longer asks about conditions; the user reads a disclaimer and decides whether to go on. |
 | Dec 9, 2026 | Summary, Preferences, Chat | **The Summary page is removed**, with the tab, the *Open Summary* buttons and the shortcut in Preferences. Old `#summary` and `#clinician` links open Today, and `HIDDEN_SCREENS` holds only `showcase`. The numbers it drew are still worked out, but no page shows them. The fixed reply in Chat for a medical-advice question no longer says the user can show their Summary tab to their clinician. | The page had been hidden since Nov 21; nothing points to it now. |
 | Dec 9, 2026 | Demo controls | **A QR code of the live demo.** A small QR-code button at the right end of the *Demo controls* heading opens *Try the live demo*: a large QR code with the address under it. | So a room can scan it and open the hosted demo on their phones. |

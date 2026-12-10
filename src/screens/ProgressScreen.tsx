@@ -61,9 +61,13 @@ function useDemoPeriodEntry(period: string | null, switcher: RefObject<HTMLEleme
   }, [period, switcher]);
 }
 
+/** Progress opens on Month (Jarvis, 2026-12-09). */
+export const OPENS_ON: ProgressView = "month";
+
 export function ProgressScreen() {
-  const [own, setView] = useState<ProgressView>("week");
+  const [own, setView] = useState<ProgressView>(OPENS_ON);
   const demo = useProgressImage();
+  // The demo flows are about the week on show, so an image that names no view shows Week (demo/types.ts).
   const view = demo ? demo.view ?? "week" : own;
   const switcher = useRef<HTMLDivElement>(null);
   useDemoPeriodEntry(demo ? `${view}/${demo.back ?? 0}` : null, switcher);
@@ -152,6 +156,8 @@ function WeekView() {
       />
       {/* A new key per week, so a tapped day doesn't carry over to another week. */}
       {week ? <PastWeekView key={step} week={week} newest={step === 1} /> : <ThisWeek key="now" />}
+      {/* Every week ends with how MET-hours are counted, this one and each before it. */}
+      <MetNote />
     </div>
   );
 }
@@ -336,11 +342,7 @@ function ThisWeek() {
       )}
 
       <button className="btn btn-quiet btn-block" style={{ marginTop: 12 }} onClick={() => setLog(true)}><PlusIcon />Log a workout Fitbit missed</button>
-      <p className="xs muted" style={{ marginTop: 14 }}>
-        MET-hours = MET value × minutes ÷ 60, with MET values from the 2024 Adult Compendium of Physical Activities. 7.5 MET-hours equals 150 minutes at 3 MET or 75 minutes at 6 MET.
-      </p>
       {log && <LogWorkoutSheet onClose={() => setLog(false)} />}
-      <RewardRules />
     </>
   );
 }
@@ -538,6 +540,8 @@ function MonthView() {
       <div className="pg-page">
         <PeriodHead unit="month" label="Month by month" />
         <p className="small muted">Nothing here yet. Check back after your first full week.</p>
+        <RewardRules />
+        <MetNote />
       </div>
     );
   }
@@ -566,6 +570,8 @@ function MonthView() {
         <RewardCalendar weeks={ordered} month={{ year: p.year, month: p.month }} />
       </div>
       <RewardKey />
+      <RewardRules />
+      <MetNote />
     </div>
   );
 }
@@ -631,6 +637,16 @@ function useCalendarReveal(card: RefObject<HTMLElement | null>, reveal: Progress
   }, [card, reveal]);
 }
 
+/** What a MET-hour is: at the end of every week and every month, always (Jarvis, 2026-12-09). */
+function MetNote() {
+  return (
+    <p className="xs muted" style={{ marginTop: 14 }}>
+      MET-hours = MET value × minutes ÷ 60, with MET values from the 2024 Adult Compendium of Physical Activities. 7.5 MET-hours equals 150 minutes at 3 MET or 75 minutes at 6 MET.
+    </p>
+  );
+}
+
+/** How streaks and trophies are earned: under Month only, after its calendar (Jarvis, 2026-12-09). */
 function RewardRules() {
   return (
     <section className="section">

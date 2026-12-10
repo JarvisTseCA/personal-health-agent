@@ -72,20 +72,20 @@ describe("the demo controls", () => {
   it("Setup: the demo user and the pretend day, and nothing to press", () => {
     for (const html of panels()) {
       const [first] = blocks(html);
-      expect(first).toContain('<label for="persona">Scenario</label>');
+      expect(first).toContain('<label for="persona">Persona</label>');
       expect(first).toContain('<label for="pretend-today">Pretend today is</label>');
       // Nothing here carries a screen's name as its id: the address ends in that name (#today),
       // and the browser's Back would put the keyboard on whatever has it.
       expect(html).not.toMatch(/ id="(onboarding|today|progress|chat|summary|showcase|settings)"/);
-      expect(first.indexOf("Scenario")).toBeGreaterThan(-1);
-      expect(first.indexOf("Pretend today is")).toBeGreaterThan(first.indexOf("Scenario"));
+      expect(first.indexOf("Persona")).toBeGreaterThan(-1);
+      expect(first.indexOf("Pretend today is")).toBeGreaterThan(first.indexOf("Persona"));
       expect(buttons(first)).toEqual([]);
       // Every demo user can be picked, and so can every day of the week.
       expect(first.match(/<option\b/g)).toHaveLength(PERSONAS.length + 7);
     }
   });
 
-  it("Scenario lists Fresh start first, and says after each name what kind of user it is", () => {
+  it("Persona lists Fresh start first, and says after each name what kind of user it is", () => {
     const listed = [...blocks(panel())[0].matchAll(/<option value="([a-z]+)"[^>]*>([^<]+)<\/option>/g)].map(([, id, text]) => [id, text]);
     expect(listed).toEqual([
       ["fresh", "Fresh start – New user"],
@@ -98,7 +98,7 @@ describe("the demo controls", () => {
     // Every demo user is listed once, under its own name and kind.
     expect(SCENARIOS.map((p) => p.id).sort()).toEqual(PERSONAS.map((p) => p.id).sort());
     for (const p of PERSONAS) expect(scenarioLabel(p)).toBe(`${p.name} – ${p.type}`);
-    // Only what Scenario lists changed: the demo users themselves keep their order and their names.
+    // Only what Persona lists changed: the demo users themselves keep their order and their names.
     expect(PERSONAS[0].id).toBe("maya");
     expect(PERSONAS.find((p) => p.id === "fresh")!.name).toBe("Fresh start");
   });
@@ -141,7 +141,7 @@ describe("the demo controls", () => {
     const [first, second] = blocks(past);
     expect(buttons(second)[0]).toBe("Back to onboarding");
     expect(panel()).not.toContain("Back to onboarding");
-    // Scenario still says Fresh start, which is why it can't be picked there again.
+    // Persona still says Fresh start, which is why it can't be picked there again.
     expect(first).toMatch(/<option value="fresh" selected="">Fresh start – New user<\/option>/);
   });
 
@@ -154,7 +154,7 @@ describe("the demo controls", () => {
     }
   });
 
-  it("say under Scenario what the demo user is like: Fresh start starts at onboarding", () => {
+  it("say under Persona what the demo user is like: Fresh start starts at onboarding", () => {
     const fresh = PERSONAS.find((p) => p.id === "fresh")!;
     expect(fresh.blurb).toBe("New user: no history, nothing recorded this week. Starts at onboarding.");
     expect(panel()).toContain(`<p class="hint">${fresh.blurb}</p>`);

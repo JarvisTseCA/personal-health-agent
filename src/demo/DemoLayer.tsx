@@ -141,7 +141,7 @@ export function DemoLayer({ frame, children }: { frame: DemoFrame; children: Rea
         onFocusCapture={(e) => (e.target as HTMLElement).blur()}
       >
         {children}
-        <DemoFinger layer={layer} target={target} frameKey={frame} pressed={pressed} />
+        <DemoFinger layer={layer} target={target} frameKey={frame} ms={frame.ms} pressed={pressed} />
       </div>
     </DemoFrameContext.Provider>
   );

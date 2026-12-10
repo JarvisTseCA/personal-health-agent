@@ -7,12 +7,16 @@ max), and rewards them with a streak for showing up and a trophy for every week 
 
 **Live demo:** https://jarvistseca.github.io/personal-health-agent/ (redeploys on every push to `main`)
 
+To open it on a phone, scan this code:
+
+<img src="src/assets/live-demo-qr.svg" alt="QR code that opens the live demo" width="200">
+
 This is the **demo build**: every screen is interactive, Fitbit data (including VO2 max) is simulated, and
 the agent answers from pre-written scripts. It follows the team's *PHA App Workflow* doc. The code is organized
 so a real LLM and a database can be plugged in later without rewriting the screens.
 
-**Team:** Kate Tan (clinical informatics / CS), Sarah Danziger, MD (medicine / health),
-Jarvis Tse (HCI / design / CS)
+**Team:** Mengsha (Kate) Tan (Bio / clinical informatics), Sarah Danziger, MD (medicine / health),
+Jarvis Tse (HCI / design / CS), Andy Kim (Biomedical Engineering)
 
 ## Run it
 

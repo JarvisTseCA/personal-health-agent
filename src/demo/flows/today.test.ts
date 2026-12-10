@@ -7,7 +7,7 @@ import { getVariant } from "../../lib/activities";
 import { fmt, intensityOf } from "../../lib/met";
 import { buildAgentContext } from "../../services/context";
 import { flowsFor } from "../flows";
-import { paced, RHYTHM } from "../rhythm";
+import { paced, pacedTyping, RHYTHM, TAP_TIME, TYPING_MIN_PACE, typingTime } from "../rhythm";
 import { FULL_SEQUENCE_PACE, NEW_WEEK_DAYS_PACE, TOO_TIRED } from "./today";
 import { buttons, flow as build, phone, said } from "../testkit";
 import type { DemoFlow } from "../types";
@@ -218,8 +218,10 @@ describe("Today's demo flows", () => {
     expect(said(first(id, 5))[said(first(id, 5)).length - 3]).toMatch(/^Fitbit synced: .*so I logged it\.$/);
     expect(last(id, 6).state.sessions).toHaveLength(first(id, 0).state.sessions.length + 1);
     expect(last(id, 6).state.sessions.at(-1)!.variantId).toBe(secondPick.variantId);
-    // Everything at the quicker pace, but the typing, which keeps its own letter-by-letter time.
-    expect(frames.filter((x) => !x.view.point).every((x) => x.pace === FULL_SEQUENCE_PACE)).toBe(true);
+    // Everything at the quicker pace; the typing too, but its letters at most twice as fast.
+    expect(frames.every((x) => x.pace === FULL_SEQUENCE_PACE)).toBe(true);
+    expect(typing.ms).toBe(pacedTyping(TAP_TIME + typingTime(TOO_TIRED) + RHYTHM.typed, FULL_SEQUENCE_PACE));
+    expect(typing.ms).toBe(TAP_TIME + RHYTHM.typed + Math.round(typingTime(TOO_TIRED) * TYPING_MIN_PACE));
     expect(frames.reduce((t, x) => t + x.ms, 0)).toBeLessThan(25_000);
   });
 

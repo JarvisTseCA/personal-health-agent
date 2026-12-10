@@ -10,12 +10,13 @@ import { readConfirmChanges } from "../../services/chatChanges";
 import { readSyncOffer } from "../../services/chatCharts";
 import { buildAgentContext, creditOf } from "../../services/context";
 import { flowsFor } from "../flows";
+import { RHYTHM, TAP_TIME, TYPING_MIN_PACE, typingTime } from "../rhythm";
 import { showExample } from "../player";
 import { buttons, flow as build, framesOf, phone } from "../testkit";
 import type { DemoFlow, DemoFrame } from "../types";
 import {
   afterSyncAnswer, ANSWER, ASK_GOAL_IN_RANGE, BIGGEST_DAY_QUESTION, biggestDayAnswer, CHANGE_REQUEST, MEDICAL_REPLY, MONTH_QUESTION, NO_DATA_QUESTION, OFF_TOPIC_REPLY, OFFER_SYNC,
-  OFFER_SYNC_TEXT, QUESTION, SAVE_IT, SAVE_IT_TEXT, STOPPED, VIGOROUS_STAYS_ON, VO2_MEANING, VO2_MEANING_QUESTION, VO2_QUESTION, WEEK_QUESTION, WORKOUTS_ANSWER, WORKOUTS_QUESTION,
+  OFFER_SYNC_TEXT, QUESTION, QUICK_CHAT_PACE, SAVE_IT, SAVE_IT_TEXT, STOPPED, VIGOROUS_STAYS_ON, VO2_MEANING, VO2_MEANING_QUESTION, VO2_QUESTION, WEEK_QUESTION, WORKOUTS_ANSWER, WORKOUTS_QUESTION,
 } from "./chat";
 import { URGENT_REPLY } from "./today";
 
@@ -32,6 +33,26 @@ const last = (id: string, step: number) => flow(id).steps[step].frames.at(-1)!;
 /** What was said in Chat, in order: who and what. */
 const chat = (frame: DemoFrame) => frame.state.chat.map((m) => `${m.role}: ${m.text}`);
 const GREETING = "Hey Priya, how's your day going?";
+
+describe("the two quicker Chat flows", () => {
+  it("play at half the usual length: Change settings in Chat in about 14 seconds, Chart: this week in about 12", () => {
+    const seconds = (id: string) => build(id).steps.flatMap((st) => st.frames).reduce((t, x) => t + x.ms, 0) / 1000;
+    expect(seconds("chat-settings")).toBeGreaterThan(13);
+    expect(seconds("chat-settings")).toBeLessThan(15);
+    expect(seconds("chat-this-week")).toBeGreaterThan(11);
+    expect(seconds("chat-this-week")).toBeLessThan(13);
+    for (const id of ["chat-settings", "chat-this-week"]) {
+      const frames = build(id).steps.flatMap((st) => st.frames);
+      expect(frames.every((x) => x.pace === QUICK_CHAT_PACE), id).toBe(true);
+      // The questions are typed quicker too, but never more than twice as fast.
+      for (const x of frames.filter((fr) => fr.view.point)) {
+        expect(x.ms).toBe(TAP_TIME + RHYTHM.typed + Math.round(typingTime(x.view.chat!.input!) * TYPING_MIN_PACE));
+      }
+    }
+    // The other Chat flows keep the usual pace.
+    expect(build("chat-past-weeks").steps.flatMap((st) => st.frames).every((x) => x.pace === undefined)).toBe(true);
+  });
+});
 
 describe("Chat's demo flows", () => {
   it("are these eight, in this order, all on Priya's Thursday", () => {

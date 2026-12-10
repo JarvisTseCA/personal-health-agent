@@ -34,8 +34,8 @@ const replies = (text: string, reply: ChatReply, attached?: ChatAttached): Actio
  * A flow's first step: Chat as it opens with its greeting, the question typed in the box, then sent.
  * The branches of the step (if any) are filmed from Chat as it opens, before the question is typed.
  */
-function asked(start: Parameters<FlowScript["film"]>[0], label: string, question: string, branches: Parameters<Reel["options"]> = []): Reel {
-  const r = new Reel(opened(start), "chat");
+function asked(start: Parameters<FlowScript["film"]>[0], label: string, question: string, branches: Parameters<Reel["options"]> = [], pace = 1): Reel {
+  const r = new Reel(opened(start), "chat").at(pace);
   r.step(label);
   if (branches.length) r.options(...branches);
   r.type(question).tap("Send");
@@ -118,6 +118,12 @@ export const VIGOROUS_STAYS_ON =
 export const GOAL_QUESTION = "Set my weekly goal to 50";
 export const ASK_GOAL_IN_RANGE = "Your weekly goal can be from 1 to 30 MET-hours. What would you like it to be?";
 
+/**
+ * The pace of "Change settings in Chat" and "Chart: this week": each about half as long as at the
+ * steady rhythm (Jarvis, 2026-12-10; demo/rhythm.ts).
+ */
+export const QUICK_CHAT_PACE = 0.5;
+
 const changeSettings: FlowScript = {
   id: "chat-settings",
   page: "chat",
@@ -133,7 +139,7 @@ const changeSettings: FlowScript = {
         film: askedInstead(VIGOROUS_QUESTION, VIGOROUS_STAYS_ON, "settings", { type: "updateProfile", patch: { hasHealthCondition: true } }),
       },
       { label: "A goal out of range", film: askedInstead(GOAL_QUESTION, ASK_GOAL_IN_RANGE, "settings") },
-    ]);
+    ], QUICK_CHAT_PACE);
     r.act(replies(SAVE_IT_TEXT, "settings", SAVE_IT));
     const id = r.state.chat.at(-1)!.id;
     /** The user's answer, as the buttons under "Save it?" send it. */
@@ -202,7 +208,7 @@ const thisWeek: FlowScript = {
   user: USER,
   day: DAY,
   film: (start) => {
-    const r = asked(start, "Ask about this week", WEEK_QUESTION);
+    const r = asked(start, "Ask about this week", WEEK_QUESTION, [], QUICK_CHAT_PACE);
     const chart = thisWeekChart(r.state);
     r.act(replies(`You're at ${fmt(chart.done_met_hours)} of ${fmtGoal(chart.goal_met_hours)} MET-hours this week. Here's each day, with a line at that day's target.`, "model", chart));
     r.step("A bar for each day, with the day's target");

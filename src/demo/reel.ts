@@ -19,7 +19,7 @@ import { initialState, personaProfile, reducer, type Action } from "../state/sto
 import type { Energy, Place } from "../lib/suggest";
 import type { AppState, Screen, TodayState } from "../state/types";
 import type { DemoPage, FlowGroup } from "./pages";
-import { arrivalsTime, paced, RHYTHM, STEP_MS as STEP, TAP_TIME, typingTime, type Arrival } from "./rhythm";
+import { arrivalsTime, paced, pacedTyping, RHYTHM, STEP_MS as STEP, TAP_TIME, typingTime, type Arrival } from "./rhythm";
 import type { DemoFlow, DemoFrame, DemoOption, DemoStep, DemoView } from "./types";
 
 /**
@@ -197,9 +197,9 @@ export class Reel {
     const fills = !!(view.progress?.drawVo2 || view.progress?.reveal);
     const flashes = !!focus && focus !== "top" && !focus.startsWith("text:");
     const usual = ms ?? (view.mark && !view.tap ? RHYTHM.mark : fills ? RHYTHM.fill : Math.max(flashes ? RHYTHM.flash : STEP_MS, arrivalsTime(arrive)));
-    // A question typed into Chat keeps its own time: the letters are typed to the steady rhythm.
-    const pace = view.point ? 1 : this.pace;
-    const time = paced(usual, pace, !!view.tap);
+    // A typed question is quicker too, but its letters never more than twice as fast (rhythm.ts, pacedTyping).
+    const pace = this.pace;
+    const time = view.point ? pacedTyping(usual, pace) : paced(usual, pace, !!view.tap);
     this.frames.push({ screen: this.screen, state: pin(was ?? this.state), view: { ...(focus ? { focus } : {}), ...rest, ...(arrive.length ? { arrive } : {}) }, ms: time, ...(pace === 1 ? {} : { pace }) });
     return this;
   }

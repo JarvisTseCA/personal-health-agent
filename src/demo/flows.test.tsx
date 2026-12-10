@@ -14,7 +14,7 @@ import { initialState, StoreProvider, useStore } from "../state/store";
 import { DemoFrameContext } from "./frame";
 import { FLOWS, flowsFor } from "./flows";
 import { buildFlow } from "./reel";
-import { arrivalsTime, beatsOf, paced, RHYTHM, STEP_MS, TAP_MIN, TAP_TIME, tapTimes, typingTime } from "./rhythm";
+import { arrivalsTime, beatsOf, paced, pacedTyping, RHYTHM, STEP_MS, TAP_MIN, TAP_TIME, tapTimes, typingTime } from "./rhythm";
 import { buttons, framesOf, part, phone } from "./testkit";
 
 afterEach(() => {
@@ -77,7 +77,7 @@ describe("every demo flow", () => {
         const flashes = !!focus && focus !== "top" && !focus.startsWith("text:");
         const pace = frame.pace ?? 1;
         if (tap) expect(frame.ms, `${f.id}: tap ${tap}`).toBe(paced(TAP_TIME, pace, true));
-        else if (point) expect(frame.ms).toBe(TAP_TIME + typingTime(chat?.input ?? today?.input ?? "") + RHYTHM.typed);
+        else if (point) expect(frame.ms).toBe(pacedTyping(TAP_TIME + typingTime(chat?.input ?? today?.input ?? "") + RHYTHM.typed, pace));
         else if (mark) expect(frame.ms, `${f.id}: ${mark}`).toBe(paced(f.id === "today-new-week" ? RHYTHM.markAgain : RHYTHM.mark, pace));
         else if (progress?.drawVo2 || progress?.reveal) expect(frame.ms, f.id).toBe(paced(RHYTHM.fill, pace));
         else expect(frame.ms, f.id).toBe(paced(Math.max(flashes ? RHYTHM.flash : STEP_MS, arrivalsTime(arrive ?? [])), pace));

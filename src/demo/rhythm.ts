@@ -71,6 +71,20 @@ export function paced(ms: number, pace: number, tap = false): number {
   return tap ? Math.max(TAP_MIN, Math.min(ms, t)) : t;
 }
 
+/** A typed question never goes more than twice as fast as usual, so its words can still be read as they come. */
+export const TYPING_MIN_PACE = 0.5;
+
+/**
+ * How long an image that types a question takes at `pace`, when it takes `ms` at the steady rhythm:
+ * the finger's glide and press, and the moment after the last letter, as usual; the letters quicker,
+ * at most twice as fast (Jarvis, 2026-12-10).
+ */
+export function pacedTyping(ms: number, pace: number): number {
+  if (pace === 1) return ms;
+  const letters = ms - TAP_TIME - RHYTHM.typed;
+  return TAP_TIME + RHYTHM.typed + Math.round(letters * Math.max(pace, TYPING_MIN_PACE));
+}
+
 /** The finger's glide and press in a tap that takes `ms`: as usual, or quicker in the same proportions. */
 export function tapTimes(ms: number): { move: number; press: number } {
   const k = Math.min(1, ms / TAP_TIME);

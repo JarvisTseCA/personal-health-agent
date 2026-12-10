@@ -22,7 +22,27 @@ Jarvis Tse (HCI / design / CS), Andy Kim (Biomedical Engineering)
 
 ## Run it
 
-Requires Node 18 or newer.
+### What you need
+
+| To | You need |
+|---|---|
+| Open the live demo | A browser. Nothing to install and no account |
+| Run the frontend on your computer | [Node.js](https://nodejs.org) 18 or newer |
+| Run the backend as well (optional) | Python 3.9 or newer |
+| Use the real models or a real Fitbit (optional) | Keys of your own, listed below |
+
+**No account is needed** to run or test the app. Three outside services are optional, each turned on
+by a key in `backend/.env`:
+
+| Service | What to have | Without it |
+|---|---|---|
+| Jev, the model that picks suggestions | A Jev API key from TypeSafe AI (`TYPESAFE_API_KEY`) | A local mock answers in Jev's place |
+| ChatGPT, which writes Chat replies | An OpenAI API key (`OPENAI_API_KEY`) | Chat replies with a placeholder |
+| A real Fitbit | A Google account with a Fitbit linked to it, and a Google OAuth client (`GOOGLE_HEALTH_CLIENT_ID`, `GOOGLE_HEALTH_CLIENT_SECRET`) | Fitbit data is simulated |
+
+### 1. The frontend
+
+From the repo root:
 
 ```bash
 npm install
@@ -30,10 +50,35 @@ npm run dev
 ```
 
 Open the address Vite prints (usually http://localhost:5173). On a laptop you'll see the app inside a
-phone frame, with its demo flows on the left and the demo controls on the right.
+phone frame, with its demo flows on the left and the demo controls on the right. This is the same
+website as the live demo.
 
-- **First time here?** [Getting started](docs/getting-started.md) walks through the app step by step.
-- **The backend, its keys and a real Fitbit:** [Run the app on your computer](docs/guides/run-locally.md).
+### 2. The backend (optional)
+
+Leave the frontend running. In a second terminal, from the repo root:
+
+```bash
+cd backend
+python3 -m venv .venv                        # first time only
+source .venv/bin/activate                    # Windows: .venv\Scripts\activate
+pip install -r requirements.txt              # first time only
+cp .env.example .env                         # first time only; the keys go in this file
+uvicorn app.main:app --reload --port 8000
+```
+
+Reload the page in the browser. In the demo controls, *Backend status* now reads *Backend:
+Connected*, and *Suggestions from* reads *The activity table (backend)*. Without keys it also reads
+*Jev: Mock* and *Chat replies: Placeholder*.
+
+To turn a real service on, put its key in `backend/.env` and restart the backend. The keys, and the
+steps for a real Fitbit, are in [Run the app on your computer](docs/guides/run-locally.md).
+
+### 3. Try it
+
+- **A first walk through the app:** [Getting started](docs/getting-started.md), step by step.
+- **Example inputs and what to expect:** [Testing instructions](docs/testing-instructions.md).
+
+### Commands
 
 | Command | What it does |
 |---|---|
@@ -42,6 +87,22 @@ phone frame, with its demo flows on the left and the demo controls on the right.
 | `npm run preview` | Serve the built app locally |
 | `npm test` | Run the frontend tests |
 | `npm run typecheck` | TypeScript check only |
+
+## Testing instructions
+
+[Testing instructions](docs/testing-instructions.md) lists example inputs for each feature, with
+what you should see. Everything but its last part works on the live demo, with no install and no
+account.
+
+- **Example inputs:** buttons to press on Today, sentences to type on Today and in Chat (such as
+  `40 min badminton`, `Does salsa count?` and `My doctor said to keep it moderate for now`), and the
+  reply each one gets.
+- **Sample data:** five demo users, each with about six months of simulated Fitbit workouts and
+  VO2 max readings. Pick one under *Persona* in the demo controls.
+- **Demo flows:** twenty-four short walkthroughs on the left side that play a feature on the phone,
+  with nothing to type.
+
+The automated tests are in [Test the app](docs/guides/testing.md).
 
 ## What's in the demo
 
@@ -86,6 +147,7 @@ Everything is in [`docs/`](docs/README.md).
 | Where | What is there |
 |---|---|
 | [Getting started](docs/getting-started.md) | A first walk through the app, step by step |
+| [Testing instructions](docs/testing-instructions.md) | Example inputs for each feature, with what you should see |
 | [`docs/product/`](docs/README.md#what-the-app-does-product) | What the app does: the pages, the design rules, the demo website |
 | [`docs/architecture/`](docs/README.md#how-it-is-built-architecture) | How it is built: Today, Memory, Chat, Fitbit, the demo website, the API |
 | [`docs/guides/`](docs/README.md#how-to-do-something-guides) | How to run it, test it, and host the backend |

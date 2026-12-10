@@ -902,9 +902,12 @@ p.status-box { padding: 8px 10px; }
 /* A message that comes while the page is open floats in (0.3 s). */
 .arrive-group > *, .msg.arrive { animation: msg-in .3s cubic-bezier(.2,.8,.2,1) both; }
 @keyframes msg-in { from { opacity: 0; transform: translateY(8px); } }
-/* A number that changes counts up inside a green ring, which fades after. */
+/* A number that changes counts up on a light green background, a little wider than the number and
+   with no line around it, which fades after (Kate, 2026-12-09). */
 .num, .v.num { border-radius: 6px; transition: box-shadow .6s ease, background-color .6s ease; }
-.num-lit { box-shadow: 0 0 0 2px var(--good); background-color: color-mix(in srgb, var(--good) 10%, transparent); }
+.num-lit { --num-wash: color-mix(in srgb, var(--good) 14%, transparent); background-color: var(--num-wash); box-shadow: 0 0 0 4px var(--num-wash); }
+/* A day's number on Progress sits 3px above its bar: its green stays narrower, clear of the bar. */
+.day-val.num-lit { box-shadow: 0 0 0 2px var(--num-wash); }
 /* A tap gives way under the finger. */
 .btn, .chip, .tab, .icon-btn, .reward-stat, .day-col, .period-arrow, .pg-switch button, .msg-act, .composer button {
   transition: transform .12s ease, background-color .15s ease, box-shadow .6s ease;

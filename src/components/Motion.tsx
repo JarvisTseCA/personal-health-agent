@@ -2,7 +2,7 @@
  * Motion for the whole frontend, one steady rhythm:
  * - a page comes in with a short fade while its cards rise one after another and its bars grow;
  * - a message that arrives while the page is open floats in;
- * - a number that really changes counts to its new value inside a green ring;
+ * - a number that really changes counts to its new value on a light green background;
  * - a chart that arrives draws itself in: its line from left to right, its points and bars one
  *   after another, its number following the line.
  * Nothing moves when the system asks for reduced motion, and nothing moves on a page's first
@@ -25,7 +25,7 @@ export const MOTION = {
   barGrow: 700,
   /** A number counts to its new value */
   count: 900,
-  /** The ring around a changed number stays this long after the count */
+  /** The light green behind a changed number stays this long after the count */
   ringHold: 1200,
   /** A chart's line draws from left to right, and its number follows it, this long ... */
   draw: 1400,
@@ -187,8 +187,8 @@ function outsideFocus(node: Element | null, focus: string | undefined): boolean 
 const whole = (n: number) => String(Math.round(n));
 
 /**
- * A number on screen that counts to its new value when it changes, inside a green ring that
- * fades after. The first paint shows the value as it is. A number that changes out of sight (the
+ * A number on screen that counts to its new value when it changes, on a light green background
+ * that fades after. The first paint shows the value as it is. A number that changes out of sight (the
  * page scrolled away from it) keeps its old value until it comes into view, then counts, so the
  * change is seen. It draws the same element as before (`as`, `className`, the formatted number,
  * then `children`), with `num-lit` added while it changes.

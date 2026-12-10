@@ -111,7 +111,7 @@ runs:
 In the app, the demo panel's **Backend status** box says the same, a line each for the backend, Jev,
 Chat's replies and Fitbit. The backend's terminal prints each Jev call and how long it took. On the
 hosted backend, use the same check at `https://<your service>/api/health`
-([testing-and-hosting.md](testing-and-hosting.md)).
+([guides/hosting.md](guides/hosting.md)).
 
 Tests: `.venv/bin/python -m pytest` (from `backend/`). They never call Jev or ChatGPT, with or without keys in `.env`.
 
@@ -165,7 +165,7 @@ The database file is `backend/data/pha.db` (git-ignored). To look at recent prom
 By default the app picks from its own small activity library (`src/lib/activities.ts`) and calls
 `POST /api/suggest` (above). With the setting `VITE_SUGGEST_SOURCE=table`, Today picks from the team's
 activity table through `POST /api/suggest/table` instead (below). *Suggestions from* in the demo
-controls says which of the two it is. What's left to test and host: [testing-and-hosting.md](testing-and-hosting.md).
+controls says which of the two it is. Testing and hosting: [guides/testing.md](guides/testing.md), [guides/hosting.md](guides/hosting.md).
 
 When the app finds the backend as it opens, it runs on Memory, and Today sends only the check-in to
 `POST /api/suggest/memory`. That route reads the rest from Memory and then does what this section

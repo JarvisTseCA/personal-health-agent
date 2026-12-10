@@ -41,18 +41,12 @@ To try it on your phone, connect to the same Wi-Fi and open the "Network" URL Vi
 | `npm test` | Run the unit tests for the MET-hour math, targets, streaks and trophies, goal rules, equipment, ranker and Today flow |
 | `npm run typecheck` | TypeScript check only |
 
-**With the Python backend (Jev + SQLite):** start it on port 8000 as described in
-[docs/architecture.md](docs/architecture.md#run-it), then run `npm run dev` as usual. Suggestions then come from Jev
-and the app's data is saved in SQLite. Without the backend, the app works exactly as the demo above.
+**With the Python backend, or with a real Fitbit:** [docs/guides/run-locally.md](docs/guides/run-locally.md).
+Suggestions then come from the activity table through Jev, the user is remembered in a database, and a
+model answers in Chat. Without the backend, the app works exactly as the demo above.
 
-**With a real Fitbit:** add a Google OAuth client to `backend/.env` as described in
-[docs/architecture.md](docs/architecture.md#done-real-fitbit-data), then connect it in onboarding or Preferences. The
-app then shows your own workouts and VO2 max from the Google Health API, which replaced the Fitbit Web API on
-Nov 2, 2026. Without the client, Fitbit stays simulated.
-
-**Suggestions from the activity table:** with the backend running, Today picks from the activity table by
-itself; *Suggestions from* in the demo controls says where picks come from. **Testing it and hosting the backend for the online demo:**
-[docs/testing-and-hosting.md](docs/testing-and-hosting.md).
+**Testing, and hosting the backend for the live demo:** [docs/guides/testing.md](docs/guides/testing.md)
+and [docs/guides/hosting.md](docs/guides/hosting.md).
 
 ## What's in the demo
 
@@ -678,7 +672,7 @@ src/
                   rhythm they play to (rhythm.ts, reveal.ts), the finger, and the layer that shows
                   an image on the phone to look at only
 docs/architecture.md   How to add the LLM and database
-docs/testing-and-hosting.md   How the team tests the app and hosts the backend
+docs/guides/           How to run the app, test it and host the backend
 scripts/phase3_walkthrough.py   Drives the app in a browser through every persona, place and decline
 scripts/snapshot-backend-code.mjs   Renews the backend page's copy of the code (npm run snapshot:backend)
 render.yaml            Render setup for hosting the backend

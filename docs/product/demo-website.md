@@ -111,10 +111,12 @@ A flow plays to one steady rhythm.
 - Going through the week, each day is marked for about a second and a half.
 - Chat's charts and the VO2 max line draw in, and a new page fades in.
 
-The full sequence on Today takes about 24 seconds. Two flows play quicker: *A new user's first
-visit* takes about 13 seconds, and in *A new week begins* the step that sets the days goes straight
-to Friday and takes about 6 seconds. Everything in them, messages and finger too, plays faster in
-the same proportions; a tap never takes less than 0.75 s.
+The full sequence on Today takes about 23 seconds. Some flows play quicker: *A new user's first
+visit* takes about 13 seconds; in *A new week begins* the step that sets the days goes straight to
+Friday and takes about 6 seconds; on Chat, *Change settings in Chat* takes about 14 seconds and
+*Chart: this week* about 12, half as long as at the usual pace. Everything in them, messages and
+finger too, plays faster in the same proportions; a tap never takes less than 0.75 s, and a typed
+question is never typed more than twice as fast as usual.
 
 ### Steps with more than one way on
 

@@ -12,6 +12,7 @@ import {
 import { BOXES, boxOf, type BoxId } from "./boxes";
 import { codeFor, SNAPSHOT } from "./code";
 import { DATA_LABEL, JOURNEY_TITLE, PART_HINT, PART_HINT_CHOSEN, PARTS, RAW, ROW, SEE_DATA, SIMPLE } from "./journey";
+import { MEMORY_EXAMPLE, MEMORY_GROUPS, MEMORY_HINT, MEMORY_HOW, MEMORY_LABEL, MEMORY_TITLE } from "./memoryExample";
 import { START, type View } from "./view";
 
 /** What the page shows, as text: "today's" and not "today&#x27;s". */
@@ -174,7 +175,7 @@ describe("the diagram", () => {
     expect(back[0]).toContain('y="241"');
     expect(back[0]).toContain('height="159"');
     // The button is drawn right under the app's box, with a plain left arrow.
-    expect(html).toMatch(/<g class="bp-back-demo"[^>]*><rect x="4" y="356"[^>]*><\/rect><text[^>]*>← Back to the demo<\/text><\/g>/);
+    expect(html).toMatch(/<g class="bp-back-demo"[^>]*><rect class="bp-back-shadow" x="7" y="359"[^>]*><\/rect><rect x="4" y="356"[^>]*><\/rect><text[^>]*>← Back to the demo<\/text><\/g>/);
   });
 });
 
@@ -414,5 +415,62 @@ describe("one workout's journey, the data", () => {
     expect(card(withCode)).toContain(SEE_DATA);
     expect(left(withCode)).toContain("bp-code");
     expect(left(withCode)).not.toContain("bp-data");
+  });
+});
+
+describe("one user's Memory", () => {
+  const memory = () => page({ box: "mem", step: null, part: null, memory: true });
+
+  it("is on the card of Save user data only, under Used in and above How it works", () => {
+    expect(MEMORY_TITLE).toBe("One user's Memory");
+    expect(BOXES.filter((b) => b.memory).map((b) => b.id)).toEqual(["mem"]);
+    for (const box of BOXES) expect(card(open(box.id)).includes(MEMORY_TITLE)).toBe(box.id === "mem");
+    const shown = card(open("mem"));
+    const at = (text: string) => shown.indexOf(text);
+    expect(at(`<div class="bp-card-head">${MEMORY_TITLE}</div>`)).toBeGreaterThan(at("bp-used"));
+    expect(at('<div class="bp-card-head">How it works</div>')).toBeGreaterThan(at(MEMORY_HINT));
+  });
+
+  it("before it is open: See the data, and a line that says what it is", () => {
+    expect(MEMORY_HINT).toBe("An example user, to show what Memory keeps.");
+    expect(card(open("mem"))).toContain(`<button id="bp-see-memory" type="button" class="btn btn-quiet btn-block bp-more">${SEE_DATA}</button><p class="bp-more-hint">${MEMORY_HINT}</p>`);
+  });
+
+  it("once open: it takes the diagram's place, the card stays, and the button is gone", () => {
+    const html = memory();
+    expect(left(html)).toMatch(/^<div class="bp-left"><section class="bp-data"/);
+    expect(left(html)).not.toContain("<svg");
+    expect(card(html)).toContain("<h2>Save user data</h2>");
+    expect(card(html)).not.toContain("bp-see-memory");
+    expect(card(html)).toContain(MEMORY_HINT);
+  });
+
+  it("has one line above it, back to the diagram and what this is, then a line that says where the JSON comes from", () => {
+    expect(MEMORY_LABEL).toBe("One user's Memory · an example: Maya");
+    const shown = left(memory());
+    expect(shown.match(/<div class="bp-bar">(.*?)<\/div>/s)![1]).toBe(`<button type="button">${BACK_TO_DIAGRAM}</button><span>${MEMORY_LABEL}</span>`);
+    expect(shown).toContain(`<p class="bp-mem-how"><span class="bp-jtag">Memory</span>${MEMORY_HOW}</p>`);
+  });
+
+  it("shows the whole example, each of the seven groups as a block of its own with its name as a tag", () => {
+    const shown = left(memory());
+    const blocks = [...shown.matchAll(/<div class="bp-mem-group is-(\w+)"><span class="bp-mem-tagbox" aria-hidden="true"><span class="bp-mem-tag">(\w+)<\/span><\/span>/g)];
+    expect(blocks.map(([, block, tag]) => [block, tag])).toEqual(MEMORY_GROUPS.map((g) => [g, g]));
+    // Every character of the example is there, in order, once the tags are left out.
+    const lines = shown.slice(shown.indexOf('<div class="bp-mem"')).replace(/<span class="bp-mem-tagbox"[^>]*><span class="bp-mem-tag">\w+<\/span><\/span>/g, "")
+      .split('<span class="bp-mem-line">').slice(1).map((line) => line.replace(/<[^>]+>/g, ""));
+    expect(lines.join("\n")).toBe(MEMORY_EXAMPLE);
+  });
+
+  it("colours a group's own name, the other field names, texts, and numbers each in their own way", () => {
+    const shown = left(memory());
+    expect(shown).toContain('<span class="bp-mem-name">"who"</span>');
+    expect(shown).toContain('<span class="bp-mem-key">"name"</span>: <span class="bp-mem-text">"Maya"</span>');
+    expect(shown).toContain('<span class="bp-mem-key">"met"</span>: <span class="bp-mem-value">3.8</span>');
+    expect(shown).toContain('<span class="bp-mem-key">"gym"</span>: <span class="bp-mem-value">null</span>');
+  });
+
+  it("the example is JSON with the seven groups, in Memory's order", () => {
+    expect(Object.keys(JSON.parse(MEMORY_EXAMPLE))).toEqual([...MEMORY_GROUPS]);
   });
 });

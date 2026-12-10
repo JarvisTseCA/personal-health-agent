@@ -1,9 +1,9 @@
 """
-SQLite storage. Three tables for now:
+SQLite storage. Four tables here; Memory's own tables are in memory.py:
 
 - app_state: the whole app state as one JSON document per user, the same
-  thing the frontend used to keep in localStorage. We'll split it into proper
-  tables once the team settles the schema (docs/architecture.md has a draft).
+  thing the frontend keeps in localStorage when it runs without the backend.
+  The app reads it only when Memory can't be opened (docs/architecture/api.md).
 - suggestion_log: every prompt sent to Jev and what came back, so the team can
   review real answers when tuning the prompt.
 - activities: a copy of the activity CSV, replaced each time the backend

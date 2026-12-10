@@ -20,6 +20,11 @@ export interface View {
    * shows the code or the data, and with neither, the diagram.
    */
   part: number | null;
+  /**
+   * The example user's Memory is on the left (memoryExample.ts), in place of the diagram. Only
+   * "See the data" on a card that has it sets it; every other press leaves it out.
+   */
+  memory?: true;
 }
 
 /** As the page opens: no box chosen, the diagram on the left. */
@@ -40,6 +45,10 @@ export const seeData = (view: View): View => selectPart(view, 0);
 /** A press on a part of the journey: the walk's data on the left, that part lit. */
 export const selectPart = (view: View, part: number): View =>
   (view.box && boxOf(view.box).journey ? { box: view.box, step: null, part } : view);
+
+/** "See the data" on the card of Save user data: the example user's Memory on the left. */
+export const seeMemory = (view: View): View =>
+  (view.box && boxOf(view.box).memory ? { box: view.box, step: null, part: null, memory: true } : view);
 
 /** "Back to the diagram": the diagram again, the card as it was, and nothing in it chosen. */
 export const backToDiagram = (view: View): View => ({ box: view.box, step: null, part: null });

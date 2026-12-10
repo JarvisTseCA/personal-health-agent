@@ -1,6 +1,6 @@
 /** What each press on the backend page changes: the steps the page takes, without the page. */
 import { describe, expect, it } from "vitest";
-import { backToDiagram, seeCode, seeData, selectBox, selectPart, selectStep, START } from "./view";
+import { backToDiagram, seeCode, seeData, seeMemory, selectBox, selectPart, selectStep, START } from "./view";
 
 describe("the backend page's view", () => {
   it("opens with no box chosen and the diagram on the left", () => {
@@ -60,5 +60,20 @@ describe("the backend page's view", () => {
   it("another box starts with no step chosen", () => {
     expect(selectBox(selectStep(selectBox(START, "daily"), 5), "db")).toEqual({ box: "db", step: null, part: null });
     expect(selectBox(selectPart(selectBox(START, "fitbit"), 1), "fitbitsync")).toEqual({ box: "fitbitsync", step: null, part: null });
+  });
+
+  it("See the data on Save user data shows the example user's Memory, and only there", () => {
+    const mem = selectBox(START, "mem");
+    expect(seeMemory(mem)).toEqual({ box: "mem", step: null, part: null, memory: true });
+    expect(seeMemory(selectBox(START, "fitbit"))).toEqual(selectBox(START, "fitbit"));
+    expect(seeMemory(START)).toEqual(START);
+  });
+
+  it("Back to the diagram, a step, or another box lets go of the example user's Memory", () => {
+    const shown = seeMemory(selectBox(START, "mem"));
+    expect(backToDiagram(shown)).toEqual({ box: "mem", step: null, part: null });
+    expect(selectStep(shown, 2)).toEqual({ box: "mem", step: 2, part: null });
+    expect(seeCode(shown)).toEqual({ box: "mem", step: 0, part: null });
+    expect(selectBox(shown, "db")).toEqual({ box: "db", step: null, part: null });
   });
 });

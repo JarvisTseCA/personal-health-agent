@@ -4,7 +4,6 @@ import { buildAgentContext, equipmentAt, reachedToday, serializeContext, TYPICAL
 import { initialState, personaProfile } from "./store";
 import * as T from "./today";
 import { applyClinicianTurn } from "../services/clinicianChat";
-import { isHidden } from "./screens";
 import type { AppState } from "./types";
 import { getVariant, PICKABLE, settingOf } from "../lib/activities";
 import { migratePlace, type Place } from "../lib/suggest";
@@ -102,8 +101,7 @@ describe("today flow", () => {
     expect(user.categories_they_dislike).toEqual(["Bicycling"]);
   });
 
-  it("while Summary is hidden, Chat points to Preferences instead of the Summary tab", () => {
-    expect(isHidden("summary")).toBe(true);
+  it("Chat points to Preferences for the saved notes: there is no Summary page", () => {
     const s = applyClinicianTurn(onboarded(), "My doctor said keep it moderate for now");
     expect(s.chat.at(-1)!.text).not.toMatch(/Summary tab/);
     expect(s.chat.at(-1)!.text).toMatch(/Preferences/);

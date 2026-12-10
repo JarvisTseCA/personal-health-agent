@@ -44,6 +44,21 @@ export function inGroups<F extends { group?: FlowGroup }>(flows: F[]): Array<{ g
   return groups;
 }
 
+/** The five pages, in the order the app's own steps and tabs come. */
+export const PAGES: DemoPage[] = ["onboarding", "today", "progress", "chat", "settings"];
+
+/**
+ * What each page's button is called in the row of page buttons that the demo flows start with on
+ * phones and tablets (components/SidePanel.tsx): the tabs' own names, and "Onboarding".
+ */
+export const PAGE_BUTTON: Record<DemoPage, string> = {
+  onboarding: "Onboarding",
+  today: "Today",
+  progress: "Progress",
+  chat: "Chat",
+  settings: "Settings",
+};
+
 /** What the left side calls each page, at its top: the tab's own name, and "First steps" for onboarding (as README calls it). */
 export const PAGE_NAME: Record<DemoPage, string> = {
   onboarding: "First steps",
@@ -56,8 +71,7 @@ export const PAGE_NAME: Record<DemoPage, string> = {
 /** Two or three sentences on what each page is for. */
 export const PAGE_INTRO: Record<DemoPage, string> = {
   onboarding:
-    "Four short steps before the first day: your name, your Fitbit, anything about your health, and the activities you enjoy. " +
-    "The agent uses all of this when it picks a workout.",
+    "Four short steps before the first day: your name, your Fitbit, a short disclaimer, and the activities you enjoy.",
   today:
     "Each day the agent asks a few quick questions and suggests one workout that fits your time, where you are and how you feel. " +
     "When your Fitbit syncs, the workout counts toward this week's goal.",
@@ -71,7 +85,7 @@ export const PAGE_INTRO: Record<DemoPage, string> = {
     "Changes here are used from the next suggestion on.",
 };
 
-/** The page a screen of the phone belongs to. Summary and Showcase are hidden for now and have no page of their own: Today's stands in. */
+/** The page a screen of the phone belongs to. Showcase is hidden for now and has no page of its own: Today's stands in. */
 export function pageOf(screen: Screen): DemoPage {
   return screen === "onboarding" || screen === "progress" || screen === "chat" || screen === "settings" ? screen : "today";
 }

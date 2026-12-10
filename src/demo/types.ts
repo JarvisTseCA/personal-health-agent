@@ -12,31 +12,33 @@ import type { DemoPage } from "./pages";
 import type { Arrival } from "./rhythm";
 
 /**
+ * Onboarding's pages (screens/Onboarding.tsx). "exit" is where "Disagree and exit" on the
+ * disclaimer leads; it is not one of the steps counted at the top of the page.
+ */
+export type OnboardingStep = "welcome" | "name" | "fitbit" | "disclaimer" | "exit" | "likes";
+
+/**
  * Onboarding keeps what the user fills in on its own pages until the last one (screens/Onboarding.tsx),
  * so an image of onboarding says which page is open and what has been filled in so far.
  */
 export interface OnboardingView {
-  step: "welcome" | "name" | "fitbit" | "health" | "likes";
+  step: OnboardingStep;
   name?: string;
   connected?: boolean;
-  /** The text in "Anything we should know?" */
-  about?: string;
-  health?: "none" | "skip";
   prefs?: CategoryPrefs;
 }
 
 /** Chat keeps two things on its own page (screens/ChatScreen.tsx): an image of Chat can show them. */
-/** What Today shows in a demo image beyond its state. */
-export interface TodayView {
-  /** What is typed in the "Other" box under the latest question, not sent yet */
-  input?: string;
-}
-
 export interface ChatView {
   /** What is typed in the message box, not sent yet */
   input?: string;
   /** The list "Edit" opens under "Save it?": which changes are picked, by position */
   picking?: boolean[];
+}
+
+/** Today keeps one thing on its own page (screens/TodayScreen.tsx): what is typed in its check-in box, not sent yet. */
+export interface TodayView {
+  input?: string;
 }
 
 /**
@@ -61,8 +63,6 @@ export interface ProgressView {
 
 /** What an image shows beyond the app's state. */
 export interface DemoView {
-  /** Today's "Other" box, typed into */
-  today?: TodayView;
   /** A button shown as being tapped: its text, or its accessible name */
   tap?: string;
   /**
@@ -87,6 +87,7 @@ export interface DemoView {
   mark?: string;
   onboarding?: OnboardingView;
   chat?: ChatView;
+  today?: TodayView;
   progress?: ProgressView;
 }
 
@@ -118,6 +119,12 @@ export interface DemoStep {
   options?: DemoOption[];
 }
 
+/** One example of a flow that shows several: the name on its button, and its own steps. */
+export interface DemoExample {
+  label: string;
+  steps: DemoStep[];
+}
+
 export interface DemoFlow {
   id: string;
   /** The page whose list on the left side it is in */
@@ -127,4 +134,11 @@ export interface DemoFlow {
   user: string;
   day: number;
   steps: DemoStep[];
+  /**
+   * A flow that shows several examples of one thing has them here: each is a short run of its own
+   * from the same start. One is shown at a time, picked from a row of buttons above the steps;
+   * `steps` are that example's, and `example` says which it is (demo/player.ts, showExample).
+   */
+  examples?: DemoExample[];
+  example?: number;
 }

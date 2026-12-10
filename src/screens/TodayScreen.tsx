@@ -8,9 +8,8 @@ import { WeekBars, WeekLegend } from "../components/WeekBar";
 import { SettingsIcon } from "../components/Icons";
 import { AiNotice } from "../components/AiNotice";
 import { Counted, useArrivals } from "../components/Motion";
-import { useDemoFrame, useDemoView } from "../demo/frame";
-import { useDemoReveal, useTypedOut } from "../demo/reveal";
-import { TAP_TIME } from "../demo/rhythm";
+import { useDemoView } from "../demo/frame";
+import { useDemoReveal } from "../demo/reveal";
 import { Flame, Trophy } from "../components/Rewards";
 import { VideoCard } from "../components/VideoCard";
 import { getFamily, getVariant } from "../lib/activities";
@@ -189,8 +188,6 @@ export function TodayScreen({ go, openPrefs }: { go: (s: Screen) => void; openPr
   const reveal = useDemoReveal();
   const demoView = useDemoView();
   const demoFocus = demoView?.focus;
-  // In a demo an answer is typed into the "Other" box letter by letter, once the finger has pressed it.
-  const demoTyping = useTypedOut(demoView?.today?.input, demoView?.point ? TAP_TIME : 0, useDemoFrame()?.ms ?? 0);
   useEffect(() => {
     // Each beat keeps the latest in view, unless the image brings something else into view.
     if (reveal.beat && !demoFocus) end.current?.scrollIntoView({ behavior: "smooth", block: "end" });
@@ -480,8 +477,8 @@ export function TodayScreen({ go, openPrefs }: { go: (s: Screen) => void; openPr
             placeholder={OTHER_PLACEHOLDER[t.step]}
             label="Type your own answer"
             initial={editing?.text}
-            demo={demoView?.today?.input !== undefined ? demoTyping : undefined}
             onSubmit={(text) => void typed.submit(text)}
+            demoText={demoView ? demoView.today?.input ?? "" : undefined}
           />
         )}
         </div>

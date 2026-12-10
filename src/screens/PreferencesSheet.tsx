@@ -7,7 +7,6 @@ import { OtherInput } from "../components/OtherInput";
 import { useDemoView } from "../demo/frame";
 import { pullFitbit, useStore } from "../state/store";
 import { connectFitbit, disconnectFitbit, fitbitStatus } from "../services/fitbit";
-import { isHidden } from "../state/screens";
 import { TYPICAL_GYM } from "../services/context";
 
 function when(daysAgo: number): string {
@@ -16,7 +15,7 @@ function when(daysAgo: number): string {
   return `${daysAgo} days ago`;
 }
 
-export function PreferencesSheet({ onClose, openSummary, openSettings }: { onClose: () => void; openSummary: () => void; openSettings: () => void }) {
+export function PreferencesSheet({ onClose, openSettings }: { onClose: () => void; openSettings: () => void }) {
   const { state, dispatch } = useStore();
   const p = state.profile;
   const patch = (x: Partial<typeof p>) => dispatch({ type: "updateProfile", patch: x });
@@ -119,13 +118,6 @@ export function PreferencesSheet({ onClose, openSummary, openSettings }: { onClo
           </div>
           <button className="switch" role="switch" aria-checked={real ? !!p.fitbitLive : p.fitbitConnected} aria-label="Fitbit connected" disabled={connecting} onClick={toggleFitbit} />
         </div>
-        {!isHidden("summary") && <div className="switch-row">
-          <div>
-            <b className="small">Summary for your clinician</b>
-            <p className="xs muted">Show it at a visit, then tell the agent in Chat what they said</p>
-          </div>
-          <button className="btn btn-quiet small-btn" onClick={openSummary}>Open</button>
-        </div>}
       </div>
 
       <div className="btn-row" style={{ marginTop: 20 }}>

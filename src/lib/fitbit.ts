@@ -55,7 +55,7 @@ export interface FitbitImport {
 
 /** Weeks of history to import: about six months, like the demo personas. */
 export const HISTORY_WEEKS = 26;
-/** Months of VO2 max shown on Progress and Summary. */
+/** Months of VO2 max shown on Progress. */
 export const VO2_MONTHS = 6;
 
 const pair = (fairly: string, very = fairly): Record<FitbitBand, string> => ({ fairly, very });

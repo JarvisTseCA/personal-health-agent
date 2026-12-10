@@ -217,13 +217,21 @@ export class Reel {
   }
 
   /**
-   * A question typed into Chat's message box, or an answer into Today's "Other" box: the finger
-   * presses the box, then the text is typed letter by letter, with a moment after the last one.
+   * A question typed into Chat's message box: the finger presses the box, then the question is
+   * typed letter by letter, with a moment after the last one.
    */
-  type(question: string, where: "chat" | "today" = "chat"): this {
+  type(question: string): this {
     const { tap: _tap, ...before } = this.frames?.at(-1)?.view ?? {};
-    const box = where === "chat" ? { point: "#chat-input", chat: { input: question } } : { point: ".other-input input", today: { input: question } };
-    return this.shot({ ms: TAP_TIME + typingTime(question) + RHYTHM.typed }, { ...before, ...box });
+    return this.shot({ ms: TAP_TIME + typingTime(question) + RHYTHM.typed }, { ...before, point: "#chat-input", chat: { input: question } });
+  }
+
+  /**
+   * Something typed into Today's check-in box, the way `type` does in Chat: the finger presses
+   * the box, then the text is typed letter by letter, with a moment after the last one.
+   */
+  typeToday(text: string): this {
+    const { tap: _tap, ...before } = this.frames?.at(-1)?.view ?? {};
+    return this.shot({ ms: TAP_TIME + typingTime(text) + RHYTHM.typed }, { ...before, point: ".other-input input", today: { input: text } });
   }
 
   /**
@@ -255,6 +263,12 @@ export interface FlowScript {
   user: string;
   day: number;
   film: (start: AppState) => Reel;
+  /**
+   * For a flow that shows several examples of one thing: the name on each one's button and the
+   * steps that make its images, each from the same start. The first is the one shown when the
+   * flow opens; `film` is not used then.
+   */
+  examples?: Array<{ label: string; film: (start: AppState) => Reel }>;
 }
 
 /** The flow's steps and images, made afresh. The same script gives the same flow every time. */
@@ -264,8 +278,13 @@ export function buildFlow(script: FlowScript): DemoFlow {
   // The app's own count of ids goes on afterwards from where it was.
   const before = Today.idsMark();
   try {
-    const steps = Today.withIds(MARK, () => script.film(start).steps);
-    return { id, page, title, user, day, steps };
+    // Every example counts its ids from the same mark, so each is the same whichever is made first.
+    const film = (make: FlowScript["film"]) => Today.withIds(MARK, () => make(start).steps);
+    if (script.examples?.length) {
+      const examples = script.examples.map((e) => ({ label: e.label, steps: film(e.film) }));
+      return { id, page, title, user, day, steps: examples[0].steps, examples, example: 0 };
+    }
+    return { id, page, title, user, day, steps: film(script.film) };
   } finally {
     Today.withIds(before, () => undefined);
   }

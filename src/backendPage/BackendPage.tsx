@@ -12,8 +12,14 @@
  *
  * Everything on it is part of the website itself. It asks the backend for nothing and changes
  * nothing about the user on the phone, so it reads the same with or without a backend.
+ *
+ * On phones and tablets the card is under the diagram, in one column (styles.css). A phone shows
+ * the diagram at a size that can be read and pressed, wider than its screen: it is moved
+ * sideways, and starts on the backend's own boxes. A box pressed there brings its card up into
+ * view. Small screens also have a button above the title that leads back to the demo, since
+ * the one on the diagram may be out of sight.
  */
-import { Fragment, useEffect, useMemo, useRef, useState } from "react";
+import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { BoxIcon, Diagram } from "./Diagram";
 import { boxOf, type Box } from "./boxes";
 import { codeFor, mainLit } from "./code";
@@ -32,6 +38,10 @@ export const SEE_CODE = "See the real code →";
 export const STEP_HINT = "Or click a step above to see its lines.";
 export const STEP_HINT_CHOSEN = "Click another step to light up its lines.";
 export const BACK_TO_DIAGRAM = "← Back to the diagram";
+/** The button above the title on phones and tablets: the same words as the one drawn on the diagram. */
+export const BACK_TO_DEMO = "← Back to the demo";
+/** Under this width the card is under the diagram, not beside it (styles.css). */
+const ONE_COLUMN = "(max-width: 1100px)";
 export const SEE_ON_GITHUB = "See on GitHub ↗";
 
 /** Before any box is chosen: what to do, shown as a picture of it (a box of the diagram being pressed). */
@@ -192,6 +202,24 @@ function JourneyData({ chosen, onBack }: { chosen: number; onBack: () => void })
   );
 }
 
+/**
+ * The sheet the diagram is drawn on. Where the diagram is wider than the sheet (a phone), it
+ * starts with the open box in the middle, or the backend's own boxes when none is open; from
+ * there it is moved sideways by hand.
+ */
+function Sheet({ children }: { children: ReactNode }) {
+  const sheet = useRef<HTMLElement>(null);
+  useLayoutEffect(() => {
+    const el = sheet.current;
+    if (!el || el.scrollWidth <= el.clientWidth) return;
+    const box = el.querySelector('.bp-hit[aria-pressed="true"]') ?? el.querySelector('.bp-hit[aria-label="Daily suggestion"]');
+    if (!box) return;
+    const [at, within] = [box.getBoundingClientRect(), el.getBoundingClientRect()];
+    el.scrollLeft += at.left + at.width / 2 - (within.left + within.width / 2);
+  }, []);
+  return <figure className="bp-sheet" ref={sheet}>{children}</figure>;
+}
+
 /** `initial`: the view the page opens in. The website opens it with no box chosen; tests draw the others. */
 export function BackendPage({ onBack, initial = START }: { onBack: () => void; initial?: View }) {
   const [view, setView] = useState(initial);
@@ -214,10 +242,26 @@ export function BackendPage({ onBack, initial = START }: { onBack: () => void; i
     wasAway.current = away;
   }, [away]);
   const box = view.box && boxOf(view.box);
+  // In one column the card is under the diagram: a box pressed on the diagram brings its card up
+  // into view when most of it would be below the screen's edge.
+  const opened = useRef(view.box);
+  useEffect(() => {
+    const changed = opened.current !== view.box;
+    opened.current = view.box;
+    if (!changed || !view.box || !window.matchMedia?.(ONE_COLUMN).matches) return;
+    const card = document.querySelector<HTMLElement>(".backend-page .bp-card");
+    const page = card?.closest<HTMLElement>(".backend-page");
+    if (!card || !page) return;
+    const top = card.getBoundingClientRect().top;
+    if (top < window.innerHeight * 0.55) return;
+    const still = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    page.scrollBy({ top: top - 12, behavior: still ? "auto" : "smooth" });
+  }, [view.box]);
 
   return (
     <div className="backend-page">
       <main className="bp-wrap">
+        <button type="button" className="btn btn-quiet small-btn bp-back-top" onClick={onBack}>{BACK_TO_DEMO}</button>
         <h1 ref={title} tabIndex={-1}>{TITLE}</h1>
         <p className="bp-lede">{INTRO}</p>
         <div className={`bp-columns${view.box ? "" : " is-start"}`}>
@@ -227,9 +271,9 @@ export function BackendPage({ onBack, initial = START }: { onBack: () => void; i
               : box && view.part !== null
                 ? <JourneyData chosen={view.part} onBack={() => setView(backToDiagram)} />
                 : (
-                  <figure className="bp-sheet">
+                  <Sheet>
                     <Diagram selected={view.box} onSelect={(id) => setView((v) => selectBox(v, id))} onBack={onBack} />
-                  </figure>
+                  </Sheet>
                 )}
           </div>
           {box

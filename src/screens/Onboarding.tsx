@@ -1,10 +1,15 @@
 /**
- * Onboarding, short: the user's name, connect Fitbit, one health question, "Tell us what
+ * Onboarding, short: the user's name, connect Fitbit, a disclaimer to agree to, "Tell us what
  * you love doing". The weekly goal and plan come next, in the Today conversation (today.ts, "setup").
  * Only the "Fresh start" demo user goes through it; the others are past it (store.tsx, "loadPersona").
  *
  * The name is optional. It is what Chat calls the user, and it can be changed in Settings.
  * Connecting Fitbit can be skipped too: the switch is in Preferences, the gear on Today.
+ *
+ * The disclaimer takes the place of the health question (Kate, 2026-12-09): the app no longer asks
+ * about conditions here, and a new user starts with Health condition off (the switch is still in
+ * Preferences). "Agree and continue" goes on; "Disagree and exit" leads to a page that says the
+ * app can't be used without agreeing, with a way back to the disclaimer.
  *
  * "Tell us what you love doing" shows the activity table's categories: one tap
  * likes a category (👍), a second dislikes it (👎), a third clears it. It's
@@ -13,7 +18,8 @@
  * (accepting one adds it to their likes; "Not in the mood" or "Can't access it"
  * steer away from it).
  *
- * Every page after the welcome has Back, which returns to the page the user came from.
+ * Every page after the welcome has Back, which returns to the page the user came from. The exit
+ * page has its own button back to the disclaimer instead.
  *
  * In a demo flow the page and what is filled in come from the flow's image (demo/types.ts,
  * OnboardingView), and nothing is asked of the backend.
@@ -27,9 +33,17 @@ import { cleanName, NAME_MAX } from "../lib/userName";
 import { DEFAULT_PROFILE, pullFitbit, useStore } from "../state/store";
 import { connectFitbit, fitbitStatus } from "../services/fitbit";
 import { useDemoView } from "../demo/frame";
+import type { OnboardingStep as Step } from "../demo/types";
 
-type Step = "welcome" | "name" | "fitbit" | "health" | "likes";
-const ORDER: Step[] = ["name", "fitbit", "health", "likes"];
+const ORDER: Step[] = ["name", "fitbit", "disclaimer", "likes"];
+
+/** The disclaimer, word for word as Kate gave it (2026-12-09): not to be reworded. */
+export const DISCLAIMER =
+  "Disclaimer: Consult your healthcare provider before engaging in vigorous exercise. Exercise at your own risk. " +
+  "Exercise recommendations provided here are not a substitute for individualized medical evaluation or exercise clearance.";
+export const AGREE = "Agree and continue";
+export const DISAGREE = "Disagree and exit";
+export const BACK_TO_DISCLAIMER = "Back to the disclaimer";
 
 export function Onboarding({ onDone }: { onDone: () => void }) {
   const { state, dispatch } = useStore();
@@ -42,11 +56,6 @@ export function Onboarding({ onDone }: { onDone: () => void }) {
   /** What the user wants to be called. Empty: they skipped it. */
   const [ownName, setName] = useState(state.profile.name);
   const name = shown ? shown.name ?? "" : ownName;
-  const [ownHealth, setHealth] = useState<null | "none" | "skip">(null);
-  const health = shown ? shown.health ?? null : ownHealth;
-  /** The large "anything we should know?" box */
-  const [ownAbout, setAbout] = useState("");
-  const about = shown ? shown.about ?? "" : ownAbout;
   const [ownConnected, setConnected] = useState(false);
   const connected = shown ? !!shown.connected : ownConnected;
   const [connecting, setConnecting] = useState(false);
@@ -66,8 +75,6 @@ export function Onboarding({ onDone }: { onDone: () => void }) {
     setTrail(trail.slice(0, -1));
     setStep(prev);
   };
-  const note = (text: string, where: string) => dispatch({ type: "addNote", text, where: `Onboarding: ${where}` });
-
   const idx = ORDER.indexOf(step);
 
   /** Google's sign-in opens in a new tab; once the backend has the tokens, the user's own weeks are imported. */
@@ -83,17 +90,6 @@ export function Onboarding({ onDone }: { onDone: () => void }) {
     });
   };
 
-  /**
-   * The health page. The box takes anything the coach should know and is kept
-   * as a note. Text without "No health conditions" is treated as a condition:
-   * moderate activity only, and check with a clinician before anything vigorous.
-   */
-  const healthFlag = health === "skip" || (health !== "none" && about.trim() !== "");
-  const continueHealth = () => {
-    if (about.trim()) note(about.trim(), "anything we should know");
-    go("likes");
-  };
-
   const finish = () => {
     dispatch({
       type: "completeOnboarding",
@@ -104,7 +100,8 @@ export function Onboarding({ onDone }: { onDone: () => void }) {
         enjoyed: [], access: {},
         // No equipment asked: suggestions aren't limited by equipment until the user sets it in Preferences.
         equipment: undefined,
-        hasHealthCondition: healthFlag, fitbitConnected: connected,
+        // Not asked any more: Health condition starts off, and the user can turn it on in Preferences.
+        hasHealthCondition: false, fitbitConnected: connected,
         categoryPrefs: prefs,
       },
       plan: START_PLAN,
@@ -115,7 +112,7 @@ export function Onboarding({ onDone }: { onDone: () => void }) {
 
   return (
     <div className="onb">
-      {step !== "welcome" && (
+      {step !== "welcome" && step !== "exit" && (
         <div className="onb-top">
           <button className="onb-back" onClick={back} disabled={trail.length === 0 && !inDemo}><BackIcon />Back</button>
           <div className="onb-progress" aria-label={`Step ${idx + 1} of ${ORDER.length}`}>
@@ -191,35 +188,32 @@ export function Onboarding({ onDone }: { onDone: () => void }) {
           </div>
           {connectFailed && <p className="small muted" role="status">Fitbit wasn't connected. Try again, and finish the sign-in in the tab that opens.</p>}
           <div className="actions">
-            <button className="btn btn-primary btn-block" onClick={() => go("health")}>{connected ? "Continue" : "Skip for now"}</button>
+            <button className="btn btn-primary btn-block" onClick={() => go("disclaimer")}>{connected ? "Continue" : "Skip for now"}</button>
           </div>
         </>
       )}
 
-      {step === "health" && (
+      {step === "disclaimer" && (
         <>
           <div className="grow">
-            <h1>Anything we should know?</h1>
-            <p className="lead">For example heart disease, high blood pressure, diabetes, pregnancy or an injury. If there's something, I'll skip vigorous suggestions and suggest checking with a clinician first.</p>
-            <label className="sr-only" htmlFor="about">Anything we should know</label>
-            <textarea
-              id="about"
-              className="about-box"
-              rows={6}
-              value={about}
-              onChange={(e) => setAbout(e.target.value)}
-              placeholder="Tell me anything that matters for your exercise: a condition, an injury, medication, or something you'd rather avoid."
-            />
-            {about.trim() && health !== "none" && (
-              <p className="small muted" role="status" style={{ marginTop: 8 }}>Thanks. I'll keep to moderate activity for now and suggest checking with a clinician before anything vigorous.</p>
-            )}
-            <div className="choice" style={{ marginTop: 16 }}>
-              <button aria-pressed={health === "none"} onClick={() => setHealth(health === "none" ? null : "none")}><b>No health conditions</b></button>
-              <button aria-pressed={health === "skip"} onClick={() => setHealth(health === "skip" ? null : "skip")}><b>Prefer not to say</b><span>I'll play it safe with moderate activity</span></button>
-            </div>
+            <h1>Before you start</h1>
+            <p className="lead">{DISCLAIMER}</p>
           </div>
           <div className="actions">
-            <button className="btn btn-primary btn-block" onClick={continueHealth} disabled={!health && !about.trim()}>Continue</button>
+            <button className="btn btn-primary btn-block" onClick={() => go("likes")}>{AGREE}</button>
+            <button className="btn btn-quiet btn-block" onClick={() => go("exit")}>{DISAGREE}</button>
+          </div>
+        </>
+      )}
+
+      {step === "exit" && (
+        <>
+          <div className="grow">
+            <h1>You can't use the app without agreeing</h1>
+            <p className="lead">You can close this page now. If you change your mind, go back and read the disclaimer again.</p>
+          </div>
+          <div className="actions">
+            <button className="btn btn-primary btn-block" onClick={back}>{BACK_TO_DISCLAIMER}</button>
           </div>
         </>
       )}

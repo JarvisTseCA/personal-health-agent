@@ -85,11 +85,8 @@ describe("every demo flow", () => {
     }
   });
 
-  it("plays quicker where a flow asks: the first visit in about 15 seconds, a new week's days in 6 or less", () => {
+  it("plays quicker where a flow asks: a new week's days in 6 seconds or less", () => {
     const seconds = (frames: Array<{ ms: number }>) => frames.reduce((t, fr) => t + fr.ms, 0) / 1000;
-    const visit = built().find((f) => f.id === "onboarding-first-visit")!;
-    expect(seconds(framesOf(visit))).toBeGreaterThan(14);
-    expect(seconds(framesOf(visit))).toBeLessThan(16);
     const week = built().find((f) => f.id === "today-new-week")!;
     expect(seconds(week.steps[2].frames)).toBeLessThanOrEqual(6);
     // The rest of the new week keeps the steady rhythm.
@@ -149,16 +146,23 @@ describe("every demo flow", () => {
     }
   });
 
-  it("has a choice with the flow's own answer first, and a piece to play for every other answer", () => {
+  it("has a choice with a piece to play for every answer but the flow's own, which comes first when the step lists it", () => {
     for (const f of built()) {
       for (const step of f.steps) {
         if (!step.options) continue;
-        expect(step.options.length).toBeGreaterThanOrEqual(2);
-        expect(step.options.map((o) => !!o.main)).toEqual([true, ...step.options.slice(1).map(() => false)]);
-        expect(step.options[0].frames).toEqual([]);
-        for (const other of step.options.slice(1)) expect(other.frames.length).toBeGreaterThanOrEqual(2);
-        // The flow's own answer is what the step's last image taps.
-        expect(step.frames.at(-1)?.view.tap).toBe(step.options[0].label);
+        const own = step.options.filter((o) => o.main);
+        const others = step.options.filter((o) => !o.main);
+        // A step lists the flow's own answer only if it had one to list before; at most four buttons.
+        expect(own.length).toBeLessThanOrEqual(1);
+        expect(step.options.length).toBeLessThanOrEqual(4);
+        if (own.length) {
+          expect(step.options.length).toBeGreaterThanOrEqual(2);
+          expect(step.options.map((o) => !!o.main)).toEqual([true, ...others.map(() => false)]);
+          expect(step.options[0].frames).toEqual([]);
+          // The flow's own answer is what the step's last image taps.
+          expect(step.frames.at(-1)?.view.tap).toBe(step.options[0].label);
+        }
+        for (const other of others) expect(other.frames.length).toBeGreaterThanOrEqual(2);
       }
     }
   });

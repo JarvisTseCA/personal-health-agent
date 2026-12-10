@@ -3,7 +3,7 @@
  * answer move it.
  */
 import { describe, expect, it } from "vitest";
-import { atEnd, frameOf, jump, pick, play, started, stop, tick, type Player } from "./player";
+import { atEnd, frameOf, jump, pick, play, showExample, started, stop, tick, type Player } from "./player";
 import type { DemoFlow, DemoFrame } from "./types";
 
 /** An image that is only a name: the player never looks inside one. */
@@ -99,5 +99,25 @@ describe("a demo flow on the phone", () => {
     expect(pick(flow, p, 1, 5)).toBe(p);
     expect(jump(flow, 99).step).toBe(2);
     expect(jump(flow, -1).step).toBe(0);
+  });
+
+  it("a flow with several examples shows one at a time: picking another makes its steps the flow's own", () => {
+    const urgent = [{ label: "ask one", frames: [image("u1")] }, { label: "stopped one", frames: [image("u2")] }];
+    const medical = [{ label: "ask two", frames: [image("m1"), image("m2")] }, { label: "stopped two", frames: [image("m3")] }];
+    const several: DemoFlow = { ...flow, steps: urgent, examples: [{ label: "Urgent", steps: urgent }, { label: "Medical advice", steps: medical }], example: 0 };
+    const second = showExample(several, 1);
+    expect(second.example).toBe(1);
+    expect(second.steps).toBe(medical);
+    expect(second.examples).toBe(several.examples);
+    expect(named(frameOf(second, started()))).toBe("m1");
+    // It plays through like any flow, and stops at its own end.
+    let p = started();
+    for (let i = 0; i < 10 && p.playing; i++) p = tick(second, p);
+    expect(named(frameOf(second, p))).toBe("m3");
+    expect(atEnd(second, p)).toBe(true);
+    // Back to the first; an example that isn't there, or a flow without examples, changes nothing.
+    expect(showExample(second, 0).steps).toBe(urgent);
+    expect(showExample(several, 5)).toBe(several);
+    expect(showExample(flow, 1)).toBe(flow);
   });
 });

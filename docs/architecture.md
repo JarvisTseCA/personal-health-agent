@@ -324,7 +324,7 @@ card says so and offers "Try again"; the in-app ranker's pick is not shown in it
 
 **The numbers.** `GET /api/numbers?date=…` gives every number on the screens for one day: this week
 (done, each day's target, today's share), the streak, trophies, past weeks and months, the goal
-offer, the Summary page and VO2 max. The `/api/memory` routes give the same numbers in their reply
+offer, the last four weeks' summary (no page shows it since Dec 9, 2026) and VO2 max. The `/api/memory` routes give the same numbers in their reply
 when the request has `?date=`, so right after a save the app has the numbers that follow from it.
 
 Rules the numbers follow:
@@ -353,7 +353,7 @@ Rules the numbers follow:
 |---|---|
 | `backend/app/memory.py` | Memory: its tables; store, read, take one entry out, forget a user |
 | `backend/app/calculator.py` | This week's numbers: each day's target, what is left, today's share |
-| `backend/app/progress.py` | The streak, trophies, past weeks, months, the goal offer and the Summary page's numbers |
+| `backend/app/progress.py` | The streak, trophies, past weeks, months, the goal offer and the last four weeks' summary numbers |
 | `backend/app/memory_numbers.py` | All the numbers for one day in one piece; and the recent part of Memory, as the app is given it |
 | `backend/app/memory_suggest.py` | From the check-in and Memory to the request the table route takes |
 | `src/state/memorySession.ts` | The app running with the backend: opening from Memory, and how each step is taken |
@@ -692,7 +692,7 @@ other's Fitbit.
 
 On a wide screen the left side of the website (`src/components/SidePanel.tsx`) follows the page the
 phone is on: the app's name, two or three sentences on that page (`src/demo/pages.ts`), and that
-page's demo flows. There are eighteen flows (`src/demo/flows.ts`), listed in the README. They are
+page's demo flows. There are twenty-four flows (`src/demo/flows.ts`), listed in the README. They are
 frontend only and the same with or without the backend.
 
 **A flow is a film made ahead of time.** Each image of it is a whole state of the app plus which
@@ -731,8 +731,7 @@ DemoLayer inside the phone (demo/DemoLayer.tsx)   the app's screens draw the ima
 - **The app stays underneath.** The phone has two layers (`src/App.tsx`): the app itself, kept
   as it is and out of sight while a flow is on, and the flow's image on top. *Back to the app*
   removes the top layer, so the demo user, the page and everything typed are as they were. The demo
-  controls are dimmed meanwhile. A window made narrower than the left side's breakpoint closes the
-  flow.
+  controls are dimmed meanwhile. A flow stays open when the window is made narrower or wider.
 - **The app underneath starts nothing of its own meanwhile.** An open sheet doesn't close on
   Escape (`useCovered` in `demo/frame.ts`), a real Fitbit's automatic sync waits for the next time
   the tab comes back (`state/store.tsx`), and if the browser's Back button moved the page, *Back to
@@ -752,7 +751,27 @@ DemoLayer inside the phone (demo/DemoLayer.tsx)   the app's screens draw the ima
   (`demo/charts.ts`), and drawn by the same components as a real reply.
 - **Choices.** A step with more than one way on lists its answers (`DemoOption`). The first is the
   main line and has no images of its own: they are the next step's. Each other answer is a short
-  piece that plays from the step's image and stops.
+  piece that plays from the step's image and stops. Ten answers in five flows (`today.ts`, `chat.ts`,
+  `progress.ts`) are about changed plans and what the app can't do.
+- **Examples.** A flow that shows several examples of one thing (`DemoFlow.examples`) has a row of
+  buttons above its steps; the steps are the picked example's, and picking another plays it from its
+  start. *Questions the agent won't answer* in `demo/flows/chat.ts` has three: *Urgent*, *Medical
+  advice* and *Off topic*, each with the fixed reply from `backend/chat_content/fixed_replies.csv`.
+  *Chart: this week* and *Chart: VO2 max* end with a follow-up question under the chart.
+
+**Phones and tablets.** Under 1080px wide (`src/styles.css`, "Phones and tablets") the three parts of
+the website, the demo flows, the app and the demo controls, show one at a time under a switch bar
+(`src/components/SwitchBar.tsx`; the choice is `pane` in `src/App.tsx`). The parts not picked stay as
+they are, out of sight, and choosing *Demo flows* or *Demo controls* stops a flow that is playing.
+The *Demo flows* part starts with five page buttons (`PAGE_BUTTON` in `src/demo/pages.ts`) and then
+the same tiles as the left side (`SidePanel.tsx`); pressing anything that changes what the phone shows
+brings the app back in sight. While a flow is on the phone, a play bar at the top (on a phone a card that lies over the app, which
+gets the bar's height as `--play-h` and starts its page below it; on a tablet above the phone's frame)
+(`src/components/PlayBar.tsx`) shows its title, *Stop* or *Play*, *Back to the app*, a numbered dot per
+step, the step's name, the example buttons and the step's answers, made of the same pieces as the
+chart on the left. Under 760px the app fills the screen without the phone's frame; from 760px to
+1080px the frame stays. The demo controls' heading has a QR-code button that opens a dialog
+(`src/components/QrDialog.tsx`) with `src/assets/live-demo-qr.svg` and the live demo's address.
 
 **Adding or changing a flow**
 
@@ -764,7 +783,8 @@ DemoLayer inside the phone (demo/DemoLayer.tsx)   the app's screens draw the ima
 | How long a step stays | `STEP_MS` and `TAP_MS` in `src/demo/reel.ts` |
 | The order of the flows, or a new one | `src/demo/flows.ts` |
 
-**Tests** (`src/demo/*.test.ts(x)`, `src/demo/flows/*.test.ts`, `src/components/SidePanel.test.tsx`):
+**Tests** (`src/demo/*.test.ts(x)`, `src/demo/flows/*.test.ts`, `src/components/SidePanel.test.tsx`,
+`SwitchBar.test.tsx`, `PlayBar.test.tsx`, `QrDialog.test.tsx`, `src/App.test.tsx`):
 the player's moves; every flow builds twice into the same images, each drawn by the real screens;
 each flow's labels, sentences and numbers; the charts pass the same reader as the backend's; and
 the left side's list, chart and buttons. The tests draw pages to text, so what needs a browser is
@@ -777,7 +797,9 @@ place, taps being ignored, and no request being sent while a flow is on.
 (`src/backendPage/`): a diagram of the backend, a card for each box with pseudocode in numbered
 steps, the real code of each step, and one example workout followed from Fitbit to Memory. The
 README says what a visitor sees. The page is frontend only: it asks nothing of the backend, so it
-is the same with the backend, without it, and on the hosted demo.
+is the same with the backend, without it, and on the hosted demo. On phones and tablets it is one
+column with a *← Back to the demo* button above the title, and on a phone the diagram is shown large
+and moved sideways on its sheet (`.bp-*` in `src/styles.css`).
 
 **Opening and closing change nothing.** `App.tsx` keeps the demo as it is underneath, out of sight
 and out of reach, and puts the page over it; the page's code is only loaded when it is first

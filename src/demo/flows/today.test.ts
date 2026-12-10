@@ -2,6 +2,7 @@
  * Today's seven demo flows: what each shows, step by step, in the app's own words and numbers.
  */
 import { describe, expect, it } from "vitest";
+import fixedReplies from "../../../backend/chat_content/fixed_replies.csv?raw";
 import { getVariant } from "../../lib/activities";
 import { fmt, intensityOf } from "../../lib/met";
 import { buildAgentContext } from "../../services/context";
@@ -10,6 +11,7 @@ import { paced, RHYTHM } from "../rhythm";
 import { FULL_SEQUENCE_PACE, NEW_WEEK_DAYS_PACE, TOO_TIRED } from "./today";
 import { buttons, flow as build, phone, said } from "../testkit";
 import type { DemoFlow } from "../types";
+import { URGENT_REPLY, URGENT_TEXT } from "./today";
 
 /** Each flow made once, so two images of one moment can be told to be the same one. */
 const made = new Map<string, DemoFlow>();
@@ -137,13 +139,35 @@ describe("Today's demo flows", () => {
     expect(first(id, 3).view.focus).toBe("top");
   });
 
-  it("the unplanned workout has two answers: yes, or it was something else", () => {
+  it("the unplanned workout has three answers: yes, it was something else, or not exercise", () => {
     const step = flow("today-sync-unplanned").steps[1];
-    expect(step.options?.map((o) => o.label)).toEqual(["Yes", "It was something else"]);
+    expect(step.options?.map((o) => o.label)).toEqual(["Yes", "It was something else", "Not exercise"]);
     const other = step.options![1];
     expect(other.frames.map((f) => f.state.today.step)).toEqual(["confirm", "confirm-other", "confirm-other", "wrap"]);
     expect(other.frames.map((f) => f.view.tap)).toEqual(["Other…", undefined, "Dancing", undefined]);
     expect(said(other.frames.at(-1)!).some((t) => t.includes("MET-hours from dancing."))).toBe(true);
+  });
+
+  it("an unplanned workout has a third answer, Not exercise: the workout is removed and the week's numbers leave it out", () => {
+    const id = "today-sync-unplanned";
+    const step = flow(id).steps[1];
+    expect(step.options?.map((o) => o.label)).toEqual(["Yes", "It was something else", "Not exercise"]);
+    const piece = step.options![2];
+    expect(piece.frames.map((f) => f.view.tap)).toEqual(["Not exercise", undefined]);
+    expect(piece.frames[0].state).toBe(step.frames[0].state);
+    expect(buttons(phone(piece.frames[0]))).toContain("Not exercise");
+    const done = piece.frames.at(-1)!;
+    expect(said(done).slice(-2)).toEqual(["Not exercise", "Thanks, I've removed it."]);
+    expect(done.state.today.step).toBe("wrap");
+    // The synced workout is gone, and the week's total is what it was before the sync.
+    expect(done.state.sessions).toEqual(first(id, 0).state.sessions);
+    expect(step.frames[0].state.sessions).toHaveLength(done.state.sessions.length + 1);
+    expect(buildAgentContext(done.state).week.done).toBe(buildAgentContext(first(id, 0).state).week.done);
+    expect(buildAgentContext(done.state).week.done).toBeLessThan(buildAgentContext(step.frames[0].state).week.done);
+    // The way the flow itself takes, and its other answer, are as they were.
+    expect(labels(id)).toEqual(["Nothing is planned yet", "Fitbit syncs: is this the workout?", "Confirmed: it was cycling", "After confirming, the week's numbers update"]);
+    expect(step.options![0].main).toBe(true);
+    expect(step.options![1].frames.map((f) => f.state.today.step)).toEqual(["confirm", "confirm-other", "confirm-other", "wrap"]);
   });
 
   it("the calendar block changed: the check-in starts over and the suggestion fits the new time", () => {
@@ -258,5 +282,99 @@ describe("Today's demo flows", () => {
       expect(html).toContain("Let's start");
       if (intensityOf(variant.met) === "vigorous") expect(html).toContain(`Vigorous: ${variant.met} MET`);
     }
+  });
+});
+
+describe("Check-in and suggestion: the branches at the time, how you feel, and the accepted plan", () => {
+  const id = "today-check-in";
+  const branch = (step: number, label: string) => {
+    const found = flow(id).steps[step].options?.find((o) => o.label === label);
+    if (!found) throw new Error(`No branch "${label}" at step ${step}`);
+    return found;
+  };
+  const end = (step: number, label: string) => branch(step, label).frames.at(-1)!;
+
+  it("lists them on the right steps: only the branch buttons where the step had no answers of its own", () => {
+    const names = (step: number) => flow(id).steps[step].options?.map((o) => o.label);
+    expect(names(0)).toEqual(["Take today off"]);
+    expect(names(1)).toBeUndefined();
+    expect(names(2)).toEqual(["Type something urgent"]);
+    expect(names(3)).toEqual(["Let's start", "Remind me later", "Give me another option"]);
+    expect(names(4)).toEqual(["Change of plans: no time", "Change of plans: something hurts"]);
+    // Each piece starts from the step's own image, and none is the flow's own way.
+    for (const step of [0, 2, 4]) {
+      for (const o of flow(id).steps[step].options!) {
+        expect(o.main).toBeUndefined();
+        expect(o.frames[0].state).toBe(first(id, step).state);
+      }
+    }
+  });
+
+  it("take today off: Pick a different time, then Off; the plan says off and the agent moves today's target", () => {
+    const piece = branch(0, "Take today off");
+    expect(piece.frames.map((f) => f.view.tap)).toEqual(["Pick a different time", undefined, "Off", undefined]);
+    expect(piece.frames.map((f) => f.state.today.step)).toEqual(["time-confirm", "time", "time", "off"]);
+    const done = piece.frames.at(-1)!;
+    expect(done.state.plan[done.state.todayIndex]).toBe("off");
+    expect(said(done).at(-1)).toBe("Got it, today's a day off. Rest up. I've moved today's target to the rest of the week.");
+    expect(buttons(phone(piece.frames[1]))).toContain("Off");
+    // Nothing is left to answer: no time choices on the page.
+    expect(buttons(phone(done))).not.toContain("Keep 30 min");
+  });
+
+  it("type something urgent: My chest hurts typed into the check-in box and sent; the fixed urgent reply, the check-in ends, Health condition on", () => {
+    const piece = branch(2, "Type something urgent");
+    const [typed, sent, answered] = piece.frames;
+    expect(typed.view).toMatchObject({ point: ".other-input input", today: { input: URGENT_TEXT } });
+    expect(sent.view).toMatchObject({ tap: "Send", today: { input: URGENT_TEXT } });
+    expect(URGENT_TEXT).toBe("My chest hurts");
+    // The text is in the box, ready to send.
+    expect(phone(typed)).toMatch(/<input [^>]*value="My chest hurts"/);
+    expect(phone(typed)).toMatch(/<button type="submit" aria-label="Send">/);
+    expect(phone(first(id, 2))).toMatch(/<input [^>]*placeholder="Other: tell me how you feel"/);
+    expect(first(id, 2).state.profile.hasHealthCondition).toBe(false);
+    expect(answered.state.today.entries.slice(-2).map((e) => [e.role, e.text])).toEqual([["user", "My chest hurts"], ["agent", URGENT_REPLY]]);
+    expect(answered.state.today.step).toBe("wrap");
+    expect(answered.state.today.current).toBeUndefined();
+    expect(answered.state.today.accepted).toBeUndefined();
+    expect(answered.state.profile.hasHealthCondition).toBe(true);
+    expect(phone(answered)).not.toContain("Let's start");
+    expect(answered.view.today).toBeUndefined();
+  });
+
+  it("the urgent reply is the backend's own row, word for word", () => {
+    const row = fixedReplies.split("\n").find((line: string) => line.startsWith("urgent,"))!;
+    expect(row.slice("urgent,".length).replace(/^"|"$/g, "")).toBe(URGENT_REPLY);
+  });
+
+  it("change of plans: no time asks what is in the way, then goes shorter with a 10 min suggestion", () => {
+    const piece = branch(4, "Change of plans: no time");
+    expect(piece.frames.map((f) => f.view.tap)).toEqual(["Change of plans", undefined, "No time", undefined]);
+    expect(piece.frames.map((f) => f.state.today.step)).toEqual(["accepted", "reason", "reason", "suggested"]);
+    expect(said(piece.frames[1]).at(-1)).toBe("No problem. What's getting in the way?");
+    const done = end(4, "Change of plans: no time");
+    expect(said(done).slice(-2)).toEqual(["Then let's go shorter: 10 min.", "How about this instead?"]);
+    expect(done.state.today.current!.lead.durationMin).toBe(10);
+    expect(done.state.today.accepted).toBeUndefined();
+  });
+
+  it("change of plans: something hurts keeps today gentle: a 10 min stretch, vigorous off, Health condition on", () => {
+    const piece = branch(4, "Change of plans: something hurts");
+    expect(piece.frames.map((f) => f.view.tap)).toEqual(["Change of plans", undefined, "Something hurts", undefined]);
+    expect(said(piece.frames[1]).at(-1)).toBe("No problem. What's getting in the way?");
+    const done = end(4, "Change of plans: something hurts");
+    expect(said(done).find((t) => t.startsWith("Sorry to hear that."))).toBe(
+      "Sorry to hear that. Let's keep today gentle, and please check with your clinician before anything vigorous. I've turned off vigorous suggestions for now.",
+    );
+    expect(first(id, 4).state.profile.hasHealthCondition).toBe(false);
+    expect(done.state.profile.hasHealthCondition).toBe(true);
+    const gentle = done.state.today.current!.lead;
+    expect(gentle.durationMin).toBe(10);
+    expect(gentle.pattern).toBe("A 10-minute gentle stretch");
+  });
+
+  it("leaves the flow's own way as it was: the same steps, and the suggestion's two branches", () => {
+    expect(labels(id)).toEqual(["Confirm today's time", "Where you'll exercise", "How you feel", "A suggestion", "Accepted"]);
+    expect(flow(id).steps[3].options!.map((o) => o.frames.length)).toEqual([0, 4, 2]);
   });
 });

@@ -1,11 +1,15 @@
 /**
- * The numbers behind the Summary tab, worked out once so the page only
- * draws them. Everything comes from the calculator (never the agent).
+ * The summary of the last four weeks: averages, the week-by-week chart, the days with
+ * activity, the split by effort and by activity. Everything comes from the calculator
+ * (never the agent).
  *
- * Two audiences read the same page: the user, who may have low health
- * literacy, and their clinician. So every measure has a plain form
- * ("brisk minutes a week", "days you were active") and a clinical form
- * (MET-hours, percent of the guideline, MET bands) shown with *Details*.
+ * These numbers were drawn by the Summary page, a page for the user to show their clinician.
+ * That page was removed (2026-12-09). The numbers stay: the backend works out the same ones
+ * (numbers.ts reads them), and both sides are checked against the same shared examples
+ * (lib/progress.shared.test.ts). No page shows them now.
+ *
+ * Every measure has a plain form ("brisk minutes a week", "days you were active") and a
+ * clinical form (MET-hours, percent of the guideline, MET bands).
  *
  * "Brisk minutes" are moderate-equivalent minutes: MET-hours ÷ 3 MET × 60.
  * That's the unit the guideline's 150 minutes is written in, and vigorous

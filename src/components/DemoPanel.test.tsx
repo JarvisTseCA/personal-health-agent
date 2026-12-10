@@ -16,10 +16,9 @@ import type { DemoFrame } from "../demo/types";
 import type { BackendHealth } from "../services/backend";
 import { showNumbers } from "../services/numbers";
 import { numbersLike } from "../services/numbers.testkit";
-import { isHidden } from "../state/screens";
 import { initialState, personaProfile, reducer, StoreProvider } from "../state/store";
 import type { AppState } from "../state/types";
-import { BackendStatus, DemoPanel, SCENARIOS, scenarioLabel, SEE_BACKEND, SMALL_PRINT, suggestionsFrom } from "./DemoPanel";
+import { BackendStatus, DemoPanel, SCENARIOS, scenarioLabel, SEE_BACKEND, SHOW_QR, SMALL_PRINT, suggestionsFrom } from "./DemoPanel";
 
 afterEach(() => showNumbers(null, null));
 
@@ -51,16 +50,15 @@ const panels = () => [panel(), panel(skipped()), panel(alex())];
 /** The four blocks, in the order they come. */
 const blocks = (html: string) => [...html.matchAll(/<section\b[^>]*>.*?<\/section>/gs)].map(([all]) => all);
 const titles = (html: string) => [...html.matchAll(/<h3>([^<]+)<\/h3>/g)].map(([, title]) => title);
-const buttons = (html: string) => [...html.matchAll(/<button\b[^>]*>(.*?)<\/button>/gs)].map(([, inner]) => inner.replace(/<[^>]+>/g, "").trim());
+/** What each button says; a button that is only an icon, what it is called. */
+const buttons = (html: string) => [...html.matchAll(/<button\b([^>]*)>(.*?)<\/button>/gs)]
+  .map(([, attrs, inner]) => inner.replace(/<[^>]+>/g, "").trim() || attrs.match(/aria-label="([^"]*)"/)?.[1] || "");
 /** The opening tag of the button with this text. */
 function button(html: string, text: string): string {
   const found = html.match(new RegExp(`<button\\b[^>]*>${text}</button>`));
   if (!found) throw new Error(`No button called ${text}`);
   return found[0];
 }
-
-/** Summary is hidden for now (state/screens.ts); its button comes back with it. */
-const openSummary = isHidden("summary") ? [] : ["Open Summary"];
 
 describe("the demo controls", () => {
   it("come in four blocks under their titles, in this order", () => {
@@ -107,19 +105,19 @@ describe("the demo controls", () => {
 
   it("Shortcuts: past onboarding or back to it first, then the check-in again, then the whole demo", () => {
     const [fresh, past, named] = panels().map((html) => buttons(blocks(html)[1]));
-    expect(fresh).toEqual(["Skip onboarding", "Restart check-in", ...openSummary, "Reset demo"]);
-    expect(past).toEqual(["Back to onboarding", "Restart check-in", ...openSummary, "Reset demo"]);
-    expect(named).toEqual(["Restart check-in", ...openSummary, "Reset demo"]);
+    expect(fresh).toEqual(["Skip onboarding", "Restart check-in", "Reset demo"]);
+    expect(past).toEqual(["Back to onboarding", "Restart check-in", "Reset demo"]);
+    expect(named).toEqual(["Restart check-in", "Reset demo"]);
   });
 
   it("Skip onboarding is there until onboarding is done, and Restart check-in waits for it", () => {
     const fresh = panel();
-    expect(buttons(fresh)).toEqual(["Skip onboarding", "Restart check-in", ...openSummary, "Reset demo", SEE_BACKEND]);
+    expect(buttons(fresh)).toEqual([SHOW_QR, "Skip onboarding", "Restart check-in", "Reset demo", SEE_BACKEND]);
     expect(button(fresh, "Restart check-in")).toContain("disabled");
     expect(button(fresh, "Reset demo")).not.toContain("disabled");
 
     const named = panel(alex());
-    expect(buttons(named)).toEqual(["Restart check-in", ...openSummary, "Reset demo", SEE_BACKEND]);
+    expect(buttons(named)).toEqual([SHOW_QR, "Restart check-in", "Reset demo", SEE_BACKEND]);
     expect(button(named, "Restart check-in")).not.toContain("disabled");
   });
 
@@ -136,7 +134,7 @@ describe("the demo controls", () => {
 
   it("Back to onboarding takes Skip onboarding's place once Fresh start is past onboarding", () => {
     const past = panel(skipped());
-    expect(buttons(past)).toEqual(["Back to onboarding", "Restart check-in", ...openSummary, "Reset demo", SEE_BACKEND]);
+    expect(buttons(past)).toEqual([SHOW_QR, "Back to onboarding", "Restart check-in", "Reset demo", SEE_BACKEND]);
     expect(button(past, "Back to onboarding")).not.toContain("disabled");
     expect(button(past, "Restart check-in")).not.toContain("disabled");
     // In the same place: first in Shortcuts.
@@ -150,7 +148,7 @@ describe("the demo controls", () => {
   it("a demo user with a name has neither: they never go through onboarding", () => {
     for (const p of PERSONAS.filter((x) => x.id !== "fresh")) {
       const html = panel(reducer(initialState(), { type: "loadPersona", personaId: p.id }));
-      expect(buttons(blocks(html)[1])).toEqual(["Restart check-in", ...openSummary, "Reset demo"]);
+      expect(buttons(blocks(html)[1])).toEqual(["Restart check-in", "Reset demo"]);
       expect(html).not.toContain("Back to onboarding");
       expect(html).not.toContain("Skip onboarding");
     }

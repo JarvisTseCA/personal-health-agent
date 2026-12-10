@@ -1,18 +1,19 @@
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, type ComponentType } from "react";
 import { DemoPanel } from "./components/DemoPanel";
+import { PlayBar } from "./components/PlayBar";
 import { usePageEntry } from "./components/Motion";
 import { SidePanel } from "./components/SidePanel";
+import { SwitchBar, type Pane } from "./components/SwitchBar";
 import { DemoLayer } from "./demo/DemoLayer";
 import { useDemo } from "./demo/DemoProvider";
 import { pageOf } from "./demo/pages";
-import { BeachIcon, ChatIcon, ProgressIcon, GearIcon, SummaryIcon, TodayIcon } from "./components/Icons";
+import { BeachIcon, ChatIcon, ProgressIcon, GearIcon, TodayIcon } from "./components/Icons";
 import { ChatScreen } from "./screens/ChatScreen";
 import { Onboarding } from "./screens/Onboarding";
 import { PreferencesSheet } from "./screens/PreferencesSheet";
 import { ProgressScreen } from "./screens/ProgressScreen";
 import { SettingsScreen } from "./screens/SettingsScreen";
 import { ShowcaseScreen } from "./screens/ShowcaseScreen";
-import { SummaryScreen } from "./screens/SummaryScreen";
 import { fmt } from "./lib/met";
 import { TodayScreen } from "./screens/TodayScreen";
 import { useStore } from "./state/store";
@@ -24,19 +25,25 @@ const TABS: Array<{ id: Screen; label: string; Icon: ComponentType<{ className?:
   { id: "today", label: "Today", Icon: TodayIcon },
   { id: "progress", label: "Progress", Icon: ProgressIcon },
   { id: "chat", label: "Chat", Icon: ChatIcon },
-  { id: "summary", label: "Summary", Icon: SummaryIcon },
   { id: "settings", label: "Settings", Icon: GearIcon },
 ];
 
-const SCREENS: Screen[] = ["onboarding", "today", "progress", "chat", "summary", "showcase", "settings"];
-/** Old links: Week and Medals are now part of Progress; Coach is now Chat; Clinician is now Summary. */
-const RENAMED: Record<string, Screen> = { week: "progress", medals: "progress", coach: "chat", clinician: "summary" };
+const SCREENS: Screen[] = ["onboarding", "today", "progress", "chat", "showcase", "settings"];
+/**
+ * Old links: Week and Medals are now part of Progress; Coach is now Chat. The Summary page is gone
+ * (2026-12-09): its old links (#summary, and #clinician before that) name no screen, so they open Today.
+ */
+const RENAMED: Record<string, Screen> = { week: "progress", medals: "progress", coach: "chat" };
+
+/** The screen a link's name stands for (the part after #); null when it names none that can be opened. */
+export function screenNamed(name: string): Screen | null {
+  const h = (RENAMED[name] ?? name) as Screen;
+  return SCREENS.includes(h) && !isHidden(h) ? h : null;
+}
 
 /** Screen lives in the URL hash (#progress) so links and refreshes keep your place. */
 function readHash(): Screen | null {
-  const raw = window.location.hash.replace(/^#\/?/, "");
-  const h = (RENAMED[raw] ?? raw) as Screen;
-  return SCREENS.includes(h) && !isHidden(h) ? h : null;
+  return screenNamed(window.location.hash.replace(/^#\/?/, ""));
 }
 
 function Clock() {
@@ -126,7 +133,6 @@ export function PhoneBody({ screen, go }: { screen: Screen; go: (to: Screen) => 
           {active === "onboarding" && <Onboarding onDone={() => go("today")} />}
           {active === "today" && <TodayScreen go={go} openPrefs={() => dispatch({ type: "overlay", overlay: "prefs" })} />}
           {active === "progress" && <ProgressScreen />}
-          {active === "summary" && <SummaryScreen go={go} />}
           {active === "showcase" && <ShowcaseScreen />}
           {active === "settings" && <SettingsScreen />}
         </main>
@@ -151,7 +157,7 @@ export function PhoneBody({ screen, go }: { screen: Screen; go: (to: Screen) => 
         </nav>
       )}
 
-      {overlay === "prefs" && <PreferencesSheet onClose={close} openSummary={() => { close(); go("summary"); }} openSettings={() => { close(); go("settings"); }} />}
+      {overlay === "prefs" && <PreferencesSheet onClose={close} openSettings={() => { close(); go("settings"); }} />}
 
       {state.toast && (
         <div className="toast" role="status">
@@ -174,8 +180,33 @@ const onBackendPage = () => !!(window.history.state as { backendPage?: boolean }
 
 export default function App() {
   const { state } = useStore();
-  const { flow, frame } = useDemo();
+  const { flow, frame, stop } = useDemo();
   const [screen, setScreen] = useState<Screen>(() => readHash() ?? "today");
+
+  // On phones and tablets one of the three parts shows at a time (components/SwitchBar.tsx); a
+  // wide screen shows all three and takes no notice of this. The parts not picked stay as they
+  // are underneath. A flow that is playing stops where it is when the app goes out of sight, so
+  // coming back finds the step it was on.
+  const [pane, setPane] = useState<Pane>("app");
+  const choose = useCallback((to: Pane) => {
+    if (to !== "app") stop();
+    setPane(to);
+  }, [stop]);
+  /** A flow picked or moved from the list of flows: the app comes back in sight to show it. */
+  const showApp = useCallback(() => setPane("app"), []);
+  // What the keyboard was on can go out of sight with its part, or go away with the play bar when
+  // its flow closes. On a small screen the keyboard then goes on from the bar's button of the part
+  // that is showing; a wide screen has no such button, and nothing happens there.
+  const paneSeen = useRef(false);
+  useEffect(() => {
+    if (!paneSeen.current) {
+      paneSeen.current = true;
+      return;
+    }
+    const at = document.activeElement;
+    const lost = !at || at === document.body || getComputedStyle(at).visibility === "hidden";
+    if (lost) document.querySelector<HTMLElement>('.switch-tab[aria-pressed="true"]')?.focus();
+  }, [pane, flow?.id]);
 
   const go = useCallback((to: Screen) => {
     const s = isHidden(to) ? "today" : to;
@@ -248,9 +279,13 @@ export default function App() {
 
   return (
     <>
-    <div className="desk" aria-hidden={backend ? true : undefined} {...(backend ? { inert: "" } : {})}>
-      <SidePanel page={pageOf(activeScreen(state.onboarded, screen))} />
+    <div className="desk" data-pane={pane} aria-hidden={backend ? true : undefined} {...(backend ? { inert: "" } : {})}>
+      <SwitchBar pane={pane} choose={choose} />
+      <SidePanel page={pageOf(activeScreen(state.onboarded, screen))} onShow={showApp} />
 
+      {/* The app's part: on a wide screen only the phone (styles.css: this wrapper lays out nothing there). */}
+      <div className="stage">
+      <PlayBar />
       <div className="phone">
         {/* The app itself. While a demo flow is on the phone it stays as it is underneath, out of sight, so "Back to the app" finds it unchanged. */}
         <div className={`phone-layer${frame ? " is-away" : ""}`} aria-hidden={frame ? true : undefined}>
@@ -262,6 +297,7 @@ export default function App() {
             <PhoneBody screen={frame.screen} go={nowhere} />
           </DemoLayer>
         )}
+      </div>
       </div>
 
       <DemoPanel go={go} away={!!frame} seeBackend={seeBackend} />

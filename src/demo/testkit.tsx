@@ -17,9 +17,10 @@ export function flow(id: string): DemoFlow {
   return buildFlow(script);
 }
 
-/** Every image of a flow: its steps' in order, then each option's piece. */
+/** Every image of a flow: its steps' in order, each followed by its options' pieces; of every example, when it has several. */
 export function framesOf(f: DemoFlow): DemoFrame[] {
-  return f.steps.flatMap((s) => [...s.frames, ...(s.options ?? []).flatMap((o) => o.frames)]);
+  const steps = f.examples ? f.examples.flatMap((e) => e.steps) : f.steps;
+  return steps.flatMap((s) => [...s.frames, ...(s.options ?? []).flatMap((o) => o.frames)]);
 }
 
 /**

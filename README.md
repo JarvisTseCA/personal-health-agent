@@ -7,12 +7,16 @@ max), and rewards them with a streak for showing up and a trophy for every week 
 
 **Live demo:** https://jarvistseca.github.io/personal-health-agent/ (redeploys on every push to `main`)
 
+To open it on a phone, scan this code:
+
+<img src="src/assets/live-demo-qr.svg" alt="QR code that opens the live demo" width="200">
+
 This is the **demo build**: every screen is interactive, Fitbit data (including VO2 max) is simulated, and
 the agent answers from pre-written scripts. It follows the team's *PHA App Workflow* doc. The code is organized
 so a real LLM and a database can be plugged in later without rewriting the screens.
 
-**Team:** Kate Tan (clinical informatics / CS), Sarah Danziger, MD (medicine / health),
-Jarvis Tse (HCI / design / CS)
+**Team:** Mengsha (Kate) Tan (Bio / clinical informatics), Sarah Danziger, MD (medicine / health),
+Jarvis Tse (HCI / design / CS), Andy Kim (Biomedical Engineering)
 
 ## Run it
 
@@ -25,7 +29,8 @@ npm run dev
 
 Open the URL Vite prints (usually http://localhost:5173). On a laptop you'll see the app inside a
 phone frame, with a short introduction of the page and its demo flows on the left and the demo controls on
-the right. On a phone (or a narrow window) the app fills the screen.
+the right. Under 1080px wide (a phone, a tablet or a narrow window), a bar at the top shows one of the three at
+a time, and under 760px the app fills the screen without the phone frame (see *Phones and tablets* below).
 To try it on your phone, connect to the same Wi-Fi and open the "Network" URL Vite prints.
 
 | Command | What it does |
@@ -60,6 +65,7 @@ Summary and the old Settings screen (Showcase) are hidden until they're polished
 `#showcase`) open Today, the *Open Summary* buttons in Preferences and the demo panel are hidden, and Chat points
 to Preferences for saved clinician notes. The code stays; remove a screen from `HIDDEN_SCREENS` in
 `src/state/screens.ts` to bring it back.
+*Changed on Dec 9, 2026: the Summary page is removed (see **Summary** below); `HIDDEN_SCREENS` holds only `showcase`.*
 
 **Tell us what you love doing** (onboarding and Settings, `src/components/CategoryChips.tsx`). One chip per
 category of the activity table: Bicycling, Conditioning Exercise, Dancing, Running, Sports, Walking, Water
@@ -92,10 +98,14 @@ Code: `src/components/Vo2Card.tsx`, `src/services/context.ts` (`vo2Of`), `src/se
 
 ### Onboarding (runs once)
 
-**Four pages**: connect Fitbit, tell the agent anything it should know about your health, *Tell us what you
+**Four pages**: connect Fitbit, read a disclaimer and agree to it, *Tell us what you
 love doing* (optional: like or dislike the activity table's categories, see above), and plan the first week (every
 day starts at 10 min). Every page has *Back*. Connecting Fitbit can wait: *Skip for now* goes on without it,
 and it can be connected later in Preferences.
+
+The disclaimer page (*Before you start*) shows one fixed text. *Agree and continue* goes on; *Disagree and exit*
+shows a page that says the app can't be used without agreeing, with *Back to the disclaimer*. Nothing is asked
+about health conditions: a new user starts with *Health condition* off, and the switch stays in Preferences.
 
 The demo opens as *Fresh start*, at the welcome page. Picking one of the named demo users in the demo
 controls skips onboarding and goes straight to Today.
@@ -162,7 +172,7 @@ The daily loop, and the screen the app opens on.
   say "Your clinician suggested it".
 - The settings button opens **Preferences**: ranked activities with access, **equipment at home and at the
   gym**, **feedback from your clinician** (readable and removable), what the agent remembers (declines and
-  notes), the health flag, Fitbit, and a shortcut to the Summary tab.
+  notes), the health flag and Fitbit.
 
 Code: `src/screens/TodayScreen.tsx`, `src/state/today.ts`, `src/lib/moves.ts`, `src/components/VideoCard.tsx`,
 `src/screens/PreferencesSheet.tsx`
@@ -206,7 +216,7 @@ VO2 max questions and keeps the guardrail for pain or dizziness. Tap a message y
 **Feedback from the user's clinician comes in here.** There's no clinician mode in the app; after a visit,
 the user tells the agent what the clinician said:
 
-- **Guided:** *Add feedback from my clinician* (typed, or the button at the bottom of Summary) makes the
+- **Guided:** *Add feedback from my clinician* (typed) makes the
   agent ask "What did your clinician say?" The next message is saved as a note; "never mind" saves nothing.
   *(Dec 7, 2026: its chip among the starters is hidden for now, with the other clinician buttons.)*
 - **Direct:** a message that reports advice ("My doctor said to keep it moderate for now", "Dr. Lee's
@@ -217,45 +227,17 @@ the user tells the agent what the clinician said:
   picks, or offers *Add strength training* if it isn't on the list; a mention of minutes or a goal gets "your
   goal is still X; change it on Progress if you agreed on a different one"; warning signs get "stop and
   contact your clinician". The note itself goes into the agent's context as `clinician_notes`.
-- Saved notes are listed on Summary and in Preferences, where they can be removed (which undoes their effect).
+- Saved notes are listed in Preferences, where they can be removed (which undoes their effect).
 
 Code: `src/screens/ChatScreen.tsx`, `src/services/mockResponses.ts`, `src/services/clinicianChat.ts`,
 `src/lib/clinicianNotes.ts`
 
 ### Summary
 
-The user's activity at a glance, made to be read by **both the user** (who may have low health literacy)
-**and their clinician**. The user can show it at a visit; the phone is never handed over and there's no
-clinician mode.
-
-- **Two levels on one page.** A *Simple* / *Details for clinicians* switch at the top. Simple shows each
-  card's plain sentence and picture. Details adds a grey box under each card with the clinical form of the
-  same numbers: MET-hours, percent of the 7.5 MET-hour guideline, MET bands, data sources.
-- **Plain units.** Activity is shown as **brisk minutes a week** (moderate-equivalent minutes: MET-hours ÷ 3
-  × 60), the unit the guideline's "150 minutes" uses, so vigorous minutes count about double. Days, minutes
-  and "higher is better" replace MET-hours in the simple view.
-- **Cards, each one plain sentence and one picture:**
-  - *How much you move:* "On average, about 184 minutes of brisk activity a week. That's more than the
-    recommended 150 minutes." A bar with a marker at 150 (and the user's goal, if different).
-  - *Week by week:* bars for the last 6 weeks with a dashed goal line; weeks that reached the goal are green
-    with a trophy, others a neutral blue, and this week is lighter. "You reached your goal in 3 of the last
-    4 weeks."
-  - *How often you move:* a dot calendar of the last 4 weeks (filled = active day). "You were active on about
-    5 days a week."
-  - *How hard you work:* one stacked bar of light, moderate and vigorous minutes, each explained in everyday
-    terms ("breathing faster, but you can still talk"; "hard to say more than a few words").
-  - *What you do:* minutes a week per activity.
-  - *Heart and lung fitness:* the VO2 max trend by month, called a "fitness score" with "higher is better" in
-    the simple view and VO2 max in mL/kg/min with Details.
-  - *Worth mentioning to your clinician:* things the user told the app (a health condition, "something
-    hurts", health notes they typed, a long gap, the most common reason for skipping), in plain words.
-  - *From your clinician:* the feedback saved from Chat, what the agent is doing because of it, and *Add
-    feedback from your clinician*, which opens Chat with the agent asking.
-- **Never alarming.** No red anywhere; weeks short of the goal are a neutral color, and the wording is
-  encouraging at every level ("That's a start toward the recommended 150 minutes. Every minute counts.").
-- Old `#clinician` links open Summary.
-
-Code: `src/screens/SummaryScreen.tsx`, `src/services/summary.ts`
+Removed on Dec 9, 2026. The page for the user and their clinician is gone, with every way to it: the tab
+(hidden since Nov 21, 2026), the *Open Summary* buttons and the shortcut in Preferences. Old `#summary` and
+`#clinician` links open Today. The numbers it drew (the last four weeks, in plain and clinical forms) are still
+worked out in `src/services/summary.ts` and by the backend, but no page shows them.
 
 ### Showcase
 
@@ -271,7 +253,7 @@ below them. Typed answers are read into the same choices (`src/lib/freeText.ts`)
 place is kept as a note the agent remembers (shown in Preferences), and an activity outside the list keeps
 the user's name for it and counts at the bottom of the effort band Fitbit measured.
 
-**Demo controls** (right side on desktop): switch demo user (*Fresh start*, the default: a new user at the
+**Demo controls** (right side on desktop; their own part on phones and tablets): switch demo user (*Fresh start*, the default: a new user at the
 welcome page; and five from the team's persona sheet, who skip onboarding: *Maya* getting started → goal cut,
 *Alex* short windows, *Jordan* two long days → goal raised on Sunday, *Sam* rotating shifts, *Priya* trains
 regularly → goal raise). With the backend each demo user has a Memory of their own, so switching away and
@@ -286,7 +268,10 @@ from: the activity table with the backend, the app's own list of activities with
 a box with a line each for the backend, Jev (live or mock), Chat's replies (ChatGPT or the placeholder) and
 Fitbit (real or simulated); without the backend it has one line, *Not running*. Under the box,
 *See the backend →* opens the backend page. Under the four blocks is the small print: Fitbit data and VO2
-max readings are simulated unless a real Fitbit is connected through the backend. How a feature works in
+max readings are simulated unless a real Fitbit is connected through the backend. At the right end of the
+*Demo controls* heading a small QR-code button opens *Try the live demo*: a large QR code of the live demo with its
+address under it (`jarvistseca.github.io/personal-health-agent`). *Close*, a click outside the box or Escape
+closes it. Code: `src/components/QrDialog.tsx`, `src/assets/live-demo-qr.svg`. How a feature works in
 use is shown by the demo flows on the left side; while one plays, the controls are dimmed and can't be used.
 
 **The backend page** (*See the backend →* in the demo controls): the whole website gives way to
@@ -300,7 +285,8 @@ file, and *See on GitHub ↗* opens the same lines. The cards of *Fitbit sync* a
 *One workout's journey*: one example walk as Google sends it, as the backend passes it on, and as the row
 Memory stores. *VO₂ Max Pal* in the diagram, or the browser's Back button, leads back to the demo, which is
 as it was left: opening and closing the page changes nothing about the user and writes nothing to Memory.
-The page asks nothing of the backend, so it is the same on the hosted demo. The code it shows is a copy
+On phones and tablets the page is one column, with a *← Back to the demo* button above its title; on a phone the
+diagram is shown large and moved sideways on its sheet. The page asks nothing of the backend, so it is the same on the hosted demo. The code it shows is a copy
 kept in the frontend, taken from one commit; it does not follow later changes to the backend until
 `npm run snapshot:backend` renews it ([docs/architecture.md](docs/architecture.md#done-the-backend-page)).
 
@@ -309,14 +295,14 @@ steps, Today, Progress, Chat or Settings), with two or three sentences on that p
 page's **demo flows**, twenty-four in all. Each flow is a light purple tile, two to a row, in groups,
 each under a title with a small line icon (there is no "Demo flows" title):
 
-- *First steps*, Getting started: A new user's first visit · What a health condition changes
+- *First steps*, Getting started: A new user's first visit
 - *Today*, Full sequence: A new week, check-in and Fitbit sync (the whole loop, every button tapped, the first
   pick turned down as too tired and an easier one taken, in about 24 seconds). Check-in (before a workout): A new user's first day · Check-in and suggestion · The calendar
   block changed · A new week begins · A day off. Fitbit sync (after one): Sync Fitbit after a workout · An
   unplanned workout from Fitbit
 - *Progress*, Actions: How a workout shows up here · Log a workout Fitbit missed · Last week and next
   week's goal · Earn this week's trophy. Views: Month by month · VO2 max and your training
-- *Chat*, Questions: Ask a question · Change settings in Chat · A day without data. Charts: Chart: this
+- *Chat*, Questions: Ask a question · Change settings in Chat · A day without data · Questions the agent won't answer. Charts: Chart: this
   week · Chart: the last four weeks · Chart: VO2 max · Table: recent workouts
 - *Settings*, Changes: Change a setting, get a different suggestion
 
@@ -332,19 +318,38 @@ letter by letter before it taps Send. A number that changes counts to its new va
 in view; a part of the page the flow points at flashes a light green background twice and fades, and the flow
 stays on it about three seconds; going through the week, each day is marked about a second and a half; Chat's
 charts and the VO2 max line draw in; a new page fades in. Two flows play quicker: *A new user's first visit*
-takes about 15 seconds, and in *A new week begins* the step that sets the days goes straight to Friday and takes
+takes about 13 seconds, and in *A new week begins* the step that sets the days goes straight to Friday and takes
 under 6 seconds. Everything in them, messages and finger too, plays faster in the same proportions; a tap never
 takes less than 0.75 s (`src/demo/rhythm.ts`, `paced`). *Stop* holds the phone where it is and *Play* goes
-on from there; clicking a step shows that step. Three steps have more than one way on and list them under the
+on from there; clicking a step shows that step. Some steps have more than one way on and list them under the
 step: the suggestion on Today (*Let's start*, *Remind me later*, *Give me another option*), "is this the
-workout?" after a Fitbit sync (*Yes*, *It was something else*) and "Save it?" in Chat (*Yes, save*, *Edit*
+workout?" after a Fitbit sync (*Yes*, *It was something else*, *Not exercise*) and "Save it?" in Chat (*Yes, save*, *Edit*
 and save one of the two, *No*). Playing takes the first; clicking another plays that short piece and stops,
 and *Play* then goes on along the main line.
+
+Ten of these ways are about what happens when the user changes plans or asks for what the app can't do, in
+five flows: *Take today off*, *Type something urgent*, *Change of plans: no time* and *Change of plans:
+something hurts* in *Check-in and suggestion*; *Not exercise* in *An unplanned workout from Fitbit*; *Keep the
+goal* in *Last week and next week's goal*; *Turn off avoid vigorous* and *A goal out of range* in *Change
+settings in Chat*; and *Yes, sync* and *No thanks* in *A day without data*. *Chart: this week* and *Chart: VO2
+max* end with a follow-up question under the chart. *Questions the agent won't answer* shows three examples,
+*Urgent*, *Medical advice* and *Off topic*, chosen by a row of buttons above its steps; picking one plays it from
+its start, and its last step says which check stopped the question.
 
 Everything in a flow is written ahead: the same demo user, day of the week and replies every time. A flow
 asks nothing of the backend, Jev, ChatGPT or a Fitbit and saves nothing, with or without the backend. While
 a flow is on the phone, the phone is to look at only, the left side stays on that flow even when it opens
 another page, and *Back to the app* gives the phone back as it was: the same demo user, page and content.
+
+**Phones and tablets** (under 1080px wide, also a narrow window on a laptop): a bar at the top, *Demo flows* ·
+*App* · *Demo controls*, shows one part at a time and opens on *App*. The parts not shown stay as they were left.
+Choosing *Demo flows* or *Demo controls* stops a flow that is playing where it is. *Demo flows* starts with five
+page buttons (*Onboarding*, *Today*, *Progress*, *Chat*, *Settings*) that pick whose flows are listed, then the
+same tiles as the left side. A flow is not closed when the window becomes narrower or wider. Pressing a tile, a
+step, an answer or *Play* brings *App* back, with a play bar at the top (on a phone a card that lies over the top of the app, whose page starts below it; on a tablet above the phone frame): the flow's title with *Stop* or
+*Play* and *Back to the app*, a numbered dot for each step, the name of the step the phone is on, the example
+buttons of a flow that has them, and the current step's answers. Under 760px the app fills the screen without the
+phone frame; from 760px to 1080px the phone frame stays.
 
 ## Changes on Oct 28, 2026
 
@@ -507,6 +512,8 @@ One change to the Clinician page, what was built and why. The short form of each
 
 ### The Clinician tab becomes Summary, and clinician feedback comes in through Chat
 
+*Changed on Dec 9, 2026: the Summary page is removed; clinician feedback still comes in through Chat, and its notes are listed in Preferences.*
+
 **Requested:** Call the tab "Summary". Its visualizations should be interpretable by both users (with
 relatively low health literacy) and clinicians. Clinicians should be able to use insights from the tab to
 give additional feedback, which the agent then uses as context for its suggestions. For now, remove handing
@@ -581,7 +588,7 @@ The app runs on three loops: onboarding once, planning every week, and a check-i
 
 ```mermaid
 flowchart TD
-    A["Onboarding (once)<br/>Fitbit, health question,<br/>first week's plan"] --> B["Weekly planning (Sunday)<br/>mark off days, split the goal"]
+    A["Onboarding (once)<br/>Fitbit, disclaimer,<br/>first week's plan"] --> B["Weekly planning (Sunday)<br/>mark off days, split the goal"]
     B --> C["1. Check in<br/>time, place, energy"]
     C --> D["2. Suggest<br/>1 pick"]
     D --> E{Let's start?}
@@ -596,7 +603,7 @@ flowchart TD
     R --> B
 ```
 
-1. **Onboarding (once).** The user connects Fitbit, answers one health question and plans the first week.
+1. **Onboarding (once).** The user connects Fitbit, agrees to a disclaimer and plans the first week.
    What they like is learned afterwards, from their feedback on suggestions.
 2. **Weekly planning (every Sunday).** The user enters how much free time they have on each day (or marks it
    off), and the app takes those numbers as true. The weekly goal is split over the days by how much time
@@ -615,10 +622,12 @@ flowchart TD
 4. **Weekly review (end of week).** Last week on Progress (one step back in *Week*) shows last week's total and trophy,
    then offers to raise, lower or keep the goal. Planning the next week happens in the same tab.
 
-The Summary tab sits outside these loops. The user can show it at a visit; afterwards they tell the agent in
-Chat what their clinician said, and the agent uses it as context from then on. Goals stay the user's to set.
+Outside these loops, after a visit, the user tells the agent in Chat what their clinician said, and the agent
+uses it as context from then on. Goals stay the user's to set.
 
 ### Onboarding
+
+*Changed on Dec 9, 2026: the second page is now a disclaimer (**Agree and continue** or **Disagree and exit**) in place of the health question, and a new user starts with Health condition off.*
 
 **Instruction:** Get the user to their first suggestion quickly. Ask only what can't be learned later:
 Fitbit, anything the coach should know about their health, and the first week's plan.
@@ -798,6 +807,8 @@ Code: `src/lib/goal.ts`, `src/screens/ProgressScreen.tsx`
 
 ### Summary tab and clinician feedback
 
+*Changed on Dec 9, 2026: the Summary page is removed; clinician feedback still comes in through Chat, and its notes are listed in Preferences.*
+
 **Instruction (Nov 2):** Call the tab "Summary". Its visualizations should be interpretable by both users
 (with relatively low health literacy) and clinicians. Clinicians use the insights to give additional
 feedback, which the agent uses as context to give suggestions. No hand-over for now: the user enters the
@@ -933,12 +944,17 @@ later decision changes an earlier one, the earlier row says so instead of being 
 | Dec 8, 2026 | Chat | **A long message wraps in the message box.** The box grows with what is typed, up to four lines, and scrolls after that; Enter sends and Shift+Enter starts a new line. In a demo the blinking cursor follows the letters onto the next line. | A demo question ran past the box's right edge, so its end couldn't be read. |
 | Dec 8, 2026 | Demo controls | **The demo controls only control; how a feature works is shown on the left.** Five buttons are gone: *First log-in: plan the week*, *Open Progress*, *Simulate a calendar edit*, *Simulate a Fitbit sync* and *Show the how-to video example*. *Start today's check-in over* is now *Restart check-in*. What is left sits in four blocks under small titles: *User and day*, *Start over*, *Suggestions from* and *Backend status*. *Back to onboarding* is new: it takes *Skip onboarding*'s place once *Fresh start* is past onboarding. *Suggestions from* is no longer a choice: it says where picks come from. *Jev prompt*, *Verifier checks* and *What the agent sees* are gone from the backend's block; a status box says what the backend is running on (Jev live or mock, who writes Chat's replies, Fitbit real or simulated). The small print (*Demo build. Fitbit data and VO2 max readings are simulated…*) moved from the bottom of the left side to under these blocks. | The left side's demo flows show the same things, and some of what the panel showed no longer matched the app. How the backend is shown will be redone as a whole. After *Skip onboarding* the only ways back were resetting the whole demo, or picking another demo user and then *Fresh start* again. |
 | Dec 8, 2026 | Demo controls, backend page | **A page about the backend, and the first two blocks of the demo controls renamed.** *See the backend →*, under the status box, opens *How the backend works* in the website's place: a diagram of the backend's parts, a card for each box with pseudocode in numbered steps, the real code of each step with its lines lit and a link to the same lines on GitHub, and one example walk followed from Fitbit's JSON to Memory's row. The real code is a copy taken from one commit and kept in the frontend (`npm run snapshot:backend` renews it), so the page needs no backend. In the demo controls the first block is now *Setup* (*Scenario*, *Pretend today is*) and the second *Shortcuts* (the onboarding button, *Restart check-in*, *Reset demo*); *Scenario* lists *Fresh start* first and says after each name what kind of user it is. | Someone watching the demo had nowhere to see what the backend looks like; the status box only says what it is running on. The page had to work on the hosted demo too, where there may be no backend to ask. In the demo controls, where the onboarding button sat, the two titles, and the order and names in *Scenario* were not clear enough. |
-| Dec 9, 2026 | Left side, demo | **Two flows play quicker.** *A new user's first visit* takes about 15 seconds instead of 29. In *A new week begins*, *Set each day's time again* goes straight to Friday's *Off* instead of through every day, and takes under 6 seconds instead of 17; its other steps keep the steady rhythm. A flow can now set a pace for its images (`Reel.at`), and the finger's glide and press shorten with a quicker tap, never under 0.75 s. | The two flows were too long to watch: onboarding is a row of simple pages, and a new week's days repeated what *A new user's first day* already shows. |
+| Dec 9, 2026 | Left side, demo | **Two flows play quicker.** *A new user's first visit* takes about 15 seconds instead of 29 (about 13 once the disclaimer took the place of the health question's page, the same day). In *A new week begins*, *Set each day's time again* goes straight to Friday's *Off* instead of through every day, and takes under 6 seconds instead of 17; its other steps keep the steady rhythm. A flow can now set a pace for its images (`Reel.at`), and the finger's glide and press shorten with a quicker tap, never under 0.75 s. | The two flows were too long to watch: onboarding is a row of simple pages, and a new week's days repeated what *A new user's first day* already shows. |
 | Dec 9, 2026 | Progress | **Progress opens on Month, and *How rewards work* moved there.** The tab opens on *Month* instead of *Week*. *How rewards work* is shown only under *Month*, after the calendar, also before the first full week. The MET-hours note (*MET-hours = MET value × minutes ÷ 60…*) ends both views, and in *Week* every week, not only this one. The VO2 max card's label reads *Your VO2 max (estimated with Fitbit data)*. The demo flows still show *Week*, since they are about the week on show. | The month's calendar of flames and trophies is where streaks and trophies show, so the rules belong next to it. The MET-hours note explains the numbers in both views. The VO2 max number is Fitbit's estimate, not a measurement. |
 | Dec 9, 2026 | Left side, demo | **Full sequence on Today.** One tile above *Check-in*, in no group, plays a whole loop for Sam on a Sunday: last week's recap and *Keep 7.5*, Friday *Off* and *Looks good*, *Keep 30 min*, *Outside*, *Normal*, *Let's start*, then *Sync Fitbit (demo)*, the workout logged and the week's numbers updated. Every button is tapped. It plays at 0.4 of the steady rhythm (`FULL_SEQUENCE_PACE`), about 23 seconds, under the 25-second limit. | One tile that shows the whole daily loop, a new week through a synced workout, for someone who has only a moment. |
 | Dec 9, 2026 | Left side, demo | ***Full sequence* is a group of its own.** It has a title with a route icon (Tabler `route`) above its tile, like *Check-in* and *Fitbit sync*, and comes first on Today. Its tile is now called *A new week, check-in and Fitbit sync*. (An icon inside the tile, tried the same day, was dropped.) | Every other section has its icon and name above its tiles; the tile names what the flow goes through. |
-| Dec 9, 2026 | Left side, demo | **In the full sequence the first pick is turned down.** The finger presses Today's *Other* box, *Not today, I'm too tired* is typed in letter by letter and sent; the coach answers *Let's take it easier* with a lighter pick (30 min of easy cycling, 4.3 MET, gives way to a walk, 3.8 MET), which is started and synced. The decline is saved with its reason. Demo flows can now type into Today's *Other* box as well as Chat's (`Reel.type(text, "today")`). The flow plays at 0.28 of the steady rhythm to stay under 25 seconds (about 24). | To show that the coach listens: a no with a reason changes what it suggests next. *I'm too tired* alone doesn't read as a no, so the line starts with *Not today*. |
+| Dec 9, 2026 | Left side, demo | **In the full sequence the first pick is turned down.** The finger presses Today's *Other* box, *Not today, I'm too tired* is typed in letter by letter and sent; the coach answers *Let's take it easier* with a lighter pick (30 min of easy cycling, 4.3 MET, gives way to a walk, 3.8 MET), which is started and synced. The decline is saved with its reason. Demo flows can now type into Today's *Other* box as well as Chat's (`Reel.typeToday(text)`; at first `Reel.type(text, "today")`, which did the same and was dropped the same day). The flow plays at 0.28 of the steady rhythm to stay under 25 seconds (about 24). | To show that the coach listens: a no with a reason changes what it suggests next. *I'm too tired* alone doesn't read as a no, so the line starts with *Not today*. |
 | Dec 9, 2026 | Demo controls | ***Scenario* is now *Persona*.** The first choice under *Setup* picks which demo user the app shows. | Each choice is a person (Fresh start, Maya, Alex…), so *Persona* says what is picked. |
+| Dec 9, 2026 | Onboarding, demo flows | **A disclaimer in place of the health question.** The page after Fitbit shows *Before you start* and one fixed text. *Agree and continue* goes on to *Tell us what you love doing*; *Disagree and exit* shows a page that says the app can't be used without agreeing, with *Back to the disclaimer*. Onboarding no longer asks about or saves health conditions: a new user starts with *Health condition* off, and the switch stays in Preferences. The demo flow *What a health condition changes* is gone, and *A new user's first visit* shows the disclaimer page. | Onboarding no longer asks about conditions; the user reads a disclaimer and decides whether to go on. |
+| Dec 9, 2026 | Summary, Preferences, Chat | **The Summary page is removed**, with the tab, the *Open Summary* buttons and the shortcut in Preferences. Old `#summary` and `#clinician` links open Today, and `HIDDEN_SCREENS` holds only `showcase`. The numbers it drew are still worked out, but no page shows them. The fixed reply in Chat for a medical-advice question no longer says the user can show their Summary tab to their clinician. | The page had been hidden since Nov 21; nothing points to it now. |
+| Dec 9, 2026 | Demo controls | **A QR code of the live demo.** A small QR-code button at the right end of the *Demo controls* heading opens *Try the live demo*: a large QR code with the address under it. | So a room can scan it and open the hosted demo on their phones. |
+| Dec 9, 2026 | Left side, demo | **Chat's blocked questions, follow-ups after charts, and ten branches.** A new Chat flow, *Questions the agent won't answer*, shows three examples (*Urgent*, *Medical advice*, *Off topic*) chosen by a row of buttons. *Chart: this week* and *Chart: VO2 max* end with a follow-up question. Ten branches in five existing flows show a day taken off, an urgent message, a change of plans, a Fitbit workout that wasn't exercise, keeping the goal, two Chat settings the agent won't change as asked, and the sync offer answered yes or no. | The flows showed only the smooth cases; the checks that stop a message and what the app does when plans change were not visible. |
+| Dec 9, 2026 | Phones and tablets | **One part at a time under 1080px.** A bar at the top switches between *Demo flows*, *App* and *Demo controls*. Under 760px the app fills the screen without the phone frame; from 760px to 1080px the phone frame stays. A flow that is playing shows in a play bar at the top (a card over the app on a phone, above the phone frame on a tablet), and the *Demo flows* part starts with five page buttons. A flow is no longer closed when the window becomes narrower. On the backend page, phones and tablets get one column and a *← Back to the demo* button above the title, and a phone shows the diagram large and moved sideways. | On a phone the left side was out of sight and the demo controls were far below the app; the demo is opened on phones from the QR code. |
 
 Still open:
 
@@ -1006,7 +1022,7 @@ src/
     agent.ts        Agent interface; MockAgent (today) and HttpAgent (example for later)
     answers.ts      Grounded answers to the one-tap questions
     mockResponses.ts  The pre-written Chat-tab script. Edit this to change demo answers
-    summary.ts      The Summary tab's numbers, in plain and clinical forms
+    summary.ts      The last four weeks' numbers, in plain and clinical forms (no page shows them since the Summary page was removed)
     clinicianChat.ts  Chat turns that save the clinician's feedback
     context.ts      Builds the structured user context the agent sees
     prompts.ts      Plain-English task briefs for the coach and verifier agents
@@ -1014,7 +1030,8 @@ src/
   state/          App state (React context + reducer), the Today flow (today.ts), shared types
   screens/        One file per screen / bottom sheet
   components/     Flame, trophy and month calendar, VO2 max card, video card, AI notice, week bars,
-                  time options, icons, sheet, demo panel, side panel (the left side)
+                  time options, icons, sheet, demo panel, side panel (the left side), the QR code
+                  dialog, and for phones and tablets the switch bar and the play bar
   backendPage/    The backend page ("See the backend" in the demo controls): the diagram, each box's
                   text, pseudocode and the code each step shows (boxes.ts), the example workout
                   (journey.ts), and snapshot/, a copy of the backend's code taken from one commit

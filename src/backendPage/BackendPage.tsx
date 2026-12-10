@@ -8,7 +8,8 @@
  * how it works, in steps of pseudocode. "See the real code", or a press on a step, puts the
  * backend's own code for that step in the diagram's place, with the step's lines lit up.
  * The cards of Fitbit sync and Fitbit also show one workout's journey: the same walk as the
- * watch sends it, as the backend passes it on, and as Memory stores it.
+ * watch sends it, as the backend passes it on, and as Memory stores it. The card of Save user
+ * data also shows one user's Memory: an example user's seven groups, in the shape Memory reads them.
  *
  * Everything on it is part of the website itself. It asks the backend for nothing and changes
  * nothing about the user on the phone, so it reads the same with or without a backend.
@@ -24,7 +25,8 @@ import { BoxIcon, Diagram } from "./Diagram";
 import { boxOf, type Box } from "./boxes";
 import { codeFor, mainLit } from "./code";
 import { DATA_LABEL, JOURNEY_TITLE, PART_HINT, PART_HINT_CHOSEN, PARTS, RAW, ROW, SEE_DATA, SIMPLE } from "./journey";
-import { backToDiagram, seeCode, seeData, selectBox, selectPart, selectStep, START, type View } from "./view";
+import { groupsOf, MEMORY_EXAMPLE, MEMORY_HINT, MEMORY_HOW, MEMORY_LABEL, MEMORY_TITLE, tokensOf } from "./memoryExample";
+import { backToDiagram, seeCode, seeData, seeMemory, selectBox, selectPart, selectStep, START, type View } from "./view";
 
 export const TITLE = "How the backend works";
 export const INTRO =
@@ -107,8 +109,23 @@ function Journey({ chosen, onPart, onSeeData }: { chosen: number | null; onPart:
   );
 }
 
-function BoxCard({ box, view, onStep, onSeeCode, onPart, onSeeData }: {
+/**
+ * One user's Memory, on the card of Save user data: a button that puts an example user's Memory
+ * in the diagram's place. It goes away while that is showing.
+ */
+function MemoryExample({ open, onSee }: { open: boolean; onSee: () => void }) {
+  return (
+    <>
+      <div className="bp-card-head">{MEMORY_TITLE}</div>
+      {!open && <button id="bp-see-memory" type="button" className="btn btn-quiet btn-block bp-more" onClick={onSee}>{SEE_DATA}</button>}
+      <p className="bp-more-hint">{MEMORY_HINT}</p>
+    </>
+  );
+}
+
+function BoxCard({ box, view, onStep, onSeeCode, onPart, onSeeData, onSeeMemory }: {
   box: Box; view: View; onStep: (step: number) => void; onSeeCode: () => void; onPart: (part: number) => void; onSeeData: () => void;
+  onSeeMemory: () => void;
 }) {
   const { step } = view;
   return (
@@ -118,6 +135,7 @@ function BoxCard({ box, view, onStep, onSeeCode, onPart, onSeeData }: {
       <div className="bp-label">Used in</div>
       <div className="bp-used">{box.usedIn}</div>
       {box.journey && <Journey chosen={view.part} onPart={onPart} onSeeData={onSeeData} />}
+      {box.memory && <MemoryExample open={!!view.memory} onSee={onSeeMemory} />}
       <div className="bp-card-head">How it works</div>
       <Pseudocode box={box} chosen={step} onStep={onStep} />
       {step === null && <button id="bp-see-code" type="button" className="btn btn-quiet btn-block bp-more" onClick={onSeeCode}>{SEE_CODE}</button>}
@@ -203,6 +221,51 @@ function JourneyData({ chosen, onBack }: { chosen: number; onBack: () => void })
 }
 
 /**
+ * The example user's Memory, in the diagram's place: the seven groups as JSON, in the shape the
+ * backend reads them in, on the pseudocode's dark ground and coloured by kind (a field's name, a
+ * text, a number). Each group is a block of its own colour, with its name at the top right
+ * (Kate, 2026-12-09).
+ */
+function MemoryData({ onBack }: { onBack: () => void }) {
+  // In a narrow window it is above the card, not beside it: there the page goes up to it.
+  const section = useRef<HTMLElement>(null);
+  useEffect(() => { section.current?.scrollIntoView({ block: "nearest" }); }, []);
+
+  return (
+    <section ref={section} className="bp-data" aria-label={MEMORY_LABEL}>
+      <div className="bp-bar">
+        <button type="button" onClick={onBack}>{BACK_TO_DIAGRAM}</button>
+        <span>{MEMORY_LABEL}</span>
+      </div>
+      <div className="bp-jboxes">
+        <p className="bp-mem-how"><span className="bp-jtag">Memory</span>{MEMORY_HOW}</p>
+        <div className="bp-mem" role="group" aria-label={MEMORY_TITLE} tabIndex={0}>
+          <div className="bp-mem-in">
+            <span className="bp-mem-line">{"{"}</span>
+            {groupsOf(MEMORY_EXAMPLE).map((group) => (
+              <div key={group.name} className={`bp-mem-group is-${group.name}`}>
+                <span className="bp-mem-tagbox" aria-hidden><span className="bp-mem-tag">{group.name}</span></span>
+                {group.lines.map((line, n) => (
+                  <span key={n} className="bp-mem-line">
+                    {tokensOf(line).map((token, i) => (
+                      token.kind === "plain"
+                        ? <Fragment key={i}>{token.text}</Fragment>
+                        // The group's own name, first on its first line, is in the group's colour.
+                        : <span key={i} className={n === 0 && token.kind === "key" && token.text === `"${group.name}"` ? "bp-mem-name" : `bp-mem-${token.kind}`}>{token.text}</span>
+                    ))}
+                  </span>
+                ))}
+              </div>
+            ))}
+            <span className="bp-mem-line">{"}"}</span>
+          </div>
+        </div>
+      </div>
+    </section>
+  );
+}
+
+/**
  * The sheet the diagram is drawn on. Where the diagram is wider than the sheet (a phone), it
  * starts with the open box in the middle, or the backend's own boxes when none is open; from
  * there it is moved sideways by hand.
@@ -230,13 +293,16 @@ export function BackendPage({ onBack, initial = START }: { onBack: () => void; i
   // and a long card scrolls to it, so what is lit on the right is in view beside the left side.
   const pressedSee = useRef(false);
   useEffect(() => {
-    if (pressedSee.current) document.querySelector<HTMLElement>('.bp-card [aria-pressed="true"]')?.focus();
+    // The example user's Memory has nothing to choose on the card: the keyboard goes to its way back.
+    if (pressedSee.current) {
+      (document.querySelector<HTMLElement>('.bp-card [aria-pressed="true"]') ?? document.querySelector<HTMLElement>(".bp-data .bp-bar button"))?.focus();
+    }
     pressedSee.current = false;
   }, [view]);
   // Back at the diagram, the keyboard is on the box whose card is open: "Back to the diagram" went
   // away with what it was above, and the diagram is where the press was.
   const wasAway = useRef(false);
-  const away = view.step !== null || view.part !== null;
+  const away = view.step !== null || view.part !== null || !!view.memory;
   useEffect(() => {
     if (!away && wasAway.current) document.querySelector<SVGElement>('.bp-hit[aria-pressed="true"]')?.focus();
     wasAway.current = away;
@@ -270,11 +336,13 @@ export function BackendPage({ onBack, initial = START }: { onBack: () => void; i
               ? <RealCode box={box} step={view.step} onBack={() => setView(backToDiagram)} />
               : box && view.part !== null
                 ? <JourneyData chosen={view.part} onBack={() => setView(backToDiagram)} />
-                : (
-                  <Sheet>
-                    <Diagram selected={view.box} onSelect={(id) => setView((v) => selectBox(v, id))} onBack={onBack} />
-                  </Sheet>
-                )}
+                : box && view.memory
+                  ? <MemoryData onBack={() => setView(backToDiagram)} />
+                  : (
+                    <Sheet>
+                      <Diagram selected={view.box} onSelect={(id) => setView((v) => selectBox(v, id))} onBack={onBack} />
+                    </Sheet>
+                  )}
           </div>
           {box
             ? (
@@ -282,6 +350,7 @@ export function BackendPage({ onBack, initial = START }: { onBack: () => void; i
                 box={box} view={view}
                 onStep={(i) => setView((v) => selectStep(v, i))} onSeeCode={() => { pressedSee.current = true; setView(seeCode); }}
                 onPart={(i) => setView((v) => selectPart(v, i))} onSeeData={() => { pressedSee.current = true; setView(seeData); }}
+                onSeeMemory={() => { pressedSee.current = true; setView(seeMemory); }}
               />
             )
             : <HintCard />}

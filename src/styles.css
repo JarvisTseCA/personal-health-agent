@@ -1350,6 +1350,30 @@ p.status-box { padding: 8px 10px; }
 /* scroll-margin: a box scrolled into view keeps its ring in view, and the note above it too. */
 .bp-jblock { border: 2px solid var(--bp-ink); border-radius: 18px; padding: 12px 0 10px; opacity: .5; transition: opacity .2s; scroll-margin: 72px 0 16px; }
 .bp-jblock.is-lit { opacity: 1; box-shadow: 0 0 0 4px var(--focus); }
+/* One user's Memory: JSON on the pseudocode's dark ground, coloured by kind, each of the seven
+   groups a block of its own colour with its name at the top right (Kate, 2026-12-09). The inside
+   is as wide as its longest line, so on a phone the blocks scroll sideways whole; the name stays
+   at the right edge of what is in view (sticky), on a line of no height above the group's lines. */
+.bp-mem-how { margin: 0 0 8px; font-weight: 700; font-size: var(--t-sm); }
+.bp-mem { background: var(--ink); color: var(--wash); border-radius: 16px; padding: 10px 0; font: 12px/1.6 var(--bp-mono); overflow-x: auto; }
+.bp-mem:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+.bp-mem-in { width: max-content; min-width: 100%; }
+.bp-mem-line { display: block; padding: 0 14px; white-space: pre; }
+.bp-mem-group { display: flex; flex-direction: column; margin: 5px 8px; padding: 5px 0; border-radius: 10px; background: color-mix(in srgb, var(--g) 16%, var(--ink)); }
+.bp-mem-group .bp-mem-line { padding: 0 6px; }
+.bp-mem-tagbox { align-self: flex-end; position: sticky; right: 10px; height: 0; margin-right: 10px; }
+.bp-mem-tag { display: block; margin-top: 1px; padding: 1px 8px; border-radius: 6px; background: var(--g); color: var(--ink); font: 700 11px var(--font-body); white-space: nowrap; }
+.bp-mem-name { color: var(--g); font-weight: 700; }
+.bp-mem-key { color: #A9A4C8; }
+.bp-mem-text { color: #F3C98B; }
+.bp-mem-value { color: #8FD9BE; }
+.bp-mem-group.is-who { --g: #8FB4F0; }
+.bp-mem-group.is-preferences { --g: #B9AFFF; }
+.bp-mem-group.is-goals { --g: #F3B76B; }
+.bp-mem-group.is-daily { --g: #6FD0AE; }
+.bp-mem-group.is-health { --g: #F4A3B8; }
+.bp-mem-group.is-chat { --g: #E6D27A; }
+.bp-mem-group.is-other { --g: #C9C3B4; }
 .bp-jtitle { font-weight: 700; font-size: var(--t-sm); padding: 0 16px 6px; }
 .bp-jtag {
   display: inline-block; margin-right: 8px; padding: 1px 8px; border: 1.5px solid var(--bp-ink); border-radius: 6px;

@@ -32,6 +32,8 @@ export interface Box {
   usedIn: string;
   /** Its card also shows "One workout's journey" (journey.ts): the boxes a workout passes on its way from the watch */
   journey?: true;
+  /** Its card also shows "One user's Memory" (memoryExample.ts): an example of what Memory keeps */
+  memory?: true;
   /** The first line of the pseudocode, written like the start of a function */
   head: string;
   steps: Step[];
@@ -423,6 +425,7 @@ export const BOXES: Box[] = [
     icon: "box",
     blurb: "Remembers each user: profile, goal and weekly plan, workouts. Works out every number on the screens: MET-hours, streak, goal.",
     usedIn: "Today, Progress, Chat",
+    memory: true,
     head: "memory(user):",
     steps: [
       {

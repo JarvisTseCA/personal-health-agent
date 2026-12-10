@@ -175,7 +175,7 @@ describe("the diagram", () => {
     expect(back[0]).toContain('y="241"');
     expect(back[0]).toContain('height="159"');
     // The button is drawn right under the app's box, with a plain left arrow.
-    expect(html).toMatch(/<g class="bp-back-demo"[^>]*><rect x="4" y="356"[^>]*><\/rect><text[^>]*>← Back to the demo<\/text><\/g>/);
+    expect(html).toMatch(/<g class="bp-back-demo"[^>]*><rect class="bp-back-shadow" x="7" y="359"[^>]*><\/rect><rect x="4" y="356"[^>]*><\/rect><text[^>]*>← Back to the demo<\/text><\/g>/);
   });
 });
 

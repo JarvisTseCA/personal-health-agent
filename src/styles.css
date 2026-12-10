@@ -1235,6 +1235,7 @@ p.status-box { padding: 8px 10px; }
   --bp-back: #C4EFE1;
   --bp-back-soft: #E4F6EF;
   --bp-ai: #FFDCA0;
+  --bp-back-demo: #FFD27A;   /* the way back to the demo: a warm yellow sticker */
   --bp-memory: #E3DDFF;
   --bp-display: "Archivo Black", "Arial Black", "Helvetica Neue", sans-serif;
   --bp-mono: "Chivo Mono", ui-monospace, "SF Mono", Menlo, monospace;
@@ -1263,9 +1264,12 @@ p.status-box { padding: 8px 10px; }
 .bp-reg { fill: none; stroke: var(--bp-ink); stroke-width: 2; mix-blend-mode: multiply; }
 .bp-ic, .bp-icon { fill: none; stroke: var(--bp-ink); stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
 .bp-ln { fill: none; stroke: var(--bp-ink); stroke-width: 2; }
-/* The way back to the demo, drawn as one of the website's dark buttons under the app's box. */
-.bp-back-demo rect { fill: var(--ink); }
-.bp-back-demo text { fill: #fff; font-family: var(--font-body); font-weight: 700; font-size: 13px; }
+/* The way back to the demo, under the app's box: a warm yellow sticker, outlined like the
+   diagram's boxes, with a shadow set off to the bottom right so it stands out (Kate, 2026-12-09).
+   The button above the title on phones and tablets looks the same. */
+.bp-back-demo rect { fill: var(--bp-back-demo); stroke: var(--bp-ink); stroke-width: 2; }
+.bp-back-demo rect.bp-back-shadow { fill: var(--bp-ink); }
+.bp-back-demo text { fill: var(--bp-ink); font-family: var(--font-body); font-weight: 700; font-size: 13px; }
 /* What can be pressed on the diagram: a ring shows when the pointer or the keyboard is on it, and stays on the box that is open. */
 .bp-hit { fill: transparent; stroke: transparent; stroke-width: 3; cursor: pointer; outline: none; }
 .bp-hit:hover { stroke: var(--focus); stroke-opacity: .45; }
@@ -1395,7 +1399,12 @@ p.status-box { padding: 8px 10px; }
    what is side by side on a wide screen. */
 .bp-back-top { display: none; }
 @media (max-width: 1080px) {
-  .bp-back-top { display: inline-flex; min-height: 44px; }
+  .bp-back-top {
+    display: inline-flex; min-height: 44px; background: var(--bp-back-demo); color: var(--bp-ink);
+    border: 2px solid var(--bp-ink); box-shadow: 3px 3px 0 var(--bp-ink);
+  }
+  /* Pressed, it goes down onto its shadow. */
+  .bp-back-top:active { transform: translate(2px, 2px); box-shadow: 1px 1px 0 var(--bp-ink); }
   .backend-page h1 { margin-top: 16px; }
   .bp-more, .bp-bar button { min-height: 44px; }
 }

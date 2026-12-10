@@ -184,6 +184,7 @@ export function Diagram({ selected, onSelect, onBack }: { selected: BoxId | null
 
       {/* The way back: the app's box and the button under it are pressed as one */}
       <g className="bp-back-demo" aria-hidden>
+        <rect className="bp-back-shadow" x={7} y={359} width={140} height={36} rx={12} />
         <rect x={4} y={356} width={140} height={36} rx={12} />
         <text x={74} y={374} textAnchor="middle" dominantBaseline="central">← Back to the demo</text>
       </g>

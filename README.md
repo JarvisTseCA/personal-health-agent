@@ -282,7 +282,7 @@ as it was left: opening and closing the page changes nothing about the user and 
 On phones and tablets the page is one column, with a *← Back to the demo* button above its title; on a phone the
 diagram is shown large and moved sideways on its sheet. The page asks nothing of the backend, so it is the same on the hosted demo. The code it shows is a copy
 kept in the frontend, taken from one commit; it does not follow later changes to the backend until
-`npm run snapshot:backend` renews it ([docs/architecture.md](docs/architecture.md#done-the-backend-page)).
+`npm run snapshot:backend` renews it ([docs/architecture/demo-website.md](docs/architecture/demo-website.md#the-backend-page)).
 
 **The left side** (on desktop) follows the page the phone is on. Its heading is the page's name (First
 steps, Today, Progress, Chat or Settings), with two or three sentences on that page under it, and then the
@@ -671,7 +671,7 @@ src/
                   their images are made with the app's own reducer (reel.ts), the player, the
                   rhythm they play to (rhythm.ts, reveal.ts), the finger, and the layer that shows
                   an image on the phone to look at only
-docs/architecture.md   How to add the LLM and database
+docs/architecture/     How the frontend and the backend work
 docs/guides/           How to run the app, test it and host the backend
 scripts/phase3_walkthrough.py   Drives the app in a browser through every persona, place and decline
 scripts/snapshot-backend-code.mjs   Renews the backend page's copy of the code (npm run snapshot:backend)
@@ -680,7 +680,7 @@ render.yaml            Render setup for hosting the backend
 
 ## Next steps
 
-See [docs/architecture.md](docs/architecture.md) for the plan to connect a real LLM and a database,
+See [docs/architecture/overview.md](docs/architecture/overview.md) for how the frontend and the backend work,
 and [CONTRIBUTING.md](CONTRIBUTING.md) for how we work in this repo.
 
 ## Disclaimer

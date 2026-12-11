@@ -146,7 +146,7 @@ describe("the diagram", () => {
       "Connect", "Fitbit sync",
       "Suggest", "Daily suggestion", "Chat",
       "Memory", "Save user data", "• Profile", "• Goal & weekly plan", "• Workouts, numbers",
-      "workouts", "today's suggestion", "free-text questions", "save / load",
+      "workouts", "picks + checks", "chat replies", "save / load",
       "Fitbit", "Jev", "ChatGPT", "Database", "[SQLite]",
       "← Back to the demo",
     ]);

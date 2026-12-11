@@ -1,6 +1,8 @@
 /**
  * The backend's diagram, left to right: the app on the phone, the backend's three modules
- * (Connect, Suggest, Memory), and what each one uses outside the backend. It is the team's
+ * (Connect, Suggest, Memory), and what each one uses outside the backend. Arrows meet the
+ * modules' edges on both sides, not the functions inside them: Chat uses Jev as well as
+ * ChatGPT, and the cards beside the diagram say which function uses what. It is the team's
  * backend picture as the backend is now: every box and arrow is built, so every line is solid.
  *
  * Every box but the app's can be pressed, to open its card beside the diagram. VO₂ Max Pal
@@ -94,14 +96,15 @@ function Node({ x, y, h = 56, rx = 14, fill, icon, name, nameY = 28, children }:
   );
 }
 
-/** An arrow between a function and what it uses, with what travels along it written above. */
+/** An arrow between a module's right edge and what it uses, with what travels along it written above.
+ *  It stops as far from the module's outline as the "requests" arrows stop from its left side. */
 function Uses({ y, label, bothWays = true }: { y: number; label: string; bothWays?: boolean }) {
   return (
     <>
       {bothWays
-        ? <line className="bp-ln" x1={480} y1={y} x2={646} y2={y} markerStart="url(#bp-arrow)" markerEnd="url(#bp-arrow)" />
-        : <line className="bp-ln" x1={646} y1={y} x2={480} y2={y} markerEnd="url(#bp-arrow)" />}
-      <text className="bp-el" x={563} y={y - 14} textAnchor="middle" dominantBaseline="central">{label}</text>
+        ? <line className="bp-ln" x1={492} y1={y} x2={646} y2={y} markerStart="url(#bp-arrow)" markerEnd="url(#bp-arrow)" />
+        : <line className="bp-ln" x1={646} y1={y} x2={492} y2={y} markerEnd="url(#bp-arrow)" />}
+      <text className="bp-el" x={569} y={y - 14} textAnchor="middle" dominantBaseline="central">{label}</text>
     </>
   );
 }
@@ -163,10 +166,10 @@ export function Diagram({ selected, onSelect, onBack }: { selected: BoxId | null
         ))}
       </Node>
 
-      {/* What each function uses */}
+      {/* What each module uses */}
       <Uses y={152} label="workouts" bothWays={false} />
-      <Uses y={278} label="today's suggestion" />
-      <Uses y={344} label="free-text questions" />
+      <Uses y={278} label="picks + checks" />
+      <Uses y={344} label="chat replies" />
       <Uses y={470} label="save / load" />
       <Node x={654} y={124} fill="bp-input" icon="watch" name="Fitbit" />
       <Node x={654} y={250} fill="bp-ai" icon="spark" name="Jev" />

@@ -238,7 +238,7 @@ def _minutes_by_activity(rows: Iterable[Dict[str, Any]]) -> List[Dict[str, Any]]
 def _months(past: List[Dict[str, Any]], this_sunday: date) -> List[Dict[str, Any]]:
     """Past weeks by month, newest first (groupWeeks in src/lib/periods.ts).
 
-    A week belongs to the month its Thursday falls in, so no week is split.
+    A week belongs to the month its Wednesday falls in, so no week is split.
     """
     months: Dict[str, Dict[str, Any]] = {}
     opened: Dict[str, List[bool]] = {}

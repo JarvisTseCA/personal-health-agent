@@ -12,9 +12,9 @@
   ],
   "fields": {
     "weekly_goal": "this week's goal in MET-hours",
-    "plan": "the 7 days, Monday first, each one of: off | 0 | 5 | 10 | 30 | 45 (minutes). Past weeks use the same plan.",
-    "today": "0 = Monday … 6 = Sunday",
-    "workouts": "this week's workouts: day (0 = Monday … 6 = Sunday), met, minutes. A workout from Fitbit also has its Fitbit band (fairly | very) and whether the user confirmed it; one without `confirmed` is confirmed.",
+    "plan": "the 7 days, Sunday first, each one of: off | 0 | 5 | 10 | 30 | 45 (minutes). Past weeks use the same plan.",
+    "today": "0 = Sunday … 6 = Saturday",
+    "workouts": "this week's workouts: day (0 = Sunday … 6 = Saturday), met, minutes. A workout from Fitbit also has its Fitbit band (fairly | very) and whether the user confirmed it; one without `confirmed` is confirmed.",
     "opens": "the days of this week on record as opened, as day numbers. Today counts when it is listed, like any other day (the app puts today on record when it opens); days after today don't count.",
     "past_weeks": "full weeks before this one, oldest first, so the last one is last week. Each has its own goal, its workouts, and `opens`: the days on record as opened. null is a week the app holds no record for (one brought in from Fitbit): no day of it counts as opened, the same as an empty list.",
     "expect": {
@@ -31,7 +31,7 @@
   },
   "examples": [
     {
-      "name": "A new user on their first Monday",
+      "name": "A new user on their first Sunday",
       "weekly_goal": 7.5,
       "plan": ["30", "off", "30", "off", "off", "45", "off"],
       "today": 0,
@@ -59,7 +59,7 @@
       "past_weeks": [
         { "goal": 7.5, "opens": [0, 3, 4, 5, 6], "workouts": [] }
       ],
-      "how": "Last week: Monday, then Tuesday and Wednesday missed, then Thursday to Sunday (4 days). This week: Monday, Tuesday and today, all on record. 4 + 3 = 7 in a row.",
+      "how": "Last week: Sunday, then Monday and Tuesday missed, then Wednesday to Saturday (4 days). This week: Sunday, Monday and today, all on record. 4 + 3 = 7 in a row.",
       "expect": {
         "streak": { "current": 7, "best": 7 },
         "trophy": false,
@@ -80,7 +80,7 @@
       "past_weeks": [
         { "goal": 7.5, "opens": [0, 1, 2, 3, 4, 5, 6], "workouts": [] }
       ],
-      "how": "All of last week plus Monday and Tuesday is 9 days in a row. Wednesday was missed. Thursday and today, both on record, make 2.",
+      "how": "All of last week plus Sunday and Monday is 9 days in a row. Tuesday was missed. Wednesday and today, both on record, make 2.",
       "expect": {
         "streak": { "current": 2, "best": 9 },
         "trophies": 0
@@ -97,7 +97,7 @@
         { "goal": 7.5, "opens": [0, 1, 2, 3], "workouts": [{ "day": 4, "met": 5, "minutes": 60 }] },
         { "goal": 7.5, "opens": null, "workouts": [{ "day": 2, "met": 4, "minutes": 30 }, { "day": 5, "met": 6, "minutes": 30 }, { "day": 6, "met": 3, "minutes": 20 }] }
       ],
-      "how": "Two weeks ago was opened Monday to Thursday: a run of 4, and its Friday workout adds no day. Last week has workouts on Wednesday, Saturday and Sunday and no opens on record, so no day of it counts as opened. Today is on record: a run of 1; the best run is the 4 days two weeks ago. Last week's workouts count as always: 2.0 + 3.0 + 1.0 = 6.0 MET-hours.",
+      "how": "Two weeks ago was opened Sunday to Wednesday: a run of 4, and its Thursday workout adds no day. Last week has workouts on Tuesday, Friday and Saturday and no opens on record, so no day of it counts as opened. Today is on record: a run of 1; the best run is the 4 days two weeks ago. Last week's workouts count as always: 2.0 + 3.0 + 1.0 = 6.0 MET-hours.",
       "expect": {
         "streak": { "current": 1, "best": 4 },
         "trophy": false,
@@ -125,7 +125,7 @@
         { "goal": 7.5, "opens": [0, 1, 2, 3, 4, 5, 6], "workouts": [{ "day": 4, "met": 6, "minutes": 110 }] },
         { "goal": 7.5, "opens": [0, 1, 2, 3, 4, 5, 6], "workouts": [{ "day": 6, "met": 7, "minutes": 90 }] }
       ],
-      "how": "Past weeks did 7.5, 7.0, 11.0 and 10.5 against a goal of 7.5: three trophies (7.5 is exactly enough, 7.0 is not). This week: 6.0 + 4.0 = 10.0 of 10, a fourth. With the goal at 10, the lower of the last two weeks (10.5) rounds down to 10, which is not higher, so the goal stays. Average 36.0 / 4 = 9.0 MET-hours, 180 brisk minutes. Moderate minutes: 90 / 4 = 22.5, shown as 23. Vigorous: 260 / 4 = 65. 28 days opened, then Monday, Tuesday and today: 31 on record in a row.",
+      "how": "Past weeks did 7.5, 7.0, 11.0 and 10.5 against a goal of 7.5: three trophies (7.5 is exactly enough, 7.0 is not). This week: 6.0 + 4.0 = 10.0 of 10, a fourth. With the goal at 10, the lower of the last two weeks (10.5) rounds down to 10, which is not higher, so the goal stays. Average 36.0 / 4 = 9.0 MET-hours, 180 brisk minutes. Moderate minutes: 90 / 4 = 22.5, shown as 23. Vigorous: 260 / 4 = 65. 28 days opened, then Sunday, Monday and today: 31 on record in a row.",
       "expect": {
         "streak": { "current": 31, "best": 31 },
         "trophy": true,
@@ -176,7 +176,7 @@
         { "goal": 7.5, "opens": null, "workouts": [{ "day": 2, "met": 4.5, "minutes": 52, "band": "fairly", "confirmed": false }] },
         { "goal": 7.5, "opens": null, "workouts": [{ "day": 5, "met": 6, "minutes": 34 }, { "day": 6, "met": 2, "minutes": 60 }] }
       ],
-      "how": "3.0, then 2.6 (an unconfirmed Fitbit workout counts at 3.0 MET: 3.0 × 52 / 60), then 3.4 (the 2 MET hour is light and adds nothing). All under 3.75, half the goal: lower to 3.75. Last week's Saturday and Sunday have workouts and no opens on record, so the run is Monday to today: 4 in a row. Minutes a week: light 60 / 3 = 20, moderate 112 / 3 = 37.3, vigorous 34 / 3 = 11.3.",
+      "how": "3.0, then 2.6 (an unconfirmed Fitbit workout counts at 3.0 MET: 3.0 × 52 / 60), then 3.4 (the 2 MET hour is light and adds nothing). All under 3.75, half the goal: lower to 3.75. Last week's Friday and Saturday have workouts and no opens on record, so the run is Sunday to today: 4 in a row. Minutes a week: light 60 / 3 = 20, moderate 112 / 3 = 37.3, vigorous 34 / 3 = 11.3.",
       "expect": {
         "streak": { "current": 4, "best": 4 },
         "trophy": false,
@@ -199,7 +199,7 @@
       "workouts": [{ "day": 0, "met": 5, "minutes": 30 }, { "day": 4, "met": 6, "minutes": 60 }],
       "opens": [0, 1, 2, 4, 5],
       "past_weeks": [],
-      "how": "Today is Wednesday. Friday's workout and the opens on Friday and Saturday are after today, so they are left out: 2.5 MET-hours done, and Monday, Tuesday and today make 3 in a row. Tuesday and today have no workout: a gap of 2.",
+      "how": "Today is Tuesday. Thursday's workout and the opens on Thursday and Friday are after today, so they are left out: 2.5 MET-hours done, and Sunday, Monday and today make 3 in a row. Monday and today have no workout: a gap of 2.",
       "expect": {
         "streak": { "current": 3, "best": 3 },
         "trophy": false,
@@ -221,7 +221,7 @@
         { "goal": 7.5, "opens": [0, 1, 2, 3, 4, 5, 6], "workouts": [{ "day": 2, "met": 5, "minutes": 90 }] },
         { "goal": 7.5, "opens": [], "workouts": [] }
       ],
-      "how": "Two weeks ago: opened every day, 7.5 MET-hours, a trophy. Last week: nothing. The run of 7 ended, and today's open starts a new one. Average (7.5 + 0) / 2 = 3.75 MET-hours, 75 brisk minutes. No workout from that Thursday to today: 4 + 7 + 1 = 12 days.",
+      "how": "Two weeks ago: opened every day, 7.5 MET-hours, a trophy. Last week: nothing. The run of 7 ended, and today's open starts a new one. Average (7.5 + 0) / 2 = 3.75 MET-hours, 75 brisk minutes. No workout from that Wednesday to today: 4 + 7 + 1 = 12 days.",
       "expect": {
         "streak": { "current": 1, "best": 7 },
         "trophy": false,
@@ -266,7 +266,7 @@
       "past_weeks": [
         { "goal": 7.5, "opens": [0, 1, 2, 3, 4, 5, 6], "workouts": [] }
       ],
-      "how": "All of last week, Monday and Tuesday are on record: 9 in a row. Today, Wednesday, isn't on record, so the run that ends today is 0 and the 9 stays as the best. The app puts today on record when it opens, before it shows these numbers, so the screen has it as 10.",
+      "how": "All of last week, Sunday and Monday are on record: 9 in a row. Today, Tuesday, isn't on record, so the run that ends today is 0 and the 9 stays as the best. The app puts today on record when it opens, before it shows these numbers, so the screen has it as 10.",
       "expect": {
         "streak": { "current": 0, "best": 9 },
         "trophy": false,

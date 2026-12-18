@@ -20,7 +20,7 @@ from app.calculator import today_numbers
 EXAMPLES_FILE = Path(__file__).resolve().parents[2] / "shared_examples" / "today_target.json"
 EXAMPLES = json.loads(EXAMPLES_FILE.read_text(encoding="utf-8"))["examples"]
 
-MONDAY = date(2026, 11, 22)  # any Monday will do: the examples give days as 0 = Monday … 6 = Sunday
+WEEK_START = date(2026, 11, 22)  # Sunday (day 0)
 
 
 def workouts_of(example):
@@ -28,7 +28,7 @@ def workouts_of(example):
     return [
         {
             "id": f"shared-{i}",
-            "date": (MONDAY + timedelta(days=w["day"])).isoformat(),
+            "date": (WEEK_START + timedelta(days=w["day"])).isoformat(),
             "activity_name": "Shared example",
             "met": w["met"],
             "duration_min": w["minutes"],
@@ -46,7 +46,7 @@ def test_there_are_examples_to_check():
 
 @pytest.mark.parametrize("example", EXAMPLES, ids=[e["name"] for e in EXAMPLES])
 def test_todays_target_matches_the_shared_example(example):
-    today = MONDAY + timedelta(days=example["today"])
+    today = WEEK_START + timedelta(days=example["today"])
     numbers = today_numbers(example["weekly_goal"], example["plan"], workouts_of(example), today)
     assert numbers["target_met_hours"] == pytest.approx(example["today_target"], abs=0.0005), (
         f"shared_examples/today_target.json says {example['today_target']}. {example['how']}"

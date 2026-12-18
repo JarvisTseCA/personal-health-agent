@@ -24,10 +24,10 @@ FITNESS = "How am I doing this week?"
 URGENT = "I felt pressure in my chest during my ride yesterday"
 MEDICAL = "My knee hurts when I run"
 
-WEDNESDAY = date(2026, 11, 24)  # its week starts Monday 2026-11-22
+TUESDAY = date(2026, 11, 24)  # its week starts Sunday 2026-11-22
 GYM = "indoors_with_others"
 
-# What Memory holds about Sam on Wednesday: a 7.5 goal, a ride on Monday, six past weeks, and a conversation.
+# What Memory holds about Sam on Tuesday: a 7.5 goal, a ride on Sunday, six past weeks, and a conversation.
 SAM = {
     "who": {"name": "Sam", "fitbit_connected": False},
     "preferences": {
@@ -45,7 +45,7 @@ SAM = {
             {"date": "2026-11-24", "minutes": 45, "place": GYM, "energy": "normal", "mood": "surprise"},
         ],
         "workouts": [
-            # One in each of six past weeks (the oldest ran on the 6.0 goal), then Monday's ride.
+            # One in each of six past weeks (the oldest ran on the 6.0 goal), then Sunday's ride.
             *[
                 {"id": f"w-past{i}", "date": day, "activity_code": "17358", "activity_name": "Walking, treadmill", "met": 4.8, "duration_min": 60}
                 for i, day in enumerate(["2026-10-13", "2026-10-20", "2026-10-27", "2026-11-03", "2026-11-10", "2026-11-17"])
@@ -127,7 +127,7 @@ def data_in(system):
 
 
 def test_who_the_user_is_comes_from_memory():
-    assert memory_chat.user_data("sam", WEDNESDAY)["user"] == {
+    assert memory_chat.user_data("sam", TUESDAY)["user"] == {
         "name": "Sam",
         "categories_they_like": ["Walking", "Bicycling"],
         "categories_they_dislike": ["Dancing"],
@@ -139,8 +139,8 @@ def test_who_the_user_is_comes_from_memory():
 
 def test_the_numbers_are_the_ones_the_screens_show():
     """Nothing is worked out a second way: every number is one GET /api/numbers gives for the same day."""
-    data = memory_chat.user_data("sam", WEDNESDAY)
-    numbers = memory_numbers.for_user("sam", WEDNESDAY)
+    data = memory_chat.user_data("sam", TUESDAY)
+    numbers = memory_numbers.for_user("sam", TUESDAY)
     day, week = numbers["day"], numbers["this_week"]
 
     assert (data["today"]["date"], data["today"]["day"]) == ("2026-11-24", "Tuesday")
@@ -157,7 +157,7 @@ def test_the_numbers_are_the_ones_the_screens_show():
 
 
 def test_this_week_is_laid_out_day_by_day_with_its_workouts():
-    week = memory_chat.user_data("sam", WEDNESDAY)["this_week"]
+    week = memory_chat.user_data("sam", TUESDAY)["this_week"]
     assert [d["day"] for d in week["days"]] == ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"]
     assert week["days"][0] == {"day": "Sun", "planned": "30 min", "target_met_hours": 2.1, "done_met_hours": 2.5}  # 2.142… on its way in
     assert week["days"][1]["planned"] == "off"
@@ -165,17 +165,17 @@ def test_this_week_is_laid_out_day_by_day_with_its_workouts():
 
 
 def test_today_has_its_own_check_in_and_what_the_user_turned_down_today():
-    today = memory_chat.user_data("sam", WEDNESDAY)["today"]
-    assert today["check_in"] == {"minutes": 45, "place": GYM, "energy": "normal", "mood": "surprise"}  # Wednesday's, not Tuesday's
+    today = memory_chat.user_data("sam", TUESDAY)["today"]
+    assert today["check_in"] == {"minutes": 45, "place": GYM, "energy": "normal", "mood": "surprise"}  # Tuesday's, not Monday's
     assert today["declined_today"] == [{"activity": "Running, 4 mph", "reason": "tired"}]
 
 
 def test_accepted_picks_are_not_told_as_todays():
     """Memory keeps an accepted pick once per place, under the day it was first accepted: its date says nothing about today."""
-    today = memory_chat.user_data("sam", WEDNESDAY)["today"]
-    assert "Walking, treadmill" not in json.dumps(today)  # accepted, dated Wednesday in Memory
+    today = memory_chat.user_data("sam", TUESDAY)["today"]
+    assert "Walking, treadmill" not in json.dumps(today)  # accepted, dated Tuesday in Memory
     assert "suggestions" not in today
-    assert memory_chat.user_data("sam", date(2026, 11, 22))["today"]["declined_today"] == []  # Monday: one accepted, none declined
+    assert memory_chat.user_data("sam", date(2026, 11, 22))["today"]["declined_today"] == []  # Sunday: one accepted, none declined
 
 
 def test_met_hours_are_given_to_one_decimal_as_the_screens_write_them():
@@ -184,17 +184,17 @@ def test_met_hours_are_given_to_one_decimal_as_the_screens_write_them():
         "goals": [{"week_start": "2026-11-22", "goal_met_hours": 7.5, "plan": ["30"] * 7}],
         "daily": {"workouts": [{"id": "w1", "date": "2026-11-22", "activity_name": "Walking", "met": 3.0, "duration_min": 19}]},
     })
-    week = memory_chat.user_data("pat", WEDNESDAY)["this_week"]
+    week = memory_chat.user_data("pat", TUESDAY)["this_week"]
     assert (week["done_met_hours"], week["left_met_hours"], week["goal_met_hours"]) == (1.0, 6.6, 7.5)
     assert week["workouts"][0]["met_hours"] == 1.0
 
 
 def test_a_whole_goal_is_written_without_a_decimal_as_on_the_screens():
     memory.save("pat", {"goals": [{"week_start": "2026-11-22", "goal_met_hours": 10.0, "plan": ["30"] * 7}]})
-    data = memory_chat.user_data("pat", WEDNESDAY)
+    data = memory_chat.user_data("pat", TUESDAY)
     assert json.dumps(data["this_week"]["goal_met_hours"]) == "10"
     assert memory_chat.summary(data) == "no name · 0.0 of 10 MET-hours this week"
-    assert json.dumps(memory_chat.user_data("sam", WEDNESDAY)["this_week"]["goal_met_hours"]) == "7.5"  # 7.5 stays 7.5
+    assert json.dumps(memory_chat.user_data("sam", TUESDAY)["this_week"]["goal_met_hours"]) == "7.5"  # 7.5 stays 7.5
 
 
 def test_a_day_without_a_check_in_says_so():
@@ -202,7 +202,7 @@ def test_a_day_without_a_check_in_says_so():
 
 
 def test_only_the_last_few_weeks_and_readings_are_told():
-    data = memory_chat.user_data("sam", WEDNESDAY)
+    data = memory_chat.user_data("sam", TUESDAY)
     assert [w["week_start"] for w in data["past_weeks"]] == ["2026-10-25", "2026-11-01", "2026-11-08", "2026-11-15"]
     assert data["past_weeks"][-1] == {"week_start": "2026-11-15", "goal_met_hours": 6.0, "done_met_hours": 4.8, "trophy_earned": False}
     assert data["vo2_max"]["monthly"] == ["2026-06 36.6", "2026-07 36.7", "2026-08 36.8", "2026-09 36.9", "2026-10 37.0", "2026-11 37.1"]
@@ -210,17 +210,17 @@ def test_only_the_last_few_weeks_and_readings_are_told():
 
 
 def test_clinician_notes_are_the_ones_sent_along_and_memorys_other_is_not_read():
-    without = memory_chat.user_data("sam", WEDNESDAY)
+    without = memory_chat.user_data("sam", TUESDAY)
     assert without["clinician_notes"] is None
     assert "Never read by the backend." not in json.dumps(without)
 
-    data = memory_chat.user_data("sam", WEDNESDAY, [*NOTES, {"text": "  "}])
+    data = memory_chat.user_data("sam", TUESDAY, [*NOTES, {"text": "  "}])
     assert data["clinician_notes"] == NOTES  # a note with no words in it is left out
 
 
 def test_a_user_with_no_goal_yet_is_told_about_without_numbers():
     memory.save("new", {"who": {"name": "Robin"}})
-    data = memory_chat.user_data("new", WEDNESDAY)
+    data = memory_chat.user_data("new", TUESDAY)
     assert data["user"]["name"] == "Robin"
     assert data["today"] == {"date": "2026-11-24", "day": "Tuesday"}
     assert data["progress"].startswith("not known yet")
@@ -230,12 +230,12 @@ def test_a_user_with_no_goal_yet_is_told_about_without_numbers():
 def test_a_name_left_empty_is_no_name():
     """The name is optional: the app saves "" when the user skipped it, and the model is told there is none."""
     memory.save("quiet", {"who": {"name": "  "}})
-    assert memory_chat.user_data("quiet", WEDNESDAY)["user"]["name"] is None
+    assert memory_chat.user_data("quiet", TUESDAY)["user"]["name"] is None
 
 
 def test_the_terminal_line_says_who_and_how_far():
-    assert memory_chat.summary(memory_chat.user_data("sam", WEDNESDAY, NOTES)) == "Sam · 2.5 of 7.5 MET-hours this week · 1 clinician note"
-    assert memory_chat.summary(memory_chat.user_data("nobody", WEDNESDAY)) == "no name · no weekly goal yet"
+    assert memory_chat.summary(memory_chat.user_data("sam", TUESDAY, NOTES)) == "Sam · 2.5 of 7.5 MET-hours this week · 1 clinician note"
+    assert memory_chat.summary(memory_chat.user_data("nobody", TUESDAY)) == "no name · no weekly goal yet"
 
 
 # --- The route ----------------------------------------------------------------------------------
@@ -262,13 +262,13 @@ def test_the_model_gets_the_brief_then_the_users_data_from_memory(client, writte
         f"\n\n{chat_prompt.USER_DATA}\n\n"
     )
     assert chat_prompt.APP_NOTES not in written["system"]
-    assert data_in(written["system"]) == memory_chat.user_data("sam", WEDNESDAY)
+    assert data_in(written["system"]) == memory_chat.user_data("sam", TUESDAY)
     assert [m["role"] for m in written["messages"]] == ["user", "assistant", "user"]
     assert written["messages"][-1]["content"] == FITNESS
 
 
 def test_the_date_sent_is_the_users_today(client, written):
-    client.post("/api/chat/memory", json=body(FITNESS, date="2026-11-22"))  # Monday, before the ride is over
+    client.post("/api/chat/memory", json=body(FITNESS, date="2026-11-22"))  # Sunday, before the ride is over
     today = data_in(written["system"])["today"]
     assert (today["date"], today["day"]) == ("2026-11-22", "Sunday")
 
@@ -535,7 +535,7 @@ MONDAY_ASKED = "What did I do on Monday?"  # 2026-11-23: Sam has no workout that
 
 
 def shown():
-    return chat_data.read("sam", WEDNESDAY)
+    return chat_data.read("sam", TUESDAY)
 
 
 def test_the_model_picks_a_chart_and_the_backend_works_out_what_is_on_it(client, written):

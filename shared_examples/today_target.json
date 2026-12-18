@@ -10,29 +10,29 @@
   ],
   "fields": {
     "weekly_goal": "MET-hours for the week",
-    "plan": "the 7 days, Monday first, each one of: off | 0 | 5 | 10 | 30 | 45 (minutes)",
-    "today": "0 = Monday … 6 = Sunday",
-    "workouts": "this week's workouts: day (0 = Monday … 6 = Sunday), met, minutes. A workout from Fitbit also has its Fitbit band (fairly | very) and whether the user confirmed it; one without `confirmed` is confirmed."
+    "plan": "the 7 days, Sunday first, each one of: off | 0 | 5 | 10 | 30 | 45 (minutes)",
+    "today": "0 = Sunday … 6 = Saturday",
+    "workouts": "this week's workouts: day (0 = Sunday … 6 = Saturday), met, minutes. A workout from Fitbit also has its Fitbit band (fairly | very) and whether the user confirmed it; one without `confirmed` is confirmed."
   },
   "examples": [
     {
-      "name": "Monday, nothing done yet this week",
+      "name": "Sunday, nothing done yet this week",
       "weekly_goal": 7.5,
       "plan": ["30", "off", "30", "off", "off", "45", "off"],
       "today": 0,
       "workouts": [],
-      "how": "The week has 105 planned minutes and Monday has 30 of them: 7.5 × 30 / 105",
+      "how": "The week has 105 planned minutes and Sunday has 30 of them: 7.5 × 30 / 105",
       "today_target": 2.1429
     },
     {
-      "name": "Wednesday, one workout on Monday",
+      "name": "Tuesday, one workout on Sunday",
       "weekly_goal": 7.5,
       "plan": ["30", "off", "30", "off", "off", "45", "off"],
       "today": 2,
       "workouts": [
         { "day": 0, "met": 5, "minutes": 30 }
       ],
-      "how": "Monday earned 5 × 30 / 60 = 2.5, so 5.0 is left. Wednesday and Saturday have 75 minutes, Wednesday 30 of them: 5.0 × 30 / 75",
+      "how": "Sunday earned 5 × 30 / 60 = 2.5, so 5.0 is left. Tuesday and Friday have 75 minutes, Tuesday 30 of them: 5.0 × 30 / 75",
       "today_target": 2.0
     },
     {
@@ -56,7 +56,7 @@
         { "day": 0, "met": 4.5, "minutes": 40, "band": "fairly", "confirmed": false },
         { "day": 1, "met": 6.8, "minutes": 30, "band": "very", "confirmed": false }
       ],
-      "how": "Monday counts at 3.0 MET (fairly): 3.0 × 40 / 60 = 2.0. Tuesday counts at 6.0 MET (very): 6.0 × 30 / 60 = 3.0. 2.5 is left: 2.5 × 30 / 75",
+      "how": "Sunday counts at 3.0 MET (fairly): 3.0 × 40 / 60 = 2.0. Monday counts at 6.0 MET (very): 6.0 × 30 / 60 = 3.0. 2.5 is left: 2.5 × 30 / 75",
       "today_target": 1.0
     },
     {
@@ -68,7 +68,7 @@
         { "day": 0, "met": 4.5, "minutes": 40, "band": "fairly", "confirmed": true },
         { "day": 1, "met": 6.8, "minutes": 30, "band": "very", "confirmed": true }
       ],
-      "how": "Monday earned 4.5 × 40 / 60 = 3.0 and Tuesday 6.8 × 30 / 60 = 3.4. 1.1 is left: 1.1 × 30 / 75",
+      "how": "Sunday earned 4.5 × 40 / 60 = 3.0 and Monday 6.8 × 30 / 60 = 3.4. 1.1 is left: 1.1 × 30 / 75",
       "today_target": 0.44
     },
     {
@@ -79,7 +79,7 @@
       "workouts": [
         { "day": 0, "met": 5, "minutes": 30 }
       ],
-      "how": "Tuesday is off in the plan, so it has no target",
+      "how": "Monday is off in the plan, so it has no target",
       "today_target": 0
     },
     {
@@ -102,7 +102,7 @@
       "workouts": [
         { "day": 0, "met": 8, "minutes": 60 }
       ],
-      "how": "Monday earned 8 × 60 / 60 = 8.0, more than 7.5, so nothing is left",
+      "how": "Sunday earned 8 × 60 / 60 = 8.0, more than 7.5, so nothing is left",
       "today_target": 0
     },
     {
@@ -114,7 +114,7 @@
         { "day": 0, "met": 5, "minutes": 30 },
         { "day": 2, "met": 4, "minutes": 30 }
       ],
-      "how": "Monday earned 2.5 and Wednesday 4 × 30 / 60 = 2.0, so 3.0 is left. Saturday has all 45 of the minutes still planned: 3.0 × 45 / 45",
+      "how": "Sunday earned 2.5 and Tuesday 4 × 30 / 60 = 2.0, so 3.0 is left. Friday has all 45 of the minutes still planned: 3.0 × 45 / 45",
       "today_target": 3.0
     },
     {
@@ -123,7 +123,7 @@
       "plan": ["0", "10", "30", "off", "5", "45", "0"],
       "today": 1,
       "workouts": [],
-      "how": "Tuesday to Sunday have 10 + 30 + 5 + 45 = 90 minutes, Tuesday 10 of them: 7.5 × 10 / 90",
+      "how": "Monday to Saturday have 10 + 30 + 5 + 45 = 90 minutes, Monday 10 of them: 7.5 × 10 / 90",
       "today_target": 0.8333
     },
     {

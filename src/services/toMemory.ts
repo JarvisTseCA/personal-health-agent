@@ -77,7 +77,7 @@ function chatMessage(m: ChatMessage): MemoryChatMessage {
   };
 }
 
-/** The whole state as Memory's seven groups. `sunday` is this week's Sunday, "2026-11-23". */
+/** The whole state as Memory's seven groups. `sunday` is this week's Sunday in YYYY-MM-DD format. */
 export function toMemory(state: AppState, sunday: string): Memory {
   const today = todayOf(state, sunday);
   const sundays = pastSundays(state.history.length, sunday);

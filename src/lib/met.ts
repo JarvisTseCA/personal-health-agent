@@ -73,7 +73,7 @@ export interface Session {
   avgHeartRate?: number;
   /** What the user called it, when they typed an activity that isn't in the list */
   customName?: string;
-  /** Sunday of the real week it was logged in, "2026-11-16"; set on hand-logged workouts once a real Fitbit syncs */
+  /** Sunday of the week the workout was logged, set on hand-logged workouts once a real Fitbit syncs. */
   week?: string;
 }
 

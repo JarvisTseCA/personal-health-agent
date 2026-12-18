@@ -59,12 +59,11 @@ describe("daily targets", () => {
     close(t.reduce((a, b) => a + b, 0), 7.5);
   });
 
-  it("re-divides what's left after a mid-week change (doc example: 4.5 left → 1.5 Fri, 3.0 Sat)", () => {
-    // 3.0 done by Wednesday night, Thursday marked off, Friday 30 min, Saturday 60 min.
-    const SIXTY = ["off", "off", "off", "off", "30", "45", "off"] as WeekPlan;
+  it("splits the remaining 4.5 MET-hours between Thursday and Friday", () => {
+    // 3.0 done by Tuesday night, Wednesday off, Thursday 30 min, Friday 45 min.
+    const plan = ["off", "off", "off", "off", "30", "45", "off"] as WeekPlan;
     const done = [1, 1, 1, 0, 0, 0, 0];
-    const t = dailyTargets(7.5, SIXTY, done, 2);
-    // "Long" is 45 min in the app, so the split is 1.8 / 2.7 rather than the doc's 30/60 example.
+    const t = dailyTargets(7.5, plan, done, 2);
     close(t[4] + t[5], 4.5);
     close(t[4] / t[5], 30 / 45);
     expect(t[3]).toBe(0);

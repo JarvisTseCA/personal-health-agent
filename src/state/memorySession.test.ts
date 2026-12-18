@@ -34,7 +34,7 @@ import type { AppState, ChatMessage } from "./types";
 // =================================================================================================
 
 const SUNDAY = "2026-11-22";
-const TODAY = "2026-11-25"; // the demo's Wednesday, todayIndex 2
+const TODAY = "2026-11-25"; // the demo's Wednesday, todayIndex 3
 
 type Call =
   | { name: "readMemory"; date: string }
@@ -352,7 +352,7 @@ describe("running the app with the backend (memorySession)", () => {
     expect((backend.memory.other as OtherOfApp).app?.suggestSource).toBe("table");
   });
 
-  it("opening reads Memory with this week's Monday as the date", async () => {
+  it("opening reads Memory with this week's Sunday as the date", async () => {
     await open(onboarded());
     const reads = backend.calls.filter((c): c is Extract<Call, { name: "readMemory" }> => c.name === "readMemory");
     expect(reads.length).toBeGreaterThan(0);
@@ -543,7 +543,7 @@ describe("running the app with the backend (memorySession)", () => {
 
     // Memory was read again before the step sent anything.
     expect(backend.calls.slice(0, 2).map((c) => c.name)).toEqual(["readNumbers", "readMemory"]);
-    // ... and it asked for this week's Monday, so the reply is the recent part.
+    // ... and it asked for this week's Sunday, so the reply is the recent part.
     expect(backend.calls[1]).toEqual({ name: "readMemory", date: SUNDAY });
     const after = o.last();
     const added = after.sessions.filter((s) => !sessionsOf(before).includes(s.id));

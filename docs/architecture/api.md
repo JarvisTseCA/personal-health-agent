@@ -19,9 +19,9 @@ demo user's id (`demo.maya`).
 
 | Route | |
 |---|---|
-| `POST /api/suggest/memory` | Today's check-in in, a pick and four backups out, with their MET-hours and today's numbers. Everything else about the user is read from Memory. **The route the app uses when it runs with the backend** ([Today](today.md#a-pick-with-the-backend)) |
-| `POST /api/suggest/table` | The same pick from the activity table, with what the user likes and has ruled out sent by the caller ([Today](today.md#the-two-older-routes)) |
-| `POST /api/suggest` | Check-in and options in, a pick and two backups out ([Today](today.md#the-two-older-routes)) |
+| `POST /api/suggest/memory` | Uses today's check-in and Memory to return one pick and up to four backups, with their MET-hours and today's numbers. **The default route with the backend** ([Today](today.md#a-pick-with-the-backend)) |
+| `POST /api/suggest/table` | Returns one pick and up to four backups from the activity table. The caller supplies preferences and exclusions ([Today](today.md#the-two-older-routes)) |
+| `POST /api/suggest` | Uses the check-in to choose one pick and up to two backups from the caller's options ([Today](today.md#the-two-older-routes)) |
 | `POST /api/today/read` | A typed answer on Today → Jev: what kind of message it is, and the fields the buttons would give. 503 without the Jev key ([Today](today.md#a-typed-answer-on-today)) |
 | `GET /api/activities` | The activity table. `?place=gym`, `?heading=Bicycling` (repeatable) and `?recommended=false` narrow or widen it |
 | `GET /api/suggestions/log?limit=20` | Recent prompts and Jev's answers |

@@ -20,8 +20,8 @@ flowchart TD
     C --> D["2. Suggest<br/>1 pick"]
     D --> E{Let's start?}
     E -- "Give me another option" --> D
-    E -- "Remind me later" --> F["Ask when,<br/>remind then"]
-    F -- "reminder" --> D
+    E -- "Remind me later" --> F["Ask when and show<br/>the reminder card"]
+    F -- "Remind me now (demo)" --> D
     Q["3. Ask a question<br/>e.g. What's a MET?"] -. "any time" .-> D
     E -- yes --> G["4. Work out<br/>Fitbit sync, confirm if unsure"]
     G --> H["Credit and trophy<br/>MET-hours toward the week"]
@@ -51,9 +51,6 @@ flowchart TD
 4. **Weekly review (end of week).** Last week on Progress (one step back in *Week*) shows last week's total and trophy,
    then offers to raise, lower or keep the goal. The next week is set up in Today's conversation, at
    that week's first visit.
-
-Outside these loops, after a visit, the user tells the agent in Chat what their clinician said, and the agent
-uses it as context from then on. Goals stay the user's to set.
 
 ## Onboarding
 
@@ -116,8 +113,7 @@ Code: `src/lib/plan.ts` (`DaySource`, `shorterSlot`, `applyCalendarEdit`), `src/
   and how they feel (*Up for a challenge* or *Normal*).
 - There's no "what are you in the mood for?" question: the coach picks, to avoid decision fatigue.
 - Feeling tired isn't a button, to nudge toward moving, but typing it works and the pick gets easier.
-- *Up for a challenge* aims for 1.5× today's target, through a harder pace rather than a longer session;
-  *Normal* aims for today's target.
+- *Normal* aims for today's target. *Up for a challenge* aims for 1.5× that target.
 - Answering *0 min* skips the rest and offers desk moves.
 
 Code: `src/state/today.ts`, `src/screens/TodayScreen.tsx`
@@ -128,11 +124,12 @@ Code: `src/state/today.ts`, `src/screens/TodayScreen.tsx`
 time and their goal. Avoid repetition. Use their past feedback. If they have no time, suggest something they
 can do at their desk.
 
-- One pick on screen. The ranker keeps four backups (each of a kind not yet in the set where possible) for
-  *Give me another option*, which shows them in turn. On the fifth option the button reads *None of these
-  work*; pressing it makes the agent ask for the user's own exercise, which is matched to the activity table.
-- *Remind me later* asks when (in 30 min, in 1 hour, this evening, or a typed time) and brings the same pick
-  back then.
+- Today shows one pick at a time. The in-app ranker and the default backend route can each
+  return up to four backups. *Give me another option* shows the next one. If the list runs
+  out early, the app looks for more options or asks for the user's own exercise. On the fifth
+  pick, *None of these work* lets the user enter an exercise directly.
+- *Remind me later* asks for a time and shows a reminder card. To bring the same pick back,
+  tap *Remind me now (demo)*. The demo does not schedule a notification.
 - The in-app ranker considers every activity the user can access and has time for, that isn't in a
   disliked category, that their health settings allow, and whose equipment is where they'll exercise
   today when the user has said (indoors, indoor activities only). It then scores them on liked
@@ -175,9 +172,8 @@ Code: `src/state/today.ts`, `src/screens/PreferencesSheet.tsx`
   the coach answers anything it doesn't read as an answer to the current step. Today has no one-tap question
   chips: only *Show me how* is under the pick, when there's a how-to video.
 - Chat opens with four starter chips (*What's VO2 max?*, *What's a MET?*, …).
-- Answers come from a fixed glossary, the ranker's real reasons and the calculator's real numbers, never
-  numbers the coach makes up.
-- The Chat tab takes questions in the user's own words.
+- Today and offline Chat use scripted answers, the reasons for a pick and calculated figures.
+  With the backend, ChatGPT can quote the figures supplied by the app in its replies.
 
 Code: `src/services/answers.ts`, `src/services/mockResponses.ts`
 
@@ -199,11 +195,12 @@ bigger session and ask less of another day.
 
 - When a workout gets at least halfway to today's target, the coach sends one nudge: "8 more minutes
   finishes it."
-- *Up for a challenge* at check-in offers a harder session (aiming for 1.5× today's target), and the rest of
-  the week's targets drop to match. The extra comes from intensity, not time: the session stays at its usual
-  length and the pace goes up.
+- In *Up for a challenge*, the in-app ranker first looks for a pace that can reach the higher
+  target within the usual session length. It can shorten the session if the target is reached
+  sooner. If even the hardest allowed pace falls short, it can extend the workout within the
+  available time. With the backend, Jev chooses from the available durations.
 
-Code: `src/state/today.ts`
+Code: `src/state/today.ts`, `src/lib/suggest.ts` (`challengePlan`)
 
 ## Streaks and trophies
 
@@ -238,14 +235,10 @@ Code: `src/lib/goal.ts`, `src/screens/ProgressScreen.tsx`
 
 ## Clinician feedback
 
-**Instruction:** Clinicians give feedback, which the agent uses as context for its suggestions. No
-hand-over for now: the user enters the clinician's feedback through Chat.
+**Experimental (Development on Hold)**
 
-- Clinician feedback is typed in Chat, either as *Add feedback from my clinician* (the agent then asks
-  what was said) or directly as "My doctor said…". It is saved as a list of notes and sent to the agent
-  as `clinician_notes`.
-- Feedback only makes picks more cautious (moderate only) or favors strength; it never changes the goal.
-- Notes are listed in Preferences and can be removed, which undoes their effect.
+Users can still [enter clinician feedback in Chat](app-tour.md#clinician-feedback).
+Saved notes can affect the in-app ranker's suggestions. The user controls the weekly goal.
 
 Code: `src/services/clinicianChat.ts`, `src/lib/clinicianNotes.ts`
 
@@ -264,24 +257,15 @@ Code: `src/services/clinicianChat.ts`, `src/lib/clinicianNotes.ts`
 
 Code: `src/lib/freeText.ts`, `src/components/OtherInput.tsx`, `src/components/UserMessage.tsx`
 
-## Two agents and guardrails
+## Checks on suggestions and Chat
 
-**Instruction:** Use two agents in the back end to check each other's work, while the user talks to only one.
-Add a guardrail to check calculation outputs. Describe each agent's task in natural language.
-
-- The user talks to one agent. A model only ever chooses among options that code has already checked,
-  and all numbers come from plain code (the calculator), never from a language model.
-- The verifier's checks are code: the MET source, the arithmetic, the time fit, preferences and
-  disliked categories, repetition, the health flag or clinician advice to keep it moderate, equipment
-  where the user is, and session length. The tests run them on the app's own picks. No second agent
-  runs.
-- In Chat with the backend, every message passes two checks before a model writes the reply
-  ([Chat](../architecture/chat.md)).
-- The agent's brief says it's a machine learning model that can make mistakes, and that it must never point
-  out a missed day or a broken streak.
-- Each agent's task is written as a short plain-English brief that anyone on the team can edit.
-
-Code: `src/lib/verify.ts`, `src/services/prompts.ts`, `backend/chat_content/chat_brief.txt`
+- The app or backend filters activities before ranking them. Code calculates MET-hours and progress.
+- Frontend tests call `verifySuggestion` in `src/lib/verify.ts` on sample picks. The checks cover
+  the MET source, arithmetic, duration, preferences, repetition, intensity and equipment.
+- The backend checks [Chat](../architecture/chat.md) messages for urgent keywords first. If none
+  match, Jev screens the message before ChatGPT can write a reply. The
+  [architecture overview](../architecture/overview.md#the-model-chooses-the-code-calculates)
+  explains how Chat uses the calculated figures.
 
 ## How the numbers work
 
@@ -291,5 +275,4 @@ Code: `src/lib/verify.ts`, `src/services/prompts.ts`, `backend/chat_content/chat
 - **Rewards** (`src/lib/rewards.ts`): the streak is days in a row the app was opened, ending today; a trophy is earned when a week's MET-hours reach its goal.
 - **VO2 max** (`src/services/context.ts`): Fitbit's monthly estimate in mL/kg/min. Peak METs = VO2 max ÷ 3.5.
 - **Goal rules** (`src/lib/goal.ts`): raise to the lower of the last 2 weeks rounded down to a multiple of 2.5 (if higher); after 3 weeks under 50%, offer half. Only the user changes the goal. `WEEKLY_UPPER_LIMIT` is `null`, so a raise has no upper limit.
-- **Suggestions without the backend** (`src/lib/suggest.ts`): filter (not in a disliked category, accessible, fits time, safe, equipment where the user is) → score (preference, goal fit, variety, past declines, energy) → one lead and four backups, each of a different type where possible. The tests hold these picks to the checks in `src/lib/verify.ts`. With the backend, picks come from the activity table ([Today](../architecture/today.md)).
 - **With the backend** the same rules are worked out by the backend (`backend/app/calculator.py`, `progress.py`). The two calculators are held to the same examples in `shared_examples/` ([Memory and the numbers](../architecture/memory.md#the-numbers)).

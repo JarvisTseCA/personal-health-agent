@@ -94,9 +94,8 @@ steps for a real Fitbit, are in [Run the app on your computer](docs/guides/run-l
 what you should see. Everything but its last part works on the live demo, with no install and no
 account.
 
-- **Example inputs:** buttons to press on Today, sentences to type on Today and in Chat (such as
-  `40 min badminton`, `Does salsa count?` and `My doctor said to keep it moderate for now`), and the
-  reply each one gets.
+- **Example inputs:** buttons to press on Today, messages to type on Today and in Chat (such as
+  `40 min badminton` and `Does salsa count?`), and the reply each one gets.
 - **Sample data:** five demo users, each with about six months of simulated Fitbit workouts and
   VO2 max readings. Pick one under *Persona* in the demo controls.
 - **Demo flows:** twenty-four short walkthroughs on the left side that play a feature on the phone,
@@ -112,7 +111,7 @@ The automated tests are in [Test the app](docs/guides/testing.md).
 |---|---|
 | Today | The daily loop: check in (time, place, energy), get one pick, and sync the workout from Fitbit |
 | Progress | VO2 max, this week day by day, past weeks and months, the streak and the trophies |
-| Chat | Questions in the user's own words. Feedback from the user's clinician comes in here |
+| Chat | Ask about exercise, weekly progress and how activities count toward the goal |
 | Settings | The user's name, the categories they like and dislike, and the weekly plan |
 
 **Around the app**, the website has three more things.
@@ -132,8 +131,8 @@ When the app opens it asks once whether the backend answers.
 
 - **Without the backend** (the live demo): the app remembers the user in the browser, works the numbers
   out itself, picks with its own ranker and answers in Chat from its script.
-- **With the backend** (on a laptop): the backend remembers the user, works out every number on the
-  screens, suggests from the activity table, and answers in Chat.
+- **With the backend** (on a laptop): the backend remembers the user, calculates targets and
+  progress, suggests workouts from the activity table, and answers in Chat.
 
 The key idea is that **the model chooses and the code calculates**. Jev only picks from options the code
 has already filtered, and every MET-hour comes from a calculator in plain code.
@@ -172,7 +171,7 @@ backend/             The backend (Python, FastAPI, SQLite)
 activity_tables/     The activity table (2024 Adult Compendium) the backend suggests from
 shared_examples/     Examples the frontend's and the backend's calculators are both held to
 personas/            The team's persona sheet
-scripts/             The walkthrough script, and the one that renews the backend page's code
+scripts/             The script that refreshes the backend page's code snapshot
 docs/                The documentation
 render.yaml          Render setup for hosting the backend
 ```

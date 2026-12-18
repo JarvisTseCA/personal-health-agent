@@ -33,7 +33,7 @@ The rest is in three folders, by what you want to know.
 | Page | What it covers |
 |---|---|
 | [Run the app on your computer](guides/run-locally.md) | The frontend, the backend and its keys, and a real Fitbit |
-| [Test the app](guides/testing.md) | The automated tests, what to check by hand, and the walkthrough script |
+| [Test the app](guides/testing.md) | The automated tests and what to check by hand |
 | [Host the backend for the live demo](guides/hosting.md) | Putting the backend on Render and pointing the live demo at it |
 
 How the team works in this repo is in [CONTRIBUTING.md](../CONTRIBUTING.md).

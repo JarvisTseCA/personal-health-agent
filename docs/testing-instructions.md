@@ -14,7 +14,7 @@ calendar dates.
 | [2](#2-today-typed-answers-a-reminder-a-change-of-plans-fitbit-sync) | Typed answers, a reminder, a change of plans, and a workout arriving from Fitbit |
 | [3](#3-today-no-time-a-day-off-and-five-options) | A day with no time, a day off, and the user's own exercise after five options |
 | [4](#4-chat-example-questions) | Questions in Chat |
-| [5](#5-chat-feedback-from-a-clinician) | Feedback from a clinician, and how it changes suggestions |
+| [5](#5-chat-feedback-from-a-clinician) | **Optional experiment** · How clinician feedback affects the in-app ranker |
 | [6](#6-progress-and-the-demo-users) | The sample data: five demo users with six months of history |
 | [7](#7-settings-likes-change-the-suggestion) | Likes, dislikes and the weekly goal |
 | [8](#8-the-demo-flows-and-the-backend-page) | Features played for you, with nothing to type |
@@ -114,7 +114,11 @@ ChatGPT writes the reply ([part 9](#9-with-the-backend-optional)).
 
 ## 5. Chat: feedback from a clinician
 
-The user tells the agent in Chat what their clinician said, and the agent uses it from then on.
+**Optional · Experimental (Development on Hold)**
+
+Run this check on the live demo without the backend. It shows how the in-app ranker uses
+[clinician feedback](product/app-tour.md#clinician-feedback). The backend does not use these
+notes to select workouts. You can skip to [part 6](#6-progress-and-the-demo-users).
 
 | | Do this | You should see |
 |---|---|---|

@@ -1,11 +1,9 @@
 /**
  * Exercise equipment the user has at home and at their gym.
  *
- * Asked once during onboarding (a photo or a typed list, one location at a
- * time) and editable in Preferences. The ranker only suggests an activity
- * that needs equipment when that equipment is where the user says they'll
- * exercise today, and strength and interval workouts are built from what's
- * there (see moves.ts), the way equipment-aware training apps do it.
+ * Users select or type equipment for each location in Preferences.
+ * The ranker checks what's available where the user plans to exercise.
+ * Strength and interval workouts use the same equipment list (see moves.ts).
  */
 
 export type EquipmentPlace = "home" | "gym";
@@ -15,7 +13,7 @@ export interface EquipmentItem {
   name: string;
   /** Words that name it in typed text ("weights", "kettle bell") */
   words: string[];
-  /** Which onboarding page lists it first */
+  /** Locations where this item is commonly found */
   usual: EquipmentPlace[];
 }
 
@@ -124,47 +122,7 @@ function matchEquipment(text: string): { ids: string[]; rest: string } {
   return { ids: found, rest };
 }
 
-/** The negation words themselves, removed before reading a custom tag ("no foam roller" → "Foam roller"). */
-const NEGATION_WORDS = /\b(there's|theres|there is|no|not|don't|dont|do not|doesn't|doesnt|isn't|isnt|aren't|arent|never|without|remove|delete|drop|wrong|there|gone|sold|broken|have|has)\b/g;
 const NEGATION = /\b(no|not|don't|dont|do not|doesn't|doesnt|isn't|isnt|aren't|arent|never|without|remove|delete|drop|wrong|isn't there|not there|gone|sold|broken)\b/;
-const CONFIRM = /\b(yes|yep|yeah|correct|right|looks good|looks right|that's it|thats it|perfect|exactly|all good|spot on)\b/;
-/** A clause that's conversation, not equipment: "thanks", "that's all". */
-const CHATTER = /\b(thanks|thank you|nothing else|that's all|thats all|no more|nope|done|ok|okay|great|cool|nice)\b/;
-
-export interface EquipmentFeedback {
-  add: string[];
-  remove: string[];
-  /** The user said the analysis was right and named nothing to change */
-  confirmed: boolean;
-}
-
-/**
- * The user's reply to the agent's photo analysis, e.g. "no kettlebell, but
- * I also have a jump rope" → remove kettlebell, add jump rope.
- *
- * The text is split into clauses ("but", "also", "plus", commas, "and I…").
- * In a clause with a negation ("no", "don't have", "isn't there", "wrong"),
- * every item named is removed; in any other clause it's added ("you missed
- * the jump rope", "there's also a bench"). Anything named that isn't in the
- * equipment list becomes its own tag ("I also have a foam roller" → a
- * "Foam roller" tag), so typing an item never ends in "I don't know that".
- */
-export function parseEquipmentFeedback(text: string): EquipmentFeedback {
-  const t = text.toLowerCase().replace(/[’']/g, "'");
-  const clauses = t.split(/\bbut\b|\bhowever\b|\balso\b|\bplus\b|\bthough\b|[,;.!?]|\band (?=i\b|i'|we\b|there\b|it's\b|that's\b|you\b)/);
-  const add: string[] = [];
-  const remove: string[] = [];
-  for (const c of clauses) {
-    const known = parseEquipment(c);
-    if (!known.length && (CONFIRM.test(c) || CHATTER.test(c))) continue;
-    const ids = parseEquipmentWithCustom(c.replace(NEGATION_WORDS, " "));
-    if (!ids.length) continue;
-    const target = NEGATION.test(c) ? remove : add;
-    for (const id of ids) if (!target.includes(id)) target.push(id);
-  }
-  const clean = add.filter((id) => !remove.includes(id));
-  return { add: clean, remove, confirmed: clean.length === 0 && remove.length === 0 && CONFIRM.test(t) };
-}
 
 /** "dumbbells, a yoga mat and resistance bands" */
 export function listEquipment(ids: string[]): string {

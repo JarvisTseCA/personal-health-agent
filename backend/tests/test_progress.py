@@ -14,8 +14,8 @@ from app import memory, progress
 from app.memory_suggest import NotEnoughMemory
 from app.progress import brisk_minutes, goal_offer, streak_of, trophy_earned
 
-MONDAY = date(2026, 11, 22)
-WEDNESDAY = date(2026, 11, 24)  # its week starts on MONDAY; last week started 2026-11-15
+SUNDAY = date(2026, 11, 22)
+TUESDAY = date(2026, 11, 24)  # its week starts on SUNDAY; last week started 2026-11-15
 PLAN = ["30", "off", "30", "off", "off", "45", "off"]
 THIS_WEEK = [{"week_start": "2026-11-22", "goal_met_hours": 7.5, "goal_set_by": "default", "plan": PLAN}]
 
@@ -28,12 +28,12 @@ def workout(day, met=5.0, minutes=30, name="Bicycling, stationary", code=None, *
     }
 
 
-def numbers(workouts=(), opens=(), goals=None, today=WEDNESDAY):
+def numbers(workouts=(), opens=(), goals=None, today=TUESDAY):
     return progress.numbers(THIS_WEEK if goals is None else goals, {"workouts": list(workouts), "app_opens": list(opens)}, today)
 
 
 def days_of(week_start, *which):
-    """Dates in the week that starts on `week_start`: days_of("2026-11-15", 5, 6) is that Saturday and Sunday."""
+    """Dates in the week that starts on `week_start`: days_of("2026-11-15", 5, 6) is that Friday and Saturday."""
     return [(date.fromisoformat(week_start) + timedelta(days=d)).isoformat() for d in which]
 
 
@@ -111,28 +111,28 @@ def test_today_counts_as_opened_once_it_is_on_record():
 
 
 def test_a_day_not_on_record_today_ends_the_run_at_0_and_the_best_run_stays():
-    # The same days as the next test, without today: Thursday to Tuesday is 6 days, and today is not on record.
+    # The same days as the next test, without today: Wednesday to Monday is 6 days, and today is not on record.
     n = numbers(opens=days_of("2026-11-15", 0, 3, 4, 5, 6) + days_of("2026-11-22", 0, 1))
     assert n["streak"] == {"current": 0, "best": 6}
     assert n["this_week"]["app_opens"][n["today_index"]] is False
 
 
 def test_the_streak_runs_across_weeks():
-    # Last week: Monday, then Thursday to Sunday. This week: Monday, Tuesday and today.
+    # Last week: Sunday, then Wednesday to Saturday. This week: Sunday, Monday and today.
     n = numbers(opens=days_of("2026-11-15", 0, 3, 4, 5, 6) + days_of("2026-11-22", 0, 1, 2))
     assert n["streak"] == {"current": 7, "best": 7}
     assert n["past_weeks"][-1]["app_opens"] == [True, False, False, True, True, True, True]
 
 
 def test_a_missed_day_starts_a_new_run_and_the_best_run_stays():
-    friday = date(2026, 11, 26)
-    n = numbers(opens=days_of("2026-11-15", 0, 1, 2, 3, 4, 5, 6) + days_of("2026-11-22", 0, 1, 3, 4), today=friday)
-    assert n["streak"] == {"current": 2, "best": 9}  # Wednesday was missed; Thursday and today make 2
+    thursday = date(2026, 11, 26)
+    n = numbers(opens=days_of("2026-11-15", 0, 1, 2, 3, 4, 5, 6) + days_of("2026-11-22", 0, 1, 3, 4), today=thursday)
+    assert n["streak"] == {"current": 2, "best": 9}  # Tuesday was missed; Wednesday and today make 2
 
 
 def test_a_past_week_with_workouts_and_no_opens_has_no_day_opened():
-    weekend = [workout(day) for day in days_of("2026-11-15", 5, 6)]
-    n = numbers(workouts=weekend, today=MONDAY)
+    end_of_week = [workout(day) for day in days_of("2026-11-15", 5, 6)]
+    n = numbers(workouts=end_of_week, today=SUNDAY)
     last_week = n["past_weeks"][-1]
     assert last_week["app_opens"] == [False] * 7
     assert n["streak"] == {"current": 0, "best": 0}  # the workouts add no day to the streak
@@ -141,16 +141,16 @@ def test_a_past_week_with_workouts_and_no_opens_has_no_day_opened():
 
 
 def test_a_past_week_with_some_opens_counts_exactly_those_days():
-    weekend = [workout(day) for day in days_of("2026-11-15", 5, 6)]
-    opens = days_of("2026-11-15", 1, 2) + ["2026-11-22"]  # Tuesday, Wednesday, and today
-    n = numbers(workouts=weekend, opens=opens, today=MONDAY)
+    end_of_week = [workout(day) for day in days_of("2026-11-15", 5, 6)]
+    opens = days_of("2026-11-15", 1, 2) + ["2026-11-22"]  # Monday, Tuesday, and today
+    n = numbers(workouts=end_of_week, opens=opens, today=SUNDAY)
     assert n["past_weeks"][-1]["app_opens"] == [False, True, True, False, False, False, False]
     assert n["past_weeks"][-1]["active_days"] == [False, False, False, False, False, True, True]
-    assert n["streak"] == {"current": 1, "best": 2}  # Sunday had a workout but no open, so today starts a new run
+    assert n["streak"] == {"current": 1, "best": 2}  # Saturday had a workout but no open, so today starts a new run
 
 
 def test_a_workout_this_week_does_not_open_its_day():
-    n = numbers(workouts=[workout("2026-11-22")])  # a workout on Monday, synced later; the app wasn't opened
+    n = numbers(workouts=[workout("2026-11-22")])  # a workout on Sunday, synced later; the app wasn't opened
     assert n["this_week"]["app_opens"] == [False] * 7
     assert n["streak"]["current"] == 0
 
@@ -265,7 +265,7 @@ def test_months_add_up_met_hours_goals_trophies_active_days_and_streaks_newest_f
 
 def test_months_come_newest_first_and_a_finished_month_is_not_partial():
     goals = [{"week_start": "2026-10-04", "goal_met_hours": 7.5, "goal_set_by": "default", "plan": PLAN}]
-    months = numbers(goals=goals)["months"]  # today is Wednesday Nov 25
+    months = numbers(goals=goals)["months"]  # today is Tuesday Nov 24
     assert [(m["month"], len(m["week_starts"]), m["partial"]) for m in months] == [("2026-11", 3, True), ("2026-10", 4, False)]
 
 
@@ -371,8 +371,8 @@ def test_it_works_from_what_memory_gives_back(tmp_path, monkeypatch):
         },
     })
     mem = memory.read("sam", ["goals", "daily"])
-    n = progress.numbers(mem["goals"], mem["daily"], WEDNESDAY)
-    assert n["streak"] == {"current": 4, "best": 4}  # Sunday, Monday, Tuesday, today
+    n = progress.numbers(mem["goals"], mem["daily"], TUESDAY)
+    assert n["streak"] == {"current": 4, "best": 4}  # Saturday, Sunday, Monday, today
     assert [week["week_start"] for week in n["past_weeks"]] == ["2026-11-15"]
     assert n["past_weeks"][0]["done_met_hours"] == pytest.approx(7.5)
     assert n["this_week"]["done_met_hours"] == pytest.approx(2.5)
@@ -384,32 +384,32 @@ def test_no_goal_saved_yet_says_so(tmp_path, monkeypatch):
     monkeypatch.setenv("PHA_DB_PATH", str(tmp_path / "test.db"))
     mem = memory.read("nobody", ["goals", "daily"])  # a user Memory knows nothing about
     with pytest.raises(NotEnoughMemory, match="no weekly goal"):
-        progress.numbers(mem["goals"], mem["daily"], WEDNESDAY)
+        progress.numbers(mem["goals"], mem["daily"], TUESDAY)
 
 
 # --- More than RECENT_WEEKS past weeks ---------------------------------------------------------
-# With today on Wednesday 2026-11-24, last week starts 2026-11-15. The 26 most recent past weeks
-# start on 2026-05-24 (26 Mondays back from 2026-11-22) and run to 2026-11-15. Thirty past weeks
+# With today on Tuesday 2026-11-24, last week starts 2026-11-15. The 26 most recent past weeks
+# start on 2026-05-24 (26 Sundays back from 2026-11-22) and run to 2026-11-15. Thirty past weeks
 # start on 2026-04-26, so the four oldest (04-27, 05-04, 05-11, 05-18) are outside the 26.
 
 
 def weeks_back(n):
-    """The Monday n weeks before MONDAY, as a date string: weeks_back(1) is last week's start."""
-    return (MONDAY - timedelta(weeks=n)).isoformat()
+    """The Sunday n weeks before SUNDAY, as a date string: weeks_back(1) is last week's start."""
+    return (SUNDAY - timedelta(weeks=n)).isoformat()
 
 
 def long_history(weeks=30):
     """(goals, workouts, opens) for a user whose first goal was saved `weeks` weeks ago, goal 7.5.
 
-    The oldest week (weeks ago) has one 7.5 MET-hour workout on its Monday and the second oldest one on its
-    Sunday: both reach the goal. The three weeks after them have one 2.5 workout on their Monday, and so does
-    every week after, this week too. The Sunday workout leaves the longest gap in the oldest weeks: the 12 days
-    between the first Monday and the next Sunday. The opens are 5 days in a row in the oldest week.
+    The oldest week (weeks ago) has one 7.5 MET-hour workout on its Sunday and the second oldest one on its
+    Saturday: both reach the goal. The three weeks after them have one 2.5 workout on their Sunday, and so does
+    every week after, this week too. The Saturday workout leaves the longest gap in the oldest weeks: the 12 days
+    between the first Sunday and the next Saturday. The opens are 5 days in a row in the oldest week.
     """
     first = weeks_back(weeks)
     goals = [{"week_start": first, "goal_met_hours": 7.5, "goal_set_by": "default", "plan": PLAN}]
     workouts = [workout(first, met=5.0, minutes=90), workout(days_of(weeks_back(weeks - 1), 6)[0], met=5.0, minutes=90)]
-    workouts += [workout(weeks_back(n)) for n in range(weeks - 2, 0, -1)] + [workout(MONDAY.isoformat())]
+    workouts += [workout(weeks_back(n)) for n in range(weeks - 2, 0, -1)] + [workout(SUNDAY.isoformat())]
     return goals, workouts, days_of(first, 0, 1, 2, 3, 4)
 
 
@@ -418,7 +418,7 @@ def test_past_weeks_are_the_last_recent_weeks_oldest_first():
     weeks = [week["week_start"] for week in numbers(goals=goals, workouts=workouts, opens=opens)["past_weeks"]]
     assert len(weeks) == progress.RECENT_WEEKS == 26
     assert (weeks[0], weeks[-1]) == ("2026-05-24", "2026-11-15")
-    assert weeks == [weeks_back(n) for n in range(26, 0, -1)]  # one Monday after the other, no gaps
+    assert weeks == [weeks_back(n) for n in range(26, 0, -1)]  # one Sunday after the other, no gaps
 
 
 @pytest.mark.parametrize("past, kept, first", [
@@ -445,7 +445,7 @@ def test_the_best_streak_keeps_a_run_in_weeks_older_than_the_recent_ones():
     goals, workouts, opens = long_history(30)
     n = numbers(goals=goals, workouts=workouts, opens=opens)
     assert all(not any(week["app_opens"]) for week in n["past_weeks"])  # no open in the 26 weeks shown
-    assert n["streak"] == {"current": 0, "best": 5}  # Monday to Friday of the oldest week
+    assert n["streak"] == {"current": 0, "best": 5}  # Sunday to Thursday of the oldest week
 
 
 def test_months_are_made_from_the_recent_weeks_only():
@@ -453,7 +453,7 @@ def test_months_are_made_from_the_recent_weeks_only():
     n = numbers(goals=goals, workouts=workouts, opens=opens)
     in_months = [start for month in n["months"] for start in month["week_starts"]]
     assert sorted(in_months) == [week["week_start"] for week in n["past_weeks"]]  # the same 26 weeks
-    # A week belongs to the month of its Thursday: 05-25 is a May week, and April is not there at all.
+    # A week belongs to the month of its Wednesday: the week of 05-24 falls in May, and April is not there at all.
     assert [month["month"] for month in n["months"]] == [f"2026-{m:02d}" for m in (11, 10, 9, 8, 7, 6, 5)]
     assert n["months"][-1]["week_starts"] == ["2026-05-24"]
     assert sum(month["trophies"] for month in n["months"]) == 0  # the trophy weeks are older than these
@@ -462,8 +462,8 @@ def test_months_are_made_from_the_recent_weeks_only():
 def test_the_longest_gap_still_sees_weeks_older_than_the_recent_ones():
     goals, workouts, opens = long_history(30)
     n = numbers(goals=goals, workouts=workouts, opens=opens)
-    # Apr 28 to May 9 (the first Monday's workout, then the next Sunday's) is 12 days without one.
-    # Every week after has a Monday workout, so the gaps there are at most 6.
+    # There are 12 days without a workout between Sunday Apr 26 and Saturday May 9.
+    # Every week after has a Sunday workout, so the gaps there are at most 6.
     assert n["summary"]["longest_gap"] == 12
 
 

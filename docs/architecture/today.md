@@ -19,9 +19,9 @@ text. The card's wording comes from code. Jev API reference: https://docs.typesa
 ## A pick with the backend
 
 ```
-today's check-in ──► read the rest ──► filter the ──► Call 1: which ──► Call 2: which activity? ──► Call 3: how long? ──► pick + 4
-(from the frontend)   from Memory       table (code)    heading?          1 question per heading      1 question per        backups
-                                                        1 question        (Jev's top five)            picked activity
+today's check-in ──► read the rest ──► filter the ──► Call 1: which ──► Call 2: which activity? ──► Call 3: how long? ──► one pick
+(from the frontend)   from Memory       table (code)    heading?          1 question per heading      1 question per        and up to
+                                                        1 question        (up to five headings)       picked activity       4 backups
 ```
 
 1. **The frontend sends only today's check-in:** minutes, place, energy, mood, whether the user wants
@@ -42,10 +42,12 @@ today's check-in ──► read the rest ──► filter the ──► Call 1: 
    categories) that have a candidate today. A 👍 category says "A category they like." and a heading
    picked before says "Picked before (#n).", so Jev ranks them higher. Skipped when there is only one
    heading.
-5. **Call 2, which activity.** One question for each of Jev's top five headings. The options are
+5. **Call 2, which activity.** One question per heading for up to five top-ranked headings. The options are
    that heading's candidates, named by their code; one picked before says "Picked before.".
-6. **The pick and four backups** (`suggest.py`): one per category first, and not the same activity
-   at two speeds ("Running, 6 mph" and "Running, 7 mph") while anything else is left. In a week that has been mostly one category (3 or more workouts, 3 in 4 of them), the best
+6. **One pick and up to four backups.** `suggest.py` takes one activity per category first.
+   It prefers different activities over two speeds of the same one ("Running, 6 mph" and
+   "Running, 7 mph"). Fewer eligible activities mean fewer backups.
+   In a week that has been mostly one category (3 or more workouts, 3 in 4 of them), the best
    pick of another category leads. About one check-in in five, the second option is a category the
    user hasn't rated, picked or done.
 7. **Call 3, how long.** One question for each picked activity, so each gets its own minutes. The
@@ -129,8 +131,8 @@ The in-app ranker (`src/lib/suggest.ts`) works on the app's own list of 15 activ
 only on a day with 0 minutes. It drops what the user
 can't do today (a 👎 category, an activity marked as not accessible or ruled out today, anything at
 6 MET or more with *Health condition* on, equipment that isn't where the user is, anything under
-3 MET), scores the rest, and returns one pick and four backups. The scoring is described in
-[Design rules](../product/design-rules.md#exercise-suggestions).
+3 MET). It [scores the remaining options](../product/design-rules.md#exercise-suggestions)
+and returns one pick and up to four backups when a match exists.
 
 ## The two older routes
 
@@ -139,10 +141,11 @@ backend answers but Memory could not be opened.
 
 - **`POST /api/suggest`.** The frontend sends its own filtered activities as the options, together
   with the check-in. Jev answers two calls, which activity and how long, and the result is a pick
-  and two backups. The frontend adds the MET-hours with its own calculator.
+  and up to two backups. The frontend adds the MET-hours with its own calculator.
 - **`POST /api/suggest/table`.** The frontend sends the check-in and what the user likes and has
-  ruled out (`buildTableRequest` in `src/services/backend.ts`). From the filter on it is the same
-  steps as above. The app uses it in place of `/api/suggest` when it is built with
+  ruled out (`buildTableRequest` in `src/services/backend.ts`). The backend follows the same
+  selection steps as the Memory route, returning one pick and up to four backups.
+  The app uses it in place of `/api/suggest` when it is built with
   `VITE_SUGGEST_SOURCE=table`.
 
 With either of them, the in-app ranker's pick is shown when the backend fails.

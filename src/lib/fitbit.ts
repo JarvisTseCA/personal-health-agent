@@ -43,7 +43,7 @@ export interface FitbitData {
 export interface FitbitImport {
   /** 0 = Sunday … 6 = Saturday, from the user's real calendar */
   todayIndex: number;
-  /** This week's Sunday, "2026-11-16" */
+  /** This week's Sunday in YYYY-MM-DD format. */
   week: string;
   /** This week's workouts; earlier days are confirmed, today's are not yet */
   thisWeek: Session[];

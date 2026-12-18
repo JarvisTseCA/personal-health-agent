@@ -17,4 +17,3 @@ coverage/
 __pycache__/
 .pytest_cache/
 backend/data/
-walkthrough.json

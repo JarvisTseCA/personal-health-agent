@@ -139,7 +139,7 @@ def test_each_place_keeps_its_own_equipment():
     }
 
 
-def test_a_week_is_found_by_its_monday():
+def test_a_week_is_found_by_its_sunday():
     memory.save("alex", ALEX)
     memory.save("alex", {"goals": [
         {"week_start": "2026-11-22", "goal_met_hours": 9, "goal_set_by": "recap"},  # the goal changes, the plan stays

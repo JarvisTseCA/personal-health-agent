@@ -2,7 +2,7 @@ import { fmt, fmtGoal } from "../lib/met";
 import { Counted } from "./Motion";
 
 interface Props {
-  /** MET-hours earned on each day of the week (Mon = 0). */
+  /** MET-hours earned on each day of the week (Sunday = 0, Saturday = 6). */
   doneByDay: number[];
   todayIndex: number;
   todayTarget: number;

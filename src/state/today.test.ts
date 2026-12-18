@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { buildSuggestRequest, type BackendSuggestion } from "../services/backend";
-import { buildAgentContext, equipmentAt, reachedToday, serializeContext, TYPICAL_GYM } from "../services/context";
+import { buildAgentContext, equipmentAt, reachedToday, TYPICAL_GYM } from "../services/context";
+import { toMemory } from "../services/toMemory";
 import { initialState, personaProfile } from "./store";
 import * as T from "./today";
 import { applyClinicianTurn } from "../services/clinicianChat";
@@ -96,9 +97,7 @@ describe("today flow", () => {
     expect(body.liked_categories).toEqual(["Walking"]);
     expect(body.options.every((o) => o.category !== "Bicycling")).toBe(true);
     expect(body.options.some((o) => o.category === "Walking")).toBe(true);
-    const user = serializeContext(buildAgentContext(s)).user;
-    expect(user.categories_they_like).toEqual(["Walking"]);
-    expect(user.categories_they_dislike).toEqual(["Bicycling"]);
+    expect(toMemory(s, "2026-11-22").preferences.categories).toEqual({ Walking: "like", Bicycling: "dislike" });
   });
 
   it("Chat points to Preferences for the saved notes: there is no Summary page", () => {
@@ -112,7 +111,8 @@ describe("today flow", () => {
     s = { ...s, onboarded: true, profile: personaProfile(s) };
     expect(s.profile.equipment?.gym).toBeNull();
     expect(equipmentAt(s, "indoors_with_others")).toEqual(TYPICAL_GYM);
-    expect(serializeContext(buildAgentContext(s)).user.equipment_at_gym).toContain("Treadmill");
+    const atGym = checkIn(s, 30, "indoors_with_others");
+    expect(buildSuggestRequest(atGym).equipment_here).toContain("Treadmill");
   });
 
   it("accepting a suggestion adds it to the user's likes, once", () => {

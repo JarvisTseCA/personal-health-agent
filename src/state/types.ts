@@ -354,7 +354,7 @@ export interface AppState {
   chat: ChatMessage[];
   personaId: string;
   syncCount: number;
-  /** Sunday of the real week, "2026-11-16", once a real Fitbit has synced */
+  /** Sunday of the real week in YYYY-MM-DD format, once a real Fitbit has synced. */
   fitbitWeek?: string;
   /** When a real Fitbit last synced, as an ISO time, so the app knows when to sync again */
   fitbitSyncedAt?: string;

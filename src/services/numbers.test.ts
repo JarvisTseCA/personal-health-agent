@@ -329,7 +329,7 @@ describe("the Summary with numbers held", () => {
     expect(s.calendar).toHaveLength(n.summary.calendar.length);
   });
 
-  it("labels the chart's current week 'This week' and the others by their Monday", () => {
+  it("labels the chart's current week 'This week' and the others by their start date", () => {
     const { n } = summaryNumbers();
     const chart = summaryFromNumbers(n).chart;
     const last = chart[chart.length - 1];

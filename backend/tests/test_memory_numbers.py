@@ -8,10 +8,10 @@ from fastapi.testclient import TestClient
 from app import calculator, main, memory, memory_numbers, progress
 from app.memory_suggest import NotEnoughMemory
 
-WEDNESDAY = date(2026, 11, 24)  # its week starts Monday 2026-11-22
+TUESDAY = date(2026, 11, 24)  # its week starts Sunday 2026-11-22
 PLAN = ["30", "off", "30", "off", "off", "45", "off"]
 
-# Sam on Wednesday: 7.5 done last week (a trophy), 2.5 on Monday, the app opened Sunday to Tuesday.
+# Sam on Tuesday: 7.5 done last week (a trophy), 2.5 on Sunday, the app opened Saturday to Monday.
 SAM = {
     "goals": [{"week_start": "2026-11-15", "goal_met_hours": 7.5, "goal_set_by": "default", "plan": PLAN}],
     "daily": {
@@ -39,21 +39,21 @@ def client(tmp_path, monkeypatch):
 
 
 def test_one_piece_with_every_part(client):
-    n = memory_numbers.for_user("sam", WEDNESDAY)
+    n = memory_numbers.for_user("sam", TUESDAY)
     assert set(n) == {
         "today", "today_index", "day", "this_week", "streak", "trophy", "trophies",
         "past_weeks", "months", "goal_offer", "summary", "vo2",
     }
     assert (n["today"], n["today_index"]) == ("2026-11-24", 2)
-    assert n["streak"] == {"current": 0, "best": 3}  # Sunday to Tuesday were opened; today isn't on record yet
+    assert n["streak"] == {"current": 0, "best": 3}  # Saturday to Monday were opened; today isn't on record yet
     assert (n["trophy"], n["trophies"]) == (False, 1)
     assert [week["week_start"] for week in n["past_weeks"]] == ["2026-11-15"]
     assert n["summary"]["weeks"] == 1
 
 
 def test_this_week_has_each_days_target_and_what_is_left(client):
-    week = memory_numbers.for_user("sam", WEDNESDAY)["this_week"]
-    # 2.5 done on Monday, 5.0 left. Wednesday has 30 of the 75 minutes still planned, Saturday 45.
+    week = memory_numbers.for_user("sam", TUESDAY)["this_week"]
+    # 2.5 done on Sunday, 5.0 left. Tuesday has 30 of the 75 minutes still planned, Friday 45.
     assert week["done_met_hours"] == pytest.approx(2.5)
     assert week["left_met_hours"] == pytest.approx(5.0)
     assert week["targets"] == pytest.approx([7.5 * 30 / 105, 0, 2.0, 0, 0, 3.0, 0])
@@ -62,8 +62,8 @@ def test_this_week_has_each_days_target_and_what_is_left(client):
 
 
 def test_todays_numbers_are_the_ones_a_suggestion_is_based_on(client):
-    n = memory_numbers.for_user("sam", WEDNESDAY)
-    today = calculator.today_numbers(7.5, PLAN, memory.read("sam", ["daily"])["daily"]["workouts"], WEDNESDAY)
+    n = memory_numbers.for_user("sam", TUESDAY)
+    today = calculator.today_numbers(7.5, PLAN, memory.read("sam", ["daily"])["daily"]["workouts"], TUESDAY)
     assert n["day"] == {
         "name": "Tuesday",
         "target_met_hours": today["target_met_hours"],
@@ -78,19 +78,19 @@ def test_today_is_reached_once_its_target_is_met_and_never_on_a_day_without_one(
     memory.save("sam", {"daily": {"workouts": [
         {"id": "w-wed", "date": "2026-11-24", "activity_name": "Bicycling", "met": 6.0, "duration_min": 20},  # 2.0 of 2.0
     ]}})
-    assert memory_numbers.for_user("sam", WEDNESDAY)["day"]["reached"] is True
-    thursday = memory_numbers.for_user("sam", date(2026, 11, 25))["day"]  # Thursday is off: no target to reach
-    assert (thursday["target_met_hours"], thursday["reached"]) == (0, False)
+    assert memory_numbers.for_user("sam", TUESDAY)["day"]["reached"] is True
+    wednesday = memory_numbers.for_user("sam", date(2026, 11, 25))["day"]  # Wednesday is off: no target to reach
+    assert (wednesday["target_met_hours"], wednesday["reached"]) == (0, False)
 
 
 def test_met_hours_no_day_is_left_for_are_reported(client):
-    # Sunday, the last day of the week, and it is off: what is still left has nowhere to go.
+    # Saturday, the last day of the week, and it is off: what is still left has nowhere to go.
     week = memory_numbers.for_user("sam", date(2026, 11, 28))["this_week"]
     assert week["unplanned_met_hours"] == pytest.approx(5.0)
 
 
 def test_vo2_max_gives_the_latest_reading_and_the_change_since_the_first(client):
-    vo2 = memory_numbers.for_user("sam", WEDNESDAY)["vo2"]
+    vo2 = memory_numbers.for_user("sam", TUESDAY)["vo2"]
     assert [r["month"] for r in vo2["series"]] == ["2026-09", "2026-10", "2026-11"]
     assert (vo2["latest"], vo2["change"]) == (41.0, 3.0)
     assert vo2["peak_mets"] == pytest.approx(41.0 / 3.5)
@@ -98,17 +98,17 @@ def test_vo2_max_gives_the_latest_reading_and_the_change_since_the_first(client)
 
 def test_vo2_max_stops_at_this_month_and_is_empty_without_a_reading():
     readings = [{"month": "2026-10", "ml_kg_min": 39.5}, {"month": "2026-11", "ml_kg_min": 41.0}, {"month": "2026-12", "ml_kg_min": 44.0}]
-    assert memory_numbers.vo2_of(readings, WEDNESDAY)["latest"] == 41.0
+    assert memory_numbers.vo2_of(readings, TUESDAY)["latest"] == 41.0
     assert memory_numbers.vo2_of(readings, date(2026, 10, 4)) == {
         "series": [{"month": "2026-10", "ml_kg_min": 39.5}], "latest": 39.5, "change": 0.0, "peak_mets": pytest.approx(39.5 / 3.5),
     }
-    assert memory_numbers.vo2_of([], WEDNESDAY) is None
+    assert memory_numbers.vo2_of([], TUESDAY) is None
     assert memory_numbers.vo2_of(readings, date(2026, 9, 29)) is None
 
 
 def test_without_a_goal_in_memory_there_is_nothing_to_work_out(client):
     with pytest.raises(NotEnoughMemory, match="no weekly goal"):
-        memory_numbers.for_user("nobody", WEDNESDAY)
+        memory_numbers.for_user("nobody", TUESDAY)
 
 
 # --- GET /api/numbers --------------------------------------------------------------------------
@@ -121,8 +121,8 @@ def numbers(client, user="sam", day="2026-11-24"):
 def test_numbers_route_gives_the_numbers_for_the_day_asked(client):
     res = client.get("/api/numbers?user_id=sam&date=2026-11-24")
     assert res.status_code == 200
-    assert res.json() == {"numbers": memory_numbers.for_user("sam", WEDNESDAY)}
-    assert numbers(client, day="2026-11-22")["numbers"]["streak"] == {"current": 2, "best": 2}  # Sunday and Monday
+    assert res.json() == {"numbers": memory_numbers.for_user("sam", TUESDAY)}
+    assert numbers(client, day="2026-11-22")["numbers"]["streak"] == {"current": 2, "best": 2}  # Saturday and Sunday
 
 
 def test_numbers_route_without_a_date_uses_the_backends_own_day(client):
@@ -195,8 +195,8 @@ def test_reading_memory_with_a_date_gives_the_numbers_too(client):
 
 
 # --- recent(): Memory as the app is given it ---------------------------------------------------
-# With today on Wednesday 2026-11-24 the window starts on the Monday 26 weeks before this week's:
-# Monday 2026-05-24. Sunday 2026-05-23 is the last day outside it.
+# With today on Tuesday 2026-11-24 the window starts on the Sunday 26 weeks before this week's:
+# Sunday 2026-05-24. Saturday 2026-05-23 is the last day outside it.
 
 FIRST = "2026-05-24"
 BEFORE = "2026-05-23"
@@ -232,9 +232,9 @@ def full_memory():
     }
 
 
-def test_recent_leaves_out_what_is_dated_before_the_first_monday_of_the_window():
-    daily = memory_numbers.recent(full_memory(), WEDNESDAY)["daily"]
-    kept = [FIRST, "2026-11-24", "2026-11-26"]  # the first Monday stays, so do today and the days after it
+def test_recent_leaves_out_what_is_dated_before_the_first_sunday_of_the_window():
+    daily = memory_numbers.recent(full_memory(), TUESDAY)["daily"]
+    kept = [FIRST, "2026-11-24", "2026-11-26"]  # the first Sunday stays, so do today and the days after it
     assert [e["date"] for e in daily["check_ins"]] == kept
     assert [e["date"] for e in daily["suggestions"]] == kept
     assert [e["date"] for e in daily["workouts"]] == kept
@@ -242,7 +242,7 @@ def test_recent_leaves_out_what_is_dated_before_the_first_monday_of_the_window()
 
 
 def test_recent_drops_the_heart_rate_of_a_dropped_workout_and_keeps_the_rest():
-    health = memory_numbers.recent(full_memory(), WEDNESDAY)["health"]
+    health = memory_numbers.recent(full_memory(), TUESDAY)["health"]
     assert health["heart_rates"] == [{"workout_id": f"w-{FIRST}", "avg_bpm": 130}]
     assert health["vo2_max"] == full_memory()["health"]["vo2_max"]  # VO2 max has no week to go by
 
@@ -250,14 +250,14 @@ def test_recent_drops_the_heart_rate_of_a_dropped_workout_and_keeps_the_rest():
 def test_recent_keeps_the_goal_rows_in_the_window():
     goals = [goal_row(FIRST), goal_row("2026-08-02"), goal_row("2026-11-22")]
     mem = {"goals": goals}
-    assert memory_numbers.recent(mem, WEDNESDAY)["goals"] == goals
+    assert memory_numbers.recent(mem, TUESDAY)["goals"] == goals
 
 
 def test_recent_carries_the_one_row_before_the_window_that_has_both_the_goal_and_the_plan():
     older, latest = goal_row(OLD, 5.0), goal_row("2026-03-01", 6.0, ["off"] * 7)
     mem = {"goals": [goal_row("2025-11-30", 4.0), older, latest, goal_row(FIRST), goal_row("2026-11-22")]}
     # Only the latest before the window stays: it has the goal and the plan both.
-    assert memory_numbers.recent(mem, WEDNESDAY)["goals"] == [latest, goal_row(FIRST), goal_row("2026-11-22")]
+    assert memory_numbers.recent(mem, TUESDAY)["goals"] == [latest, goal_row(FIRST), goal_row("2026-11-22")]
 
 
 def test_recent_carries_two_earlier_rows_when_the_latest_has_no_goal():
@@ -265,43 +265,43 @@ def test_recent_carries_two_earlier_rows_when_the_latest_has_no_goal():
     plan_row_b = goal_row("2026-03-01", None, ["off"] * 7)  # a plan saved with no goal
     mem = {"goals": [goal_row("2025-11-30", 4.0, ["10"] * 7), goal_row_a, plan_row_b, goal_row("2026-11-22")]}
     # The goal still in force is row a's, the plan is row b's; the 2025 row is much older than both.
-    assert memory_numbers.recent(mem, WEDNESDAY)["goals"] == [goal_row_a, plan_row_b, goal_row("2026-11-22")]
+    assert memory_numbers.recent(mem, TUESDAY)["goals"] == [goal_row_a, plan_row_b, goal_row("2026-11-22")]
 
 
 def test_recent_carries_the_goal_row_when_the_latest_has_no_plan():
     goal_only = goal_row("2026-03-01", 6.0, None)
     plan_row = goal_row(OLD, 5.0, PLAN)
     mem = {"goals": [plan_row, goal_only]}
-    assert memory_numbers.recent(mem, WEDNESDAY)["goals"] == [plan_row, goal_only]  # oldest first
+    assert memory_numbers.recent(mem, TUESDAY)["goals"] == [plan_row, goal_only]  # oldest first
 
 
 def test_recent_leaves_who_preferences_and_other_as_they_were():
     mem = full_memory()
-    out = memory_numbers.recent(mem, WEDNESDAY)
+    out = memory_numbers.recent(mem, TUESDAY)
     for group in ("who", "preferences", "other"):
         assert out[group] == full_memory()[group]
 
 
 def test_recent_works_on_the_groups_it_is_given():
     mem = full_memory()
-    assert set(memory_numbers.recent({"preferences": mem["preferences"]}, WEDNESDAY)) == {"preferences"}
-    only_goals = memory_numbers.recent({"goals": [goal_row(OLD), goal_row("2026-11-22")]}, WEDNESDAY)
+    assert set(memory_numbers.recent({"preferences": mem["preferences"]}, TUESDAY)) == {"preferences"}
+    only_goals = memory_numbers.recent({"goals": [goal_row(OLD), goal_row("2026-11-22")]}, TUESDAY)
     assert set(only_goals) == {"goals"} and len(only_goals["goals"]) == 2
-    only_daily = memory_numbers.recent({"daily": mem["daily"]}, WEDNESDAY)
+    only_daily = memory_numbers.recent({"daily": mem["daily"]}, TUESDAY)
     assert set(only_daily) == {"daily"} and len(only_daily["daily"]["workouts"]) == 3
     # Health alone can't tell which workouts are kept: its heart rates stay as they were.
-    assert memory_numbers.recent({"health": mem["health"]}, WEDNESDAY) == {"health": mem["health"]}
-    assert memory_numbers.recent({}, WEDNESDAY) == {}
+    assert memory_numbers.recent({"health": mem["health"]}, TUESDAY) == {"health": mem["health"]}
+    assert memory_numbers.recent({}, TUESDAY) == {}
 
 
 def test_recent_does_not_change_the_memory_it_is_given():
     mem = full_memory()
-    memory_numbers.recent(mem, WEDNESDAY)
+    memory_numbers.recent(mem, TUESDAY)
     assert mem == full_memory()
 
 
 def test_the_window_moves_with_the_day_asked():
-    # On Monday 2026-05-31 the window starts 26 weeks back: 2025-11-30. Everything here is inside it.
+    # On Sunday 2026-05-31 the window starts 26 weeks back: 2025-11-30. Everything here is inside it.
     daily = memory_numbers.recent(full_memory(), date(2026, 5, 31))["daily"]
     assert [e["date"] for e in daily["workouts"]] == [BEFORE, FIRST, "2026-11-24", "2026-11-26"]
 

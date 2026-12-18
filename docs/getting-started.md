@@ -148,8 +148,9 @@ Look at the backend's terminal. It printed every step of that suggestion (shorte
 [5] Sent to app: lead 01015 (Bicycling, self-selected easy pace) 30 min; backups 02214, 12027, 15255, 17088
 ```
 
-The frontend sent only the check-in. The backend read the rest from Memory, filtered the activity
-table, asked Jev three questions, and sent back a pick and four backups.
+In this example, the frontend sent only the check-in. The backend read the rest from Memory,
+filtered the activity table, asked Jev three questions and returned one pick with all four
+backups. Fewer activities may qualify for a different check-in.
 
 ## Where to go next
 

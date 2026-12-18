@@ -19,8 +19,8 @@ When the app opens it asks once whether the backend answers.
 - **Without the backend** (the live demo on GitHub Pages): the app remembers the user in the
   browser, works the numbers out itself, picks with the in-app ranker and answers in Chat from its
   script.
-- **With the backend** (on a laptop): Memory remembers the user, and the backend works out every
-  number on the screens, suggests, and answers in Chat. The frontend shows them and collects input.
+- **With the backend** (on a laptop): Memory stores the user's data. The backend calculates
+  progress and targets, suggests workouts and answers questions in Chat.
 
 ```
 Screens ──► useStore() ──► AppState (React reducer)
@@ -53,19 +53,15 @@ Screens ──► useStore() ──► AppState (React reducer)
 
 - **Jev only picks from options the code has already filtered.** Its answer is a probability for
   each option, and code decides what to do with it.
-- **ChatGPT writes sentences, never numbers.** The numbers it is given are the ones on the screens,
-  and nothing it writes is read as a change to the user's settings.
-- **Every number comes from a calculator in plain code.** There are two, held to the same examples
-  in `shared_examples/`: `src/lib` when the app runs on its own, and `backend/app/calculator.py`
-  and `progress.py` when it runs with the backend.
-
-That keeps the numbers correct and testable no matter which model is used.
-
-The team's workflow doc describes two agents and a calculator: a coach that talks to the user, a
-calculator, and a verifier that checks the coach's plan. In the code, the coach's pick comes from
-Jev or from the in-app ranker, the calculator is code, and the verifier's checks are code as well
-(`verifySuggestion` in `src/lib/verify.ts`), which the tests run on the app's own picks. No second
-agent runs.
+- **Code calculates MET-hours, targets and progress.** Both implementations use the same test
+  cases in `shared_examples/`. The frontend uses `src/lib/` and the backend uses
+  `backend/app/calculator.py` and `backend/app/progress.py`.
+- **ChatGPT writes replies.** The [Chat brief](../../backend/chat_content/chat_brief.txt) tells
+  it to quote the user's figures from the supplied data. The app does not verify every number
+  in the generated text. A reply alone cannot change the user's settings.
+- **Frontend tests check sample suggestions.** They call `verifySuggestion` in `src/lib/verify.ts`
+  to check the MET source, arithmetic and other constraints. During a check-in, the app or
+  backend filters candidates before ranking them.
 
 ## Rules the code keeps
 
@@ -81,7 +77,6 @@ agent runs.
 - Symptoms like chest pain or dizziness: stop and contact a clinician. Without the backend this is
   the script's `safety` reply; with it, the urgent keywords and Jev's `urgent` question, in Chat and
   on Today.
-- Never let a model produce a number: MET-hours come from the calculator.
 
 ## Code map
 
@@ -89,9 +84,9 @@ agent runs.
 
 | Folder | What is in it |
 |---|---|
-| `lib/` | Pure logic, unit-tested: activities and MET values, MET-hours, daily targets, streaks and trophies, goal rules, equipment, moves and how-to videos, reading clinician feedback, the in-app ranker, the verifier's checks, reading Fitbit workouts, weeks by month |
+| `lib/` | Pure logic, unit-tested: activities and MET values, MET-hours, daily targets, streaks and trophies, goal rules, equipment, moves and how-to videos, reading clinician feedback, the in-app ranker, suggestion checks for tests, reading Fitbit workouts, weeks by month |
 | `state/` | The app's state (React context and reducer), the Today flow (`today.ts`), the session with Memory (`memorySession.ts`), shared types |
-| `services/` | What the screens ask: the agent for Chat (`agent.ts`: `MockAgent` without the backend, `MemoryAgent` with it), the scripted replies (`mockResponses.ts`, `answers.ts`, `clinicianChat.ts`), the context and the numbers (`context.ts`, `numbers.ts`), the calls to the backend (`backend.ts`, `memoryClient.ts`, `fitbit.ts`, `todayRead.ts`), saving in the browser (`store.ts`), and the briefs (`prompts.ts`) |
+| `services/` | What the screens ask: the agent for Chat (`agent.ts`: `MockAgent` without the backend, `MemoryAgent` with it), the scripted replies (`mockResponses.ts`, `answers.ts`, `clinicianChat.ts`), the context and the numbers (`context.ts`, `numbers.ts`), the calls to the backend (`backend.ts`, `memoryClient.ts`, `fitbit.ts`, `todayRead.ts`), and saving in the browser (`store.ts`) |
 | `screens/` | One file per screen or bottom sheet |
 | `components/` | Flame, trophy and month calendar, VO2 max card, video card, AI notice, week bars, time options, icons, sheet, the demo controls, the left side, the QR code dialog, and for phones and tablets the switch bar and the play bar |
 | `data/` | The demo users: about six months of past weeks and this week each, sign-in days, equipment and monthly VO2 max estimates |
@@ -125,8 +120,8 @@ agent runs.
 
 Outside those two folders: `activity_tables/` (the CSV and `update_table.py`), `backend/chat_content/`
 (the wording of the Chat route, editable without code), `shared_examples/` (the examples both
-calculators are held to), `personas/` (the team's persona sheet), `scripts/` (the walkthrough
-script and the one that renews the backend page's copy), `render.yaml` (hosting the backend) and
+calculators are held to), `personas/` (the team's persona sheet), `scripts/` (the script that
+refreshes the backend page's code snapshot), `render.yaml` (hosting the backend) and
 `.github/workflows/` (CI, and publishing the live demo).
 
 ## The other pages

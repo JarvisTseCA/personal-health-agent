@@ -94,9 +94,10 @@ The daily loop, and the screen the app opens on.
   yellow with a beach umbrella where the check would be.
 - **Edit an answer:** tap any answer you sent for its time and a pencil, which goes back to that question.
 - **Suggestion:** one pick with the reasons it was chosen ("Covers today's target", "You like walking",
-  "Fits in 10 min") and three buttons: *Let's start*, *Remind me later* (the agent asks when) and
-  *Give me another option*. On the fifth option that button reads *None of these work*, and pressing
-  it makes the agent ask for the user's own exercise. Strength and interval picks list a **circuit built from the
+  "Fits in 10 min") and three buttons. *Let's start* accepts the pick. *Remind me later* asks
+  for a time, then *Remind me now (demo)* simulates the reminder. *Give me another option*
+  shows another pick if one fits. If the user reaches a fifth pick, *None of these work*
+  lets them enter their own exercise. Strength and interval picks list a **circuit built from the
   equipment where the user is** (dumbbells → goblet squats and dumbbell rows; nothing → bodyweight
   squats and incline push-ups).
 - **Show me how:** a chip under the pick (and typing "how do I…") makes the agent share a **short how-to
@@ -106,10 +107,6 @@ The daily loop, and the screen the app opens on.
 - **Workout:** after *Let's start*, the agent waits for the workout. *Sync Fitbit* logs it, asks to
   confirm if unsure, and nudges *keep going* when the workout got partway to today's target. Reaching
   the weekly goal brings the **trophy moment**.
-- **Clinician feedback shows up in the pick:** when the user has told Chat their clinician advised
-  moderate exercise, the in-app ranker keeps picks under 6 MET; when the advice mentions strength,
-  strength picks come first and say "Your clinician suggested it". The backend's suggestions don't
-  read these notes.
 
 Code: `src/screens/TodayScreen.tsx`, `src/state/today.ts`, `src/lib/moves.ts`, `src/components/VideoCard.tsx`
 
@@ -120,7 +117,6 @@ The *Preferences* button at the top of Today opens a sheet for equipment, health
 - **Equipment**, for *Indoors, private (home, hotel room)* and for *Indoors, with others (gym,
   office)*: chips to tap, and a box to add other equipment in the user's own words. Workouts are
   built from what's where the user exercises that day.
-- **From your clinician:** the saved notes, each with *Forget* (shown once there is a note).
 - **What the agent remembers:** declines and typed notes, each with *Forget*.
 - **Health condition:** a switch. On means no vigorous suggestions.
 - **Fitbit:** a switch that connects or disconnects it.
@@ -167,27 +163,29 @@ saving asks again and replaces the reply.
 
 - **Without the backend** the agent answers from scripts, with the user's real numbers. It answers
   VO2 max questions and keeps the guardrail for pain or dizziness.
-- **With the backend** every message goes through two checks, and then a model writes the reply.
+- **With the backend** questions sent to the server go through two checks before a model writes the reply.
   The user can also change a preference or the weekly goal by saying so, and see their own data as a
   chart or a table. How it works: [Chat](../architecture/chat.md).
 
-**Feedback from the user's clinician comes in here.** There's no clinician mode in the app; after a visit,
-the user tells the agent what the clinician said:
+Code: `src/screens/ChatScreen.tsx`, `src/services/mockResponses.ts`
 
-- **Guided:** typing *Add feedback from my clinician* makes the agent ask "What did your clinician
-  say?" The next message is saved as a note; "never mind" saves nothing.
-- **Direct:** a message that reports advice ("My doctor said to keep it moderate for now", "Dr. Lee's
-  advice: walk every day") is saved straight away. Questions ("What did my clinician suggest?") are answered,
-  not saved.
-- **The agent says what it will do with it**, and only what the app actually does: advice to keep it
-  moderate (or about blood pressure or the heart) keeps picks under 6 MET; strength advice favors strength
-  picks, or offers *Add strength training* if it isn't on the list; a mention of minutes or a goal gets "your
-  goal is still X; change it on Progress if you agreed on a different one"; warning signs get "stop and
-  contact your clinician". The note itself goes into the agent's context as `clinician_notes`.
-- Saved notes are listed in Preferences, where they can be removed (which undoes their effect).
+### Clinician feedback
 
-Code: `src/screens/ChatScreen.tsx`, `src/services/mockResponses.ts`, `src/services/clinicianChat.ts`,
-`src/lib/clinicianNotes.ts`
+**Experimental (Development on Hold)**
+
+We explored how users could share advice from their clinicians to personalize exercise suggestions.
+We paused development to focus on daily exercise coaching.
+
+Users can still type what their clinician said in Chat. The app saves recognized feedback under
+*Preferences → From your clinician*, where users can select *Forget* to remove a note.
+The in-app ranker can use these notes to limit intensity or favor strength training.
+The backend uses them as [Chat context](../architecture/chat.md#clinician-feedback-stays-with-the-app).
+
+**Known limitation and future work.** When Chat saves a “moderate only” note, it tells the user
+that suggestions will stay below 6 MET. The default backend route (`POST /api/suggest/memory`)
+does not yet enforce that limit from notes. It uses the separate *Health condition* setting.
+When development resumes, apply the limit to the main pick and all backups. Test that forgetting
+the note removes only its restriction and leaves the user's *Health condition* setting intact.
 
 ## Settings
 
@@ -208,8 +206,9 @@ backend, Jev reads the typed answer first ([Today](../architecture/today.md#a-ty
 
 ## Built, not shown now
 
-- **Summary.** A page for the user and their clinician with the last four weeks. The page is not in
-  the app now; the backend still works its numbers out. Whether it comes back is to be decided.
-- **Equipment photos.** The agent reads a photo of the user's equipment and lists what it found. The
-  component is in the code; no page uses it now.
-- **Showcase.** A comparison of three example weeks. Hidden for now; its code is kept.
+### Showcase
+
+**Experimental (Development on Hold)**
+
+We explored a way for visitors to compare three example weeks against the same exercise goal.
+The app keeps the screen hidden while development is paused.

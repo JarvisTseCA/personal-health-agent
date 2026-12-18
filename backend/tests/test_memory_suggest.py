@@ -30,11 +30,11 @@ TABLE = [
     'Walking,17358,4.8,"Walking, treadmill, 3.5 to 3.9 mph (5.6 to 6.3 km/h), 0% grade",0,1,1,0,0,1,0,1',
 ]
 
-WEDNESDAY = date(2026, 11, 24)  # its week starts Monday 2026-11-22; last week started 2026-11-15
+TUESDAY = date(2026, 11, 24)  # its week starts Sunday 2026-11-22; last week started 2026-11-15
 GYM = "indoors_with_others"
 CHECK_IN = {"minutes": 45, "place": GYM, "energy": "normal", "mood": "surprise"}
 
-# What Memory holds about Sam on Wednesday morning.
+# What Memory holds about Sam on Tuesday morning.
 SAM = {
     "preferences": {
         "categories": {"Walking": "like", "Dancing": "dislike"},
@@ -49,7 +49,7 @@ SAM = {
             {"id": "w-mon", "date": "2026-11-22", "activity_code": "01216", "activity_name": "Bicycling, stationary", "met": 5.0, "duration_min": 30},
         ],
         "suggestions": [
-            # Accepted at the gym on Monday; accepted outside last Friday.
+            # Accepted at the gym on Sunday; accepted outside last Thursday.
             {"id": "a-gym", "date": "2026-11-22", "place": GYM, "activity_code": "01216", "activity_name": "Bicycling, stationary", "outcome": "accepted"},
             {"id": "a-out", "date": "2026-11-19", "place": "outside", "activity_code": "12028", "activity_name": "Running", "outcome": "accepted"},
             # "Can't access it" last week: once at the gym, once outside.
@@ -72,14 +72,14 @@ def client(tmp_path, monkeypatch):
     return TestClient(main.app)
 
 
-def built(day=WEDNESDAY, user="sam", **check_in):
+def built(day=TUESDAY, user="sam", **check_in):
     request, _numbers = build_request(user, CheckIn(**{**CHECK_IN, **check_in}), day)
     return request
 
 
 def decline_today(reason, code, place=GYM, id=None):
     memory.save("sam", {"daily": {"suggestions": [{
-        "id": id or f"today-{reason}", "date": WEDNESDAY.isoformat(), "place": place, "activity_code": code,
+        "id": id or f"today-{reason}", "date": TUESDAY.isoformat(), "place": place, "activity_code": code,
         "activity_name": f"activity {code}", "outcome": "declined", "reason": reason,
     }]}})
 
@@ -96,8 +96,8 @@ def codes(data):
 
 
 def test_todays_numbers_come_from_the_goal_the_plan_and_the_workouts_in_memory(client):
-    request, numbers = build_request("sam", CheckIn(**CHECK_IN), WEDNESDAY)
-    # 2.5 done on Monday (5.0 MET × 30 min). 5.0 left; Wednesday has 30 of the 75 minutes still planned.
+    request, numbers = build_request("sam", CheckIn(**CHECK_IN), TUESDAY)
+    # 2.5 done on Sunday (5.0 MET × 30 min). 5.0 left; Tuesday has 30 of the 75 minutes still planned.
     assert numbers["day_name"] == "Tuesday"
     assert numbers["done_this_week_met_hours"] == pytest.approx(2.5)
     assert numbers["target_met_hours"] == pytest.approx(2.0)
@@ -127,7 +127,7 @@ def test_picked_before_is_what_was_accepted_at_this_place(client):
 
 def test_recently_done_is_this_week_and_last_week(client):
     memory.save("sam", {"daily": {"workouts": [
-        {"id": "w-old", "date": "2026-11-14", "activity_name": "Hiking", "met": 6.0, "duration_min": 60},  # the Sunday before last week
+        {"id": "w-old", "date": "2026-11-14", "activity_name": "Hiking", "met": 6.0, "duration_min": 60},  # the Saturday before last week
     ]}})
     assert [(r.code, r.name, r.days_ago) for r in built().recent] == [
         ("17358", "Walking, treadmill", 6), ("01216", "Bicycling, stationary", 2),
@@ -157,7 +157,7 @@ def test_the_time_available_gives_the_durations(client):
 def test_a_challenge_or_wanting_more_aims_higher(client):
     assert built().boost is False
     assert built(energy="challenge").boost is True
-    request, _ = build_request("sam", CheckIn(**CHECK_IN), WEDNESDAY, want_more=True)
+    request, _ = build_request("sam", CheckIn(**CHECK_IN), TUESDAY, want_more=True)
     assert request.boost is True
 
 
@@ -213,23 +213,23 @@ THIS_WEEK = {"week_start": "2026-11-22", "goal_met_hours": 7.5, "goal_set_by": "
 
 
 def test_a_week_nothing_was_saved_for_carries_on_from_the_week_before():
-    assert week_for([LAST_WEEK], WEDNESDAY) == {"goal_met_hours": 9.0, "plan": ["10"] * 7}
-    assert week_for([LAST_WEEK, THIS_WEEK], WEDNESDAY) == {"goal_met_hours": 7.5, "plan": ["30"] * 7}
-    assert week_for([LAST_WEEK, THIS_WEEK], date(2026, 11, 21)) == {"goal_met_hours": 9.0, "plan": ["10"] * 7}  # last Sunday
+    assert week_for([LAST_WEEK], TUESDAY) == {"goal_met_hours": 9.0, "plan": ["10"] * 7}
+    assert week_for([LAST_WEEK, THIS_WEEK], TUESDAY) == {"goal_met_hours": 7.5, "plan": ["30"] * 7}
+    assert week_for([LAST_WEEK, THIS_WEEK], date(2026, 11, 21)) == {"goal_met_hours": 9.0, "plan": ["10"] * 7}  # last Saturday
 
 
 def test_a_week_with_a_new_goal_only_keeps_the_earlier_plan():
     only_goal = {"week_start": "2026-11-22", "goal_met_hours": 6.0, "goal_set_by": "recap", "plan": None}
-    assert week_for([LAST_WEEK, only_goal], WEDNESDAY) == {"goal_met_hours": 6.0, "plan": ["10"] * 7}
+    assert week_for([LAST_WEEK, only_goal], TUESDAY) == {"goal_met_hours": 6.0, "plan": ["10"] * 7}
 
 
 def test_no_goal_or_plan_yet_is_said_plainly():
     with pytest.raises(NotEnoughMemory, match="no weekly goal and no weekly plan"):
-        week_for([], WEDNESDAY)
+        week_for([], TUESDAY)
     with pytest.raises(NotEnoughMemory, match="no weekly plan for this user"):
-        week_for([{"week_start": "2026-11-22", "goal_met_hours": 7.5, "goal_set_by": None, "plan": None}], WEDNESDAY)
+        week_for([{"week_start": "2026-11-22", "goal_met_hours": 7.5, "goal_set_by": None, "plan": None}], TUESDAY)
     with pytest.raises(NotEnoughMemory):
-        week_for([{**THIS_WEEK, "week_start": "2026-11-29"}], WEDNESDAY)  # only a later week is saved
+        week_for([{**THIS_WEEK, "week_start": "2026-11-29"}], TUESDAY)  # only a later week is saved
 
 
 def test_equipment_that_isnt_listed_isnt_known():

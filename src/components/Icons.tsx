@@ -59,11 +59,6 @@ export const ProgressIcon = (p: P) => (
     <path d="M8 4h8v5a4 4 0 0 1-8 0z" /><path d="M8 6H5a3 3 0 0 0 3 4M16 6h3a3 3 0 0 1-3 4" /><path d="M12 13v4M8.5 20h7M10 17h4" />
   </svg>
 );
-export const CameraIcon = (p: P) => (
-  <svg viewBox="0 0 24 24" {...base} {...p} aria-hidden>
-    <path d="M4 8h3l2-3h6l2 3h3v11H4z" /><circle cx="12" cy="13" r="3.5" />
-  </svg>
-);
 export const PlayIcon = (p: P) => (
   <svg viewBox="0 0 24 24" {...p} aria-hidden><path d="M8 5.5v13l11-6.5z" fill="currentColor" /></svg>
 );

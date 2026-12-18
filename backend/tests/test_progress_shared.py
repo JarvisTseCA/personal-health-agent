@@ -7,9 +7,8 @@ src/services/summary.ts. Both are held to the same examples, shared_examples/pro
 the top of the repo: this test works them out with the backend's copy,
 src/lib/progress.shared.test.ts with the app's.
 
-The examples count days the app's way: 0 = Monday … 6 = Sunday, in "this week" and in the
-weeks before it. Memory holds real dates, so each example is laid out on the calendar first
-(this week starts on MONDAY) and then worked out from dates alone.
+Each week runs from Sunday (0) to Saturday (6). Memory uses calendar dates, so the test
+converts day indices to dates relative to WEEK_START before computing progress.
 
 If an example fails after a change to the calculation, the backend no longer agrees with
 the app. Change the app's copy the same way, then the answers in the examples.
@@ -25,19 +24,19 @@ from app import progress
 EXAMPLES_FILE = Path(__file__).resolve().parents[2] / "shared_examples" / "progress.json"
 EXAMPLES = json.loads(EXAMPLES_FILE.read_text(encoding="utf-8"))["examples"]
 
-MONDAY = date(2026, 11, 22)  # this week's Monday; any Monday will do
+WEEK_START = date(2026, 11, 22)  # Sunday
 
 
 def memory_of(example):
     """The example as Memory holds it: (goals, daily), with real dates."""
     goals, workouts, opens = [], [], []
 
-    def add_week(monday, tag, goal, week_workouts, week_opens):
-        goals.append({"week_start": monday.isoformat(), "goal_met_hours": goal, "goal_set_by": "default", "plan": example["plan"]})
+    def add_week(week_start, tag, goal, week_workouts, week_opens):
+        goals.append({"week_start": week_start.isoformat(), "goal_met_hours": goal, "goal_set_by": "default", "plan": example["plan"]})
         for i, w in enumerate(week_workouts):
             workouts.append({
                 "id": f"shared-{tag}-{i}",
-                "date": (monday + timedelta(days=w["day"])).isoformat(),
+                "date": (week_start + timedelta(days=w["day"])).isoformat(),
                 "activity_code": None,
                 "activity_name": f"Shared example {tag}-{i}",
                 "met": w["met"],
@@ -47,19 +46,19 @@ def memory_of(example):
                 "band": w.get("band"),
             })
         # A week the app holds no record for (null) and a week with no opens ([]): no dates for that week, either way.
-        opens.extend((monday + timedelta(days=day)).isoformat() for day in week_opens or [])
+        opens.extend((week_start + timedelta(days=day)).isoformat() for day in week_opens or [])
 
     past = example["past_weeks"]
     for i, week in enumerate(past):
-        add_week(MONDAY - timedelta(weeks=len(past) - i), f"past{i}", week["goal"], week["workouts"], week["opens"])
-    add_week(MONDAY, "now", example["weekly_goal"], example["workouts"], example["opens"])
+        add_week(WEEK_START - timedelta(weeks=len(past) - i), f"past{i}", week["goal"], week["workouts"], week["opens"])
+    add_week(WEEK_START, "now", example["weekly_goal"], example["workouts"], example["opens"])
     return goals, {"workouts": workouts, "app_opens": sorted(opens)}
 
 
 def worked_out(example):
     """What app/progress.py makes of the example, under the names the examples use."""
     goals, daily = memory_of(example)
-    n = progress.numbers(goals, daily, MONDAY + timedelta(days=example["today"]))
+    n = progress.numbers(goals, daily, WEEK_START + timedelta(days=example["today"]))
     past, summary = n["past_weeks"], n["summary"]
 
     def days(flags):

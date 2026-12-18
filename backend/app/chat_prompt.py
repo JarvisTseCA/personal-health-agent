@@ -26,10 +26,8 @@ It has four parts, in this order:
      POST /api/chat/memory   the user's data as the backend read it from
                              Memory and worked it out (memory_chat.py), as JSON.
                              This is what the app uses.
-     POST /api/chat          what the caller sends as `system`: its own notes
-                             and the user's data (buildSystemPrompt in
-                             src/services/prompts.ts). The brief comes first
-                             and wins where the two differ.
+     POST /api/chat          optional context the caller supplies in `system`.
+                             The brief comes first and takes precedence.
 
 The brief repeats the two checks on purpose. A message reaches the model only
 after the urgent keywords and Jev's three questions let it through; the brief

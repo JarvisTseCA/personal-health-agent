@@ -1,16 +1,12 @@
 /**
  * Builds the structured context every screen and the agent see.
  *
- * All numbers come from src/lib (calculator), never from the agent. A real
- * LLM gets this serialized into its system prompt (see prompts.ts).
- *
- * When the app runs with the backend, the numbers are the backend's instead
- * (numbers.ts), and the calculator here is not asked.
+ * The app uses its own calculator (src/lib) without the backend. When
+ * connected, it gets numbers from the backend (numbers.ts). The backend
+ * builds the Chat prompt from Memory.
  */
-import { dislikedCategories, likedCategories } from "../lib/categories";
 import { getFamily } from "../lib/activities";
 import { goalOffer, type GoalOffer } from "../lib/goal";
-import { equipmentName } from "../lib/equipment";
 import { guidanceOf, type ClinicianGuidance } from "../lib/clinicianNotes";
 import { streakOf, trophyEarned, type Streak } from "../lib/rewards";
 import { DAY_NAMES, DAY_NAMES_LONG, totalsFor, withCredit, type Session, type WeekTotals } from "../lib/met";
@@ -255,53 +251,5 @@ export function buildSuggestInput(state: AppState, ctx = buildAgentContext(state
     exclude: state.today.exclude,
     categoryPrefs: state.profile.categoryPrefs,
     constraint: state.today.constraint,
-  };
-}
-
-/** Compact, LLM-friendly JSON of the context (ids resolved to names). */
-export function serializeContext(ctx: AgentContext) {
-  const s = ctx.state;
-  const cur = s.today.current?.lead;
-  return {
-    user: {
-      name: s.profile.name,
-      enjoys_in_order: ctx.enjoyedNames,
-      access: Object.fromEntries(Object.entries(s.profile.access).map(([k, v]) => [getFamily(k).noun, v])),
-      health_flag: s.profile.hasHealthCondition,
-      equipment_at_home: s.profile.equipment ? s.profile.equipment.home.map(equipmentName) : "not listed",
-      equipment_at_gym: s.profile.equipment ? (s.profile.equipment.gym ?? TYPICAL_GYM).map(equipmentName) : "not listed",
-      // Categories of the activity table the user marked 👍 / 👎 in onboarding or Settings.
-      categories_they_like: likedCategories(s.profile.categoryPrefs),
-      categories_they_dislike: dislikedCategories(s.profile.categoryPrefs),
-    },
-    // Feedback from the user's clinician, as the user typed it in Chat. Context, not a goal or a rule.
-    clinician_notes: s.clinician.entries.length
-      ? {
-          notes: s.clinician.entries.map((n) => ({ saved: n.at.slice(0, 10), text: n.text })),
-          applied: [
-            ...(ctx.guidance.moderateOnly ? ["moderate activity only (nothing at 6 MET or more)"] : []),
-            ...(ctx.guidance.strength ? ["strength training favored"] : []),
-          ],
-        }
-      : null,
-    vo2_max: ctx.vo2 ? { latest_ml_kg_min: ctx.vo2.latest, change_over_months: ctx.vo2.change, monthly: ctx.vo2.series.map((x) => `${x.label} ${x.value}`) } : null,
-    goal: { weekly_met_hours: ctx.goal, set_by: ctx.goalBy, stepping_stone: ctx.steppingStone },
-    today: ctx.today,
-    check_in: s.today.checkIn,
-    progress: {
-      week_done_met_hours: +ctx.week.done.toFixed(2),
-      week_left_met_hours: +ctx.left.toFixed(2),
-      today_target_met_hours: +ctx.todayTarget.toFixed(2),
-      today_done_met_hours: +ctx.todayDone.toFixed(2),
-      daily_targets: ctx.targets.map((x, i) => `${DAY_NAMES[i]} ${s.plan[i]} ${x.toFixed(2)}`),
-      streak_days_app_opened: ctx.streak.current,
-      trophy_this_week: ctx.trophy,
-      trophies_total: ctx.trophies,
-    },
-    sessions_this_week: ctx.week.sessions.map((x) => ({
-      day: DAY_NAMES[x.dayIndex], activity: getFamily(x.familyId).name, minutes: x.durationMin, met: x.met, met_hours: +x.credit.toFixed(2), confirmed: x.confirmed,
-    })),
-    decline_log: s.declines.map((d) => ({ activity: getFamily(d.familyId).noun, reason: d.reason, days_ago: ctx.todayIndex - d.day, note: d.note })),
-    current_suggestion: cur ? { activity: getFamily(cur.familyId).noun, variant: cur.variantId, minutes: cur.durationMin, met_hours: +cur.credit.toFixed(2), reasons: cur.reasons } : null,
   };
 }

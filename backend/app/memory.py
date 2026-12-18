@@ -143,7 +143,7 @@ CREATE TABLE IF NOT EXISTS memory_preferences_equipment (
 -- goals
 CREATE TABLE IF NOT EXISTS memory_goals (
     user_id        TEXT NOT NULL,
-    week_start     TEXT NOT NULL,                      -- the week's Sunday, "2026-11-23"
+    week_start     TEXT NOT NULL,                      -- the week's Sunday in YYYY-MM-DD format
     goal_met_hours REAL,
     goal_set_by    TEXT,                               -- default | recap | user
     mon TEXT, tue TEXT, wed TEXT, thu TEXT, fri TEXT, sat TEXT, sun TEXT,  -- off | 0 | 5 | 10 | 30 | 45

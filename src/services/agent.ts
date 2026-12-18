@@ -18,7 +18,6 @@ import { BASE } from "./backend";
 import { readAttached } from "./chatAttached";
 import type { AgentContext } from "./context";
 import { SCRIPTED_REPLIES } from "./mockResponses";
-import { buildSystemPrompt } from "./prompts";
 import { memoryUser } from "./userId";
 
 export interface AgentReply {
@@ -151,38 +150,6 @@ function attachedIn(line: string): ChatAttached {
   const attached = readAttached(raw);
   if (!attached) throw new Error("The reply came with something the app can't act on.");
   return attached;
-}
-
-/**
- * An agent for the backend's other Chat route, POST /api/chat, which takes the prompt the
- * caller built instead of reading Memory. The app doesn't use it. Never put an API key in
- * this frontend code: it would be visible to anyone using the app.
- */
-export class HttpAgent implements Agent {
-  constructor(private endpoint = "/api/chat") {}
-
-  reply(history: ChatMessage[], ctx: AgentContext): AgentReply {
-    const endpoint = this.endpoint;
-    async function* run() {
-      const res = await fetch(endpoint, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          system: buildSystemPrompt(ctx),
-          messages: history.map((m) => ({ role: m.role === "agent" ? "assistant" : "user", content: m.text })),
-        }),
-      });
-      if (!res.ok || !res.body) throw new Error(`Agent request failed: ${res.status}`);
-      const reader = res.body.getReader();
-      const decoder = new TextDecoder();
-      for (;;) {
-        const { value, done } = await reader.read();
-        if (done) break;
-        yield decoder.decode(value, { stream: true });
-      }
-    }
-    return { stream: run() };
-  }
 }
 
 /** The scripted agent: what the app uses without the backend. */

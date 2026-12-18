@@ -1,8 +1,6 @@
 /**
- * The verifier's guardrail checks, run on every suggestion before the user
- * sees it. In the real backend a second agent runs these plus a language
- * check on the coach's text; here they run in code and the demo panel shows
- * the results ("What the verifier checked").
+ * Frontend tests use these checks on sample suggestions from the in-app
+ * ranker and the activity table. The app filters candidates during selection.
  */
 import { getFamily, getVariant, PICKABLE } from "./activities";
 import { creditFor, fmt, VIGOROUS_MET } from "./met";

@@ -236,10 +236,10 @@ class ChatMessage(BaseModel):
 
 
 class ChatRequest(BaseModel):
-    """What the Chat tab sends to POST /api/chat (HttpAgent in src/services/agent.ts).
+    """Request for POST /api/chat without Memory.
 
-    `system` is the prompt the app built for the model that writes, with the user's numbers in it.
-    `messages` is the conversation so far, oldest first; the last user message is the one to answer.
+    The caller can supply additional context in `system`. The backend appends it to the Chat brief.
+    `messages` lists the conversation oldest first. The model answers the last user message.
     """
 
     system: str = ""
